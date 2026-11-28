@@ -1,5 +1,6 @@
 import CryptoKit
 import Network
+import SafariServices
 import UIKit
 import XCTest
 @testable import OctoPod
@@ -77,6 +78,26 @@ final class OctoPodURLTests: XCTestCase {
         XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "http://"))
         XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "https://host/octoprint?token=abc"))
         XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "https://host/octoprint#frag"))
+    }
+
+    func testHTTPBaseURLForSafari() {
+        XCTAssertEqual(
+            URLUtils.httpBaseURL(from: "  https://proxy.example.com:8443/octoprint/ \n")?.absoluteString,
+            "https://proxy.example.com:8443/octoprint/"
+        )
+        XCTAssertEqual(
+            URLUtils.httpBaseURL(from: "http://192.168.1.10:5000/printers/mk4")?.absoluteString,
+            "http://192.168.1.10:5000/printers/mk4"
+        )
+
+        [
+            "", "   ", "/relative", "octopi.local", "ftp://octopi.local",
+            "javascript:alert(1)", "http://", "http:///octoprint", "http://[", "http://octopi.local:abc",
+            "http://octopi.local:99999999999999999999", "http://[::1]:99999999999999999999/octo",
+            "https://host/octoprint?token=abc", "https://host/octoprint#section"
+        ].forEach {
+            XCTAssertNil(URLUtils.httpBaseURL(from: $0), "Expected nil Safari URL for: \($0)")
+        }
     }
 
     func testHTTPClientRejectsInvalidSavedBaseURLsAndPreservesReverseProxyAndRequestQueries() {
@@ -754,3 +775,510 @@ final class PrinterDetailsValidationRegressionTests: PrinterManagerTestCase {
     }
 }
 
+// MARK: - #767: Guarded Safari Actions in Terminal and Application Key Setup
+
+final class SafariActionsRegressionTests: PrinterManagerTestCase {
+    private func waitForPresentation(on viewController: UIViewController, timeout: TimeInterval = 1.5) -> UIViewController? {
+        let deadline = Date().addingTimeInterval(timeout)
+        while viewController.presentedViewController == nil && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        return viewController.presentedViewController
+    }
+
+    private func dismissPresented(on viewController: UIViewController) {
+        guard let presented = viewController.presentedViewController else {
+            return
+        }
+        let dismissed = expectation(description: "dismissed presented view controller")
+        presented.dismiss(animated: false) {
+            dismissed.fulfill()
+        }
+        wait(for: [dismissed], timeout: 2.0)
+    }
+
+    func testTerminalOpenOctoPrintWebRejectsInvalidURLAndPresentsSafariForValidReverseProxyURL() throws {
+        let appConfiguration = AppConfiguration()
+        let octoPrintClient = OctoPrintClient(printerManager: printerManager, appConfiguration: appConfiguration)
+        defer {
+            octoPrintClient.disconnectFromServer()
+            appConfiguration.remove(appConfigurationDelegate: octoPrintClient)
+        }
+
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: TerminalViewController.self))
+        let tabBarController = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let navControllers = try XCTUnwrap(tabBarController.viewControllers as? [UINavigationController])
+        let terminalVC = try XCTUnwrap(navControllers.compactMap { $0.viewControllers.first as? TerminalViewController }.first)
+        terminalVC.printerManager = printerManager
+        terminalVC.octoprintClient = octoPrintClient
+        terminalVC.appConfiguration = appConfiguration
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        window.rootViewController = UINavigationController(rootViewController: terminalVC)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+
+        // Invalid saved URL -> no crash, no Safari, actionable alert shown.
+        let badID = try insertPrinter(defaultPrinter: true, hostname: "ftp://octopi.local")
+        terminalVC.openOctoPrintWeb(terminalVC)
+        let alert = try XCTUnwrap(waitForPresentation(on: terminalVC) as? UIAlertController)
+        XCTAssertFalse(alert.message?.isEmpty ?? true)
+        dismissPresented(on: terminalVC)
+
+        // Valid URL with port and reverse-proxy subpath -> presents SFSafariViewController cleanly.
+        let printer = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: badID) as? Printer)
+        printer.hostname = "https://proxy.example.com:8443/octoprint"
+        try persistentContainer.viewContext.save()
+
+        terminalVC.openOctoPrintWeb(terminalVC)
+        let safariVC = waitForPresentation(on: terminalVC)
+        XCTAssertTrue(safariVC is SFSafariViewController)
+        dismissPresented(on: terminalVC)
+    }
+
+    func testAppKeyOpenSafariGuardsInvalidInputAndUpdatesNavigationStateOnlyWhenPresented() throws {
+        let appConfiguration = AppConfiguration()
+        let octoPrintClient = OctoPrintClient(printerManager: printerManager, appConfiguration: appConfiguration)
+        defer {
+            octoPrintClient.disconnectFromServer()
+            appConfiguration.remove(appConfigurationDelegate: octoPrintClient)
+        }
+
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: AppKeyViewController.self))
+        let vc = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "AppKeyViewController") as? AppKeyViewController)
+        vc.printerManager = printerManager
+        vc.octoprintClient = octoPrintClient
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        window.rootViewController = UINavigationController(rootViewController: vc)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+
+        // Simulate fields locked during request, then invalid hostname when opening Safari.
+        vc.hostnameField.isEnabled = false
+        for invalid in ["http://[", "/relative/path", "octopi.local", "ftp://octopi.local", "http://", "https://host/octoprint?token=abc"] {
+            vc.hostnameField.text = invalid
+            vc.openSafariOnOctoPrint()
+            XCTAssertNil(vc.presentedViewController, "Safari should not open for \(invalid)")
+            XCTAssertFalse(vc.navigatedToOctoPrintWeb, "Navigation state must not update for \(invalid)")
+            XCTAssertFalse(vc.urlErrorMessageLabel.isHidden)
+            XCTAssertFalse(vc.requestStatusLabel.text?.isEmpty ?? true)
+            XCTAssertTrue(vc.hostnameField.isEnabled, "Screen must remain usable after invalid URL error")
+            XCTAssertFalse(vc.requestKeyButton.isEnabled, "Request button stays disabled while URL is invalid")
+        }
+
+        // Valid URL with reverse-proxy base path -> presents real SFSafariViewController and updates navigation state.
+        vc.openSafariOnOctoPrint(urlString: "https://proxy.example.com:8443/octoprint")
+        let safariVC = waitForPresentation(on: vc)
+        XCTAssertTrue(safariVC is SFSafariViewController)
+        XCTAssertTrue(vc.navigatedToOctoPrintWeb)
+        dismissPresented(on: vc)
+    }
+
+    func testAppKeyMissingNameOnSavePreservesApprovedKeyAndBoundAddress() throws {
+        final class UnwindHostViewController: UIViewController {
+            var unwindCount = 0
+
+            @IBAction func unwindPrintersUpdated(_ segue: UIStoryboardSegue) {
+                unwindCount += 1
+            }
+        }
+
+        final class LoopbackAppKeyServer {
+            private let listener: NWListener
+            private let queue = DispatchQueue(label: "org.OctoPodTests.LoopbackAppKeyServer")
+            private var connections: [NWConnection] = []
+            private(set) var port: UInt16 = 0
+            private let issuedKey: String
+
+            init(issuedKey: String) throws {
+                self.issuedKey = issuedKey
+                let params = NWParameters.tcp
+                params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: .any)
+                listener = try NWListener(using: params)
+
+                let ready = DispatchSemaphore(value: 0)
+                var startupError: Error?
+                listener.stateUpdateHandler = { [weak self] state in
+                    switch state {
+                    case .ready:
+                        self?.port = self?.listener.port?.rawValue ?? 0
+                        ready.signal()
+                    case .failed(let error):
+                        startupError = error
+                        ready.signal()
+                    default:
+                        break
+                    }
+                }
+                listener.newConnectionHandler = { [weak self] connection in
+                    self?.accept(connection)
+                }
+                listener.start(queue: queue)
+                guard ready.wait(timeout: .now() + 5) == .success else {
+                    throw NSError(domain: "LoopbackAppKeyServer", code: 1)
+                }
+                if let startupError {
+                    throw startupError
+                }
+            }
+
+            func stop() {
+                listener.cancel()
+                queue.sync {
+                    for connection in connections {
+                        connection.cancel()
+                    }
+                    connections.removeAll()
+                }
+            }
+
+            private func accept(_ connection: NWConnection) {
+                connections.append(connection)
+                connection.start(queue: queue)
+                receive(on: connection, buffer: Data())
+            }
+
+            private func receive(on connection: NWConnection, buffer: Data) {
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, isComplete, _ in
+                    guard let self else { return }
+                    var combined = buffer
+                    if let data {
+                        combined.append(data)
+                    }
+                    if let text = String(data: combined, encoding: .utf8),
+                       let headerEnd = text.range(of: "\r\n\r\n") {
+                        let firstLine = String(text[..<headerEnd.lowerBound]).components(separatedBy: "\r\n").first ?? ""
+                        let target = firstLine.split(separator: " ").dropFirst().first.map(String.init) ?? ""
+                        let response: String
+                        if target.hasSuffix("/plugin/appkeys/probe") {
+                            response = "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        } else if target.hasSuffix("/plugin/appkeys/request") {
+                            let body = "{}"
+                            response = "HTTP/1.1 201 Created\r\nLocation: /plugin/appkeys/decision/1\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+                        } else if target.hasSuffix("/plugin/appkeys/decision/1") {
+                            let body = "{\"api_key\":\"\(self.issuedKey)\"}"
+                            response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+                        } else {
+                            response = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        }
+                        connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in
+                            connection.cancel()
+                        })
+                    } else if !isComplete {
+                        self.receive(on: connection, buffer: combined)
+                    }
+                }
+            }
+        }
+
+        let issuedKey = "approved-app-key-987"
+        let server = try LoopbackAppKeyServer(issuedKey: issuedKey)
+        defer { server.stop() }
+
+        let appConfiguration = AppConfiguration()
+        let octoPrintClient = OctoPrintClient(printerManager: printerManager, appConfiguration: appConfiguration)
+        defer {
+            octoPrintClient.disconnectFromServer()
+            appConfiguration.remove(appConfigurationDelegate: octoPrintClient)
+        }
+
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: AppKeyViewController.self))
+        let vc = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "AppKeyViewController") as? AppKeyViewController)
+        vc.printerManager = printerManager
+        vc.octoprintClient = octoPrintClient
+        vc.newPrinterPosition = 0
+
+        let host = UnwindHostViewController()
+        let nav = UINavigationController(rootViewController: host)
+        nav.pushViewController(vc, animated: false)
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        window.rootViewController = nav
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+
+        let expectedHostname = "http://127.0.0.1:\(server.port)/octoprint"
+        vc.printerNameField.text = "MK4"
+        vc.hostnameField.text = "  \(expectedHostname)/  "
+        vc.fieldChanged(vc.hostnameField!)
+        XCTAssertTrue(vc.requestKeyButton.isEnabled)
+
+        // Focus hostname field, start Request, then resign first responder without changing the address
+        // (matching tapping Request while editing hostname, which fires editingDidEnd -> urlChanged).
+        XCTAssertTrue(vc.hostnameField.becomeFirstResponder())
+        XCTAssertTrue(vc.hostnameField.isFirstResponder)
+        vc.requestAppKeyPressed(vc.requestKeyButton!)
+        XCTAssertTrue(vc.hostnameField.resignFirstResponder())
+        XCTAssertFalse(vc.hostnameField.isFirstResponder)
+
+        let approvalDeadline = Date().addingTimeInterval(5.0)
+        while vc.appKey == nil && Date() < approvalDeadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        let approvalMessage = NSLocalizedString("Application Key obtained. Click save to finish.", comment: "")
+        let missingNameMessage = NSLocalizedString("Enter a printer name before saving.", comment: "")
+
+        XCTAssertEqual(vc.appKey, issuedKey)
+        XCTAssertEqual(vc.requestStatusLabel.text, approvalMessage)
+        XCTAssertEqual(vc.requestStatusLabel.textColor, UIColor.systemGreen)
+        XCTAssertTrue(vc.saveButton.isEnabled)
+        XCTAssertFalse(vc.hostnameField.isEnabled)
+
+        // Clearing the printer name (whitespace-only and blank) via editingChanged disables Save and updates the status immediately.
+        for blankName in ["   ", ""] {
+            vc.printerNameField.text = blankName
+            vc.printerNameField.sendActions(for: .editingChanged)
+            XCTAssertFalse(vc.saveButton.isEnabled)
+            XCTAssertEqual(vc.requestStatusLabel.text, missingNameMessage)
+            XCTAssertEqual(vc.requestStatusLabel.textColor, UIColor.red)
+            XCTAssertEqual(vc.appKey, issuedKey, "Approved key must be preserved while correcting name")
+            XCTAssertFalse(vc.hostnameField.isEnabled, "Connection fields must remain locked after key approval")
+            XCTAssertFalse(vc.usernameField.isEnabled)
+            XCTAssertFalse(vc.passwordField.isEnabled)
+            XCTAssertFalse(vc.headersField.isEnabled)
+            XCTAssertFalse(vc.scanInstallationsButton.isEnabled)
+            XCTAssertFalse(vc.requestKeyButton.isEnabled)
+            XCTAssertTrue(vc.urlErrorMessageLabel.isHidden, "Missing name must not show a URL error")
+        }
+
+        // Restoring a valid name via editingChanged restores the approval message and re-enables Save without requesting another key.
+        vc.printerNameField.text = "MK4 Proxy"
+        vc.printerNameField.sendActions(for: .editingChanged)
+        XCTAssertEqual(vc.requestStatusLabel.text, approvalMessage)
+        XCTAssertEqual(vc.requestStatusLabel.textColor, UIColor.systemGreen)
+        XCTAssertTrue(vc.saveButton.isEnabled)
+        XCTAssertFalse(vc.hostnameField.isEnabled)
+        XCTAssertFalse(vc.requestKeyButton.isEnabled)
+
+        vc.saveChanges(vc.saveButton!)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(host.unwindCount, 1)
+        XCTAssertTrue(nav.topViewController === host)
+
+        let savedID = try freshPrinterID(named: "MK4 Proxy")
+        let savedPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: savedID) as? Printer)
+        XCTAssertEqual(savedPrinter.hostname, expectedHostname)
+        XCTAssertEqual(savedPrinter.apiKey, issuedKey)
+    }
+
+    func testAppKeyFastDeclineAndSameAddressRetryDoNotFireStaleSafariTimer() throws {
+        enum DecisionMode {
+            case decline
+            case pending
+            case approve(String)
+        }
+
+        final class UnwindHostViewController: UIViewController {
+            var unwindCount = 0
+
+            @IBAction func unwindPrintersUpdated(_ segue: UIStoryboardSegue) {
+                unwindCount += 1
+            }
+        }
+
+        final class ScriptedAppKeyServer {
+            private let listener: NWListener
+            private let queue = DispatchQueue(label: "org.OctoPodTests.ScriptedAppKeyServer")
+            private var connections: [NWConnection] = []
+            private var nextDecisionID = 0
+            private var modesByDecisionID: [Int: DecisionMode] = [:]
+            private(set) var port: UInt16 = 0
+
+            init() throws {
+                let params = NWParameters.tcp
+                params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: .any)
+                listener = try NWListener(using: params)
+
+                let ready = DispatchSemaphore(value: 0)
+                var startupError: Error?
+                listener.stateUpdateHandler = { [weak self] state in
+                    switch state {
+                    case .ready:
+                        self?.port = self?.listener.port?.rawValue ?? 0
+                        ready.signal()
+                    case .failed(let error):
+                        startupError = error
+                        ready.signal()
+                    default:
+                        break
+                    }
+                }
+                listener.newConnectionHandler = { [weak self] connection in
+                    self?.accept(connection)
+                }
+                listener.start(queue: queue)
+                guard ready.wait(timeout: .now() + 5) == .success else {
+                    throw NSError(domain: "ScriptedAppKeyServer", code: 1)
+                }
+                if let startupError {
+                    throw startupError
+                }
+            }
+
+            func setMode(_ mode: DecisionMode, forDecision id: Int) {
+                queue.sync {
+                    modesByDecisionID[id] = mode
+                }
+            }
+
+            func stop() {
+                listener.cancel()
+                queue.sync {
+                    for connection in connections {
+                        connection.cancel()
+                    }
+                    connections.removeAll()
+                }
+            }
+
+            private func accept(_ connection: NWConnection) {
+                connections.append(connection)
+                connection.start(queue: queue)
+                receive(on: connection, buffer: Data())
+            }
+
+            private func receive(on connection: NWConnection, buffer: Data) {
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, isComplete, _ in
+                    guard let self else { return }
+                    var combined = buffer
+                    if let data {
+                        combined.append(data)
+                    }
+                    if let text = String(data: combined, encoding: .utf8),
+                       let headerEnd = text.range(of: "\r\n\r\n") {
+                        let firstLine = String(text[..<headerEnd.lowerBound]).components(separatedBy: "\r\n").first ?? ""
+                        let target = firstLine.split(separator: " ").dropFirst().first.map(String.init) ?? ""
+                        let response: String
+                        if target.hasSuffix("/plugin/appkeys/probe") {
+                            response = "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        } else if target.hasSuffix("/plugin/appkeys/request") {
+                            self.nextDecisionID += 1
+                            let id = self.nextDecisionID
+                            let body = "{}"
+                            response = "HTTP/1.1 201 Created\r\nLocation: /plugin/appkeys/decision/\(id)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+                        } else if let range = target.range(of: "/plugin/appkeys/decision/"),
+                                  let id = Int(target[range.upperBound...]) {
+                            switch self.modesByDecisionID[id] ?? .decline {
+                            case .decline:
+                                response = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            case .pending:
+                                response = "HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            case .approve(let key):
+                                let body = "{\"api_key\":\"\(key)\"}"
+                                response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+                            }
+                        } else {
+                            response = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        }
+                        connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in
+                            connection.cancel()
+                        })
+                    } else if !isComplete {
+                        self.receive(on: connection, buffer: combined)
+                    }
+                }
+            }
+        }
+
+        let server = try ScriptedAppKeyServer()
+        defer { server.stop() }
+        // Request 1 declines immediately; Request 2 declines immediately; Request 3 stays pending until Safari opens, then approves.
+        server.setMode(.decline, forDecision: 1)
+        server.setMode(.decline, forDecision: 2)
+        server.setMode(.pending, forDecision: 3)
+
+        let appConfiguration = AppConfiguration()
+        let octoPrintClient = OctoPrintClient(printerManager: printerManager, appConfiguration: appConfiguration)
+        defer {
+            octoPrintClient.disconnectFromServer()
+            appConfiguration.remove(appConfigurationDelegate: octoPrintClient)
+        }
+
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: AppKeyViewController.self))
+        let vc = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "AppKeyViewController") as? AppKeyViewController)
+        vc.printerManager = printerManager
+        vc.octoprintClient = octoPrintClient
+        vc.newPrinterPosition = 0
+
+        let host = UnwindHostViewController()
+        let nav = UINavigationController(rootViewController: host)
+        nav.pushViewController(vc, animated: false)
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        window.rootViewController = nav
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+
+        let printerURL = "http://127.0.0.1:\(server.port)/octoprint"
+        let declinedMessage = NSLocalizedString("User declined or request timed out.", comment: "")
+        vc.printerNameField.text = "Retry Printer"
+        vc.hostnameField.text = printerURL
+        vc.fieldChanged(vc.hostnameField!)
+
+        // 1. Fast decline alone must NOT open Safari when its 2-second timer elapses.
+        vc.requestAppKeyPressed(vc.requestKeyButton!)
+        let decline1Deadline = Date().addingTimeInterval(3.0)
+        while vc.requestStatusLabel.text != declinedMessage && Date() < decline1Deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertEqual(vc.requestStatusLabel.text, declinedMessage)
+        XCTAssertTrue(vc.hostnameField.isEnabled)
+        XCTAssertTrue(vc.requestKeyButton.isEnabled)
+        XCTAssertFalse(vc.saveButton.isEnabled)
+
+        RunLoop.main.run(until: Date().addingTimeInterval(2.3))
+        XCTAssertNil(vc.presentedViewController, "Declined request must not open Safari after 2s")
+        XCTAssertFalse(vc.navigatedToOctoPrintWeb)
+
+        // 2. Fast decline followed by a same-address retry must ignore the declined request's stale 2s timer
+        // and only open Safari when the retry's own timer fires.
+        vc.requestAppKeyPressed(vc.requestKeyButton!)
+        let decline2Deadline = Date().addingTimeInterval(3.0)
+        while vc.requestStatusLabel.text != declinedMessage && Date() < decline2Deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertEqual(vc.requestStatusLabel.text, declinedMessage)
+
+        // Wait 1.0s so Request 2's stale timer lands at +1.0s while Request 3's timer lands at +2.0s.
+        RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        vc.requestAppKeyPressed(vc.requestKeyButton!)
+
+        // 1.3s after starting Request 3: Request 2's 2s timer has already fired, Request 3's has not.
+        RunLoop.main.run(until: Date().addingTimeInterval(1.3))
+        XCTAssertNil(vc.presentedViewController, "Stale timer from declined request must not open Safari during same-address retry")
+        XCTAssertFalse(vc.navigatedToOctoPrintWeb)
+
+        // Now wait for Request 3's own 2s timer to present Safari.
+        let safariVC = waitForPresentation(on: vc, timeout: 2.0)
+        XCTAssertTrue(safariVC is SFSafariViewController)
+        XCTAssertTrue(vc.navigatedToOctoPrintWeb)
+        dismissPresented(on: vc)
+
+        // Approve Request 3 and verify Save persists the retry key against the same address.
+        let retryKey = "retry-approved-key-456"
+        server.setMode(.approve(retryKey), forDecision: 3)
+        let approvalDeadline = Date().addingTimeInterval(3.0)
+        while vc.appKey == nil && Date() < approvalDeadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertEqual(vc.appKey, retryKey)
+        XCTAssertTrue(vc.saveButton.isEnabled)
+
+        vc.saveChanges(vc.saveButton!)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(host.unwindCount, 1)
+        let savedID = try freshPrinterID(named: "Retry Printer")
+        let savedPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: savedID) as? Printer)
+        XCTAssertEqual(savedPrinter.hostname, printerURL)
+        XCTAssertEqual(savedPrinter.apiKey, retryKey)
+    }
+}

@@ -343,10 +343,18 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     // MARK: - OctoPrint Web operations
     
     @IBAction func openOctoPrintWeb(_ sender: Any) {
-        if let printer = printerManager.getDefaultPrinter() {            
-            let svc = SFSafariViewController(url: URL(string: printer.hostname)!)
-            self.present(svc, animated: true, completion: nil)
+        guard let printer = printerManager.getDefaultPrinter() else {
+            return
         }
+        guard let url = URLUtils.httpBaseURL(from: printer.hostname) else {
+            showAlert(
+                NSLocalizedString("Warning", comment: ""),
+                message: NSLocalizedString("Invalid printer URL. Update the printer address in Settings.", comment: "")
+            )
+            return
+        }
+        let svc = SFSafariViewController(url: url)
+        self.present(svc, animated: true, completion: nil)
     }
     
     // MARK: - Refresh switch operations

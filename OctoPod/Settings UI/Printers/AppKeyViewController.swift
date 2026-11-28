@@ -28,6 +28,10 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
     @IBOutlet weak var saveButton: UIBarButtonItem!
     
     var navigatedToOctoPrintWeb = false
+    /// Normalized printer URL used for the active Application Key request so browser, polling, and save stay aligned.
+    private var requestedHostname: String?
+    /// Incremented whenever a request starts, fails, or its target address changes so stale timers/polls cannot affect a retry.
+    private var requestGeneration: UInt = 0
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
@@ -105,19 +109,26 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
     // MARK: - IB Events
 
     @IBAction func fieldChanged(_ sender: Any) {
+        if (sender as AnyObject) === hostnameField {
+            requestGeneration &+= 1
+            requestedHostname = nil
+            appKey = nil
+        } else if (sender as AnyObject) === printerNameField {
+            updateApprovedStatusMessage()
+        }
         updateNextButton()
+        updateSaveButton()
     }
 
     @IBAction func urlChanged(_ sender: Any) {
-        if let inputURL = hostnameField.text {
-            // Add http protocol to URL if no protocol was specified
-            if !inputURL.lowercased().starts(with: "http") {
-                hostnameField.text = "http://" + inputURL
-            }
-            // Remove trailing / if present
-            if inputURL.hasSuffix("/") {
-                hostnameField.text = String(hostnameField.text!.dropLast())
-            }
+        let normalizedHostname = hostnameField.text.map { URLUtils.normalizePrinterHostname($0) }
+        if let normalizedHostname {
+            hostnameField.text = normalizedHostname
+        }
+        if (requestedHostname != nil || appKey != nil) && normalizedHostname != requestedHostname {
+            requestGeneration &+= 1
+            requestedHostname = nil
+            appKey = nil
         }
         // Hide or show URL error message
         urlErrorMessageLabel.isHidden = isValidURL()
@@ -125,9 +136,27 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
         tableView.beginUpdates()
         tableView.endUpdates()
         updateNextButton()
+        updateSaveButton()
     }
     
     @IBAction func requestAppKeyPressed(_ sender: Any) {
+        guard let inputURL = hostnameField.text,
+              let normalizedHostname = PrinterUtils.normalizedValidURL(inputURL: inputURL),
+              URLUtils.httpBaseURL(from: normalizedHostname) != nil else {
+            requestGeneration &+= 1
+            requestedHostname = nil
+            urlErrorMessageLabel.isHidden = false
+            tableView.beginUpdates()
+            tableView.endUpdates()
+            updateNextButton()
+            return
+        }
+        requestGeneration &+= 1
+        let generation = requestGeneration
+        requestedHostname = normalizedHostname
+        appKey = nil
+        hostnameField.text = normalizedHostname
+        urlErrorMessageLabel.isHidden = true
         self.displayRequestProgress(message: NSLocalizedString("Contacting OctoPrint.", comment: "")) {
             // Disable request button to prevent multiple requests
             self.requestKeyButton.isEnabled = false
@@ -137,25 +166,32 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
             self.passwordField.isEnabled = false
             self.headersField.isEnabled = false
             self.scanInstallationsButton.isEnabled = false
+            self.updateSaveButton()
         }
         let restClient = OctoPrintRESTClient()
-        restClient.connectToServer(serverURL: hostnameField.text!, apiKey: "", username: usernameField.text, password: passwordField.text, headers: headersField.text, preemptive: false)
-        restClient.appkeyProbe { (supported: Bool, error: Error?, response: HTTPURLResponse) in
+        restClient.connectToServer(serverURL: normalizedHostname, apiKey: "", username: usernameField.text, password: passwordField.text, headers: headersField.text, preemptive: false)
+        restClient.appkeyProbe { [weak self] (supported: Bool, error: Error?, response: HTTPURLResponse) in
+            guard let self else { return }
             if supported {
                 // Start request for obtaining application key for this OctoPod app
                 let deviceType = UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad"
                 let time = UIUtils.dateToString(date: Date())
                 let appIdentifier = "OctoPod \(deviceType) - \(time)"
-                restClient.appkeyRequest(app: appIdentifier) { (location: String?, error: Error?, response: HTTPURLResponse) in
+                restClient.appkeyRequest(app: appIdentifier) { [weak self] (location: String?, error: Error?, response: HTTPURLResponse) in
+                    guard let self else { return }
                     if let location = location {
-                        self.displayRequestProgress(message: NSLocalizedString("Log into OctoPrint to approve access request.", comment: ""), action: nil)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                            self.openSafariOnOctoPrint()
+                        DispatchQueue.main.async {
+                            guard self.requestGeneration == generation else { return }
+                            self.displayRequestProgress(message: NSLocalizedString("Log into OctoPrint to approve access request.", comment: ""), action: nil)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                                guard let self, self.requestGeneration == generation, self.appKey == nil else { return }
+                                self.openSafariOnOctoPrint(urlString: normalizedHostname)
+                            }
+                            self.pollForDecision(restClient: restClient, location: location, generation: generation)
                         }
-                        self.pollForDecision(restClient: restClient, location: location)
                     } else {
                         // Display that there was an error requesting app key
-                        self.displayRequestError(message: NSLocalizedString("Error obtaining Application Key.", comment: ""))
+                        self.displayRequestError(message: NSLocalizedString("Error obtaining Application Key.", comment: ""), expectedGeneration: generation)
                     }
                 }
             } else {
@@ -168,7 +204,7 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
                 } else {
                     message = NSLocalizedString("Error obtaining Application Key.", comment: "")
                 }
-                self.displayRequestError(message: message)
+                self.displayRequestError(message: message, expectedGeneration: generation)
             }
         }
     }
@@ -178,8 +214,23 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
     }
     
     @IBAction func saveChanges(_ sender: Any) {
+        guard let apiKey = appKey, !apiKey.isEmpty else {
+            updateSaveButton()
+            return
+        }
+        let name = printerNameField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !name.isEmpty else {
+            updateApprovedStatusMessage()
+            updateSaveButton()
+            return
+        }
+        guard let normalizedHostname = requestedHostname ?? PrinterUtils.normalizedValidURL(inputURL: hostnameField.text ?? "") else {
+            displayRequestError(message: NSLocalizedString("Invalid printer URL. Enter a valid HTTP or HTTPS address before saving.", comment: ""), showURLError: true)
+            return
+        }
+        hostnameField.text = normalizedHostname
         // Add new printer (that will become default if it's the first one)
-        createPrinter(connectionType: .applicationKey, name: printerNameField.text!, hostname: hostnameField.text!, apiKey: appKey!, username: usernameField.text, password: passwordField.text, headers: headersField.text, position: newPrinterPosition, includeInDashboard: includeDashboardSwitch.isOn, showCamera: showCameraSwitch.isOn)
+        createPrinter(connectionType: .applicationKey, name: name, hostname: normalizedHostname, apiKey: apiKey, username: usernameField.text, password: passwordField.text, headers: headersField.text, position: newPrinterPosition, includeInDashboard: includeDashboardSwitch.isOn, showCamera: showCameraSwitch.isOn)
         goBack()
     }
     
@@ -209,56 +260,96 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
     
     // MARK: - Private functions
 
-    fileprivate func pollForDecision(restClient: OctoPrintRESTClient, location: String) {
+    fileprivate func pollForDecision(restClient: OctoPrintRESTClient, location: String, generation: UInt) {
         // Start polling for user decision
-        restClient.appkeyPoll(location: location) { (appKey: String?, retry: Bool, error: Error?, response: HTTPURLResponse) in
+        restClient.appkeyPoll(location: location) { [weak self] (appKey: String?, retry: Bool, error: Error?, response: HTTPURLResponse) in
+            guard let self else { return }
             if let appKey = appKey {
                 // We are done. User approved and got an app key
                 NSLog("Application key obtained: \(appKey)")
-                self.appKey = appKey
                 DispatchQueue.main.async {
-                    self.requestStatusLabel.text = NSLocalizedString("Application Key obtained. Click save to finish.", comment: "")
-                    self.requestStatusLabel.textColor = UIColor.systemGreen
-                    self.tableView.reloadData()
-                    // Enable save button (if app is not locked)
-                    self.saveButton.isEnabled = !self.appConfiguration.appLocked()
+                    guard self.requestGeneration == generation else { return }
+                    self.appKey = appKey
+                    self.updateApprovedStatusMessage()
+                    // Enable save button when form is ready and app is not locked
+                    self.updateSaveButton()
                }
             } else if retry {
                 // Keep polling until timeout or user responds. Wait about a second between polls
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    self.pollForDecision(restClient: restClient, location: location)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                    guard let self, self.requestGeneration == generation else { return }
+                    self.pollForDecision(restClient: restClient, location: location, generation: generation)
                 }
             } else {
                 // We are done. Display that user declined or request timed out
-                self.displayRequestError(message: NSLocalizedString("User declined or request timed out.", comment: ""))
+                self.displayRequestError(message: NSLocalizedString("User declined or request timed out.", comment: ""), expectedGeneration: generation)
             }
         }
     }
     
-    fileprivate func openSafariOnOctoPrint() {
-        if let urlString = hostnameField.text {
-            let svc = SFSafariViewController(url: URL(string: urlString)!)
-            navigatedToOctoPrintWeb = true
-            self.present(svc, animated: true, completion: nil)
+    func openSafariOnOctoPrint(urlString: String? = nil) {
+        let candidate = urlString ?? requestedHostname ?? hostnameField.text
+        guard let candidate,
+              let url = URLUtils.httpBaseURL(from: candidate) else {
+            displayRequestError(message: NSLocalizedString("Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint.", comment: ""), showURLError: true)
+            return
         }
+        guard viewIfLoaded?.window != nil else {
+            return
+        }
+        let svc = SFSafariViewController(url: url)
+        self.present(svc, animated: true, completion: nil)
+        navigatedToOctoPrintWeb = true
     }
     
     fileprivate func updateNextButton() {
-        if appConfiguration.appLocked() {
-            // Cannot save printer info if app is locked(read-only mode)
+        if appConfiguration.appLocked() || appKey != nil || requestedHostname != nil {
+            // Cannot request another key when app is locked or a key request is active/approved
             requestKeyButton.isEnabled = false
             return
         }
-        if !(printerNameField.text?.isEmpty)! && !(hostnameField.text?.isEmpty)! {
+        if !(printerNameField.text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) && !(hostnameField.text?.isEmpty ?? true) {
             requestKeyButton.isEnabled = isValidURL()
         } else {
             requestKeyButton.isEnabled = false
         }
     }
+
+    private func updateApprovedStatusMessage() {
+        guard appKey != nil else { return }
+        let hasName = !(printerNameField.text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        let message = hasName
+            ? NSLocalizedString("Application Key obtained. Click save to finish.", comment: "")
+            : NSLocalizedString("Enter a printer name before saving.", comment: "")
+        let color = hasName ? UIColor.systemGreen : UIColor.red
+        guard requestStatusLabel.text != message || requestStatusLabel.textColor != color else {
+            return
+        }
+        let hadText = requestStatusLabel.text != nil
+        requestStatusLabel.text = message
+        requestStatusLabel.textColor = color
+        if hadText {
+            tableView.beginUpdates()
+            tableView.endUpdates()
+        } else {
+            tableView.reloadData()
+        }
+    }
+
+    fileprivate func updateSaveButton() {
+        if appConfiguration.appLocked() {
+            saveButton.isEnabled = false
+            return
+        }
+        let hasName = !(printerNameField.text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        let hasKey = !(appKey?.isEmpty ?? true)
+        let hasHostname = requestedHostname != nil || isValidURL()
+        saveButton.isEnabled = hasName && hasKey && hasHostname
+    }
     
     fileprivate func isValidURL() -> Bool {
         if let inputURL = hostnameField.text {
-            return PrinterUtils.isValidURL(inputURL: inputURL)
+            return PrinterUtils.normalizedValidURL(inputURL: inputURL) != nil
         }
         return false
     }
@@ -298,19 +389,31 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
        }
     }
 
-    fileprivate func displayRequestError(message: String) {
-        DispatchQueue.main.async {
+    fileprivate func displayRequestError(message: String, showURLError: Bool = false, expectedGeneration: UInt? = nil) {
+        let updateUI = {
+            if let expectedGeneration, self.requestGeneration != expectedGeneration {
+                return
+            }
+            self.requestGeneration &+= 1
+            self.requestedHostname = nil
+            self.appKey = nil
             self.requestStatusLabel.text = message
             self.requestStatusLabel.textColor = UIColor.red
-            self.tableView.reloadData()
-            // Enable request button again in case user wants to retry
-            self.requestKeyButton.isEnabled = true
+            self.urlErrorMessageLabel.isHidden = showURLError ? false : self.isValidURL()
             // Enable changing URL of hostname and reverse proxy user/password
             self.hostnameField.isEnabled = true
             self.usernameField.isEnabled = true
             self.passwordField.isEnabled = true
             self.headersField.isEnabled = true
             self.scanInstallationsButton.isEnabled = true
-       }
+            self.updateNextButton()
+            self.updateSaveButton()
+            self.tableView.reloadData()
+        }
+        if Thread.isMainThread {
+            updateUI()
+        } else {
+            DispatchQueue.main.async(execute: updateUI)
+        }
     }
 }
