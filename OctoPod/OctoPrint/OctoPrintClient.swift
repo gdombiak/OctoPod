@@ -92,7 +92,7 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
         octoPrintRESTClient.connectToServer(serverURL: serverURL, apiKey: apiKey, username: username, password: password, headers: headers, preemptive: preemptive)
         connectionLock.unlock()
         
-        if webSocketClient?.isConnected(hostname: serverURL) == true {
+        if webSocketClient?.isConnected(printerURL: printerURL, hostname: serverURL, apiKey: apiKey, username: username, password: password, headers: headers) == true {
             // Do nothing since we are already connected to the default printer.
             // Leave the TimeToFilament connection unchanged so the settings response already in flight can still publish its lines.
             return
@@ -119,9 +119,20 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
         // Notify the terminal that we are about to connect to OctoPrint
         terminal.websocketNewConnection()
         // Create websocket connection and connect
-        webSocketClient = WebSocketClient(appConfiguration: appConfiguration!, printerURL: printerURL, hostname: serverURL, apiKey: apiKey, username: username, password: password, headers: headers, sharedNozzle: sharedNozzle)
+        guard let client = WebSocketClient(appConfiguration: appConfiguration!, printerURL: printerURL, hostname: serverURL, apiKey: apiKey, username: username, password: password, headers: headers, sharedNozzle: sharedNozzle) else {
+            webSocketClient = nil
+            NSLog("Ignoring websocket connection: saved printer URL is invalid")
+            let error = NSError(
+                domain: NSURLErrorDomain,
+                code: NSURLErrorBadURL,
+                userInfo: [NSLocalizedDescriptionKey: NSLocalizedString("Invalid printer URL. Update the printer address in Settings.", comment: "Saved printer URL cannot be used to connect")]
+            )
+            websocketConnectionFailed(error: error)
+            return
+        }
+        webSocketClient = client
         // Subscribe to events so we can update the UI as events get pushed
-        webSocketClient?.delegate = self
+        client.delegate = self
 
         // It might take some time for Octoprint to report current state via websockets so ask info via HTTP
         printerState { (result: NSObject?, error: Error?, response: HTTPURLResponse) in

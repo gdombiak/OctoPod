@@ -12,9 +12,25 @@ class WebSocketClient: NSObject, WebSocketAdvancedDelegate {
     /// Starscream callbacks are delivered here so those mutations cannot overlap.
     private let socketQueue = DispatchQueue(label: "org.OctoPod.WebSocketClient")
 
+    private struct ConnectionSettings: Equatable {
+        let printerURL: String
+        let serverURL: String
+        let apiKey: String
+        let authorizationHeader: String?
+        let customHeaders: [String: String]
+
+        init(printerURL: String, hostname: String, apiKey: String, username: String?, password: String?, headers: String?) {
+            self.printerURL = printerURL
+            self.serverURL = WebSocketClient.normalizedServerURL(hostname)
+            self.apiKey = apiKey
+            self.authorizationHeader = WebSocketClient.authorizationHeader(username: username, password: password)
+            self.customHeaders = URLUtils.parseHeaders(headers: headers) ?? [:]
+        }
+    }
+
     private let appConfiguration: AppConfiguration
     private let printerURL: String
-    private let serverURL: String
+    private let connectionSettings: ConnectionSettings
 
     var sharedNozzle: Bool
     var delegate: WebSocketClientDelegate?
@@ -33,27 +49,50 @@ class WebSocketClient: NSObject, WebSocketAdvancedDelegate {
 
     private var heartbeatTimer: DispatchSourceTimer?
 
-    init(appConfiguration: AppConfiguration, printerURL: String, hostname: String, apiKey _: String, username: String?, password: String?, headers: String?, sharedNozzle: Bool) {
+    let endpointURL: URL
+
+    static func endpointURL(for hostname: String) -> URL? {
+        URLUtils.webSocketURL(from: hostname)
+    }
+
+    private static func normalizedServerURL(_ hostname: String) -> String {
+        URLUtils.stripTrailingSlashes(from: hostname.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private static func authorizationHeader(username: String?, password: String?) -> String? {
+        guard let username, let password, !username.isEmpty, !password.isEmpty,
+              let plainData = (username + ":" + password).data(using: String.Encoding.utf8) else {
+            return nil
+        }
+        let base64String = plainData.base64EncodedString(options: NSData.Base64EncodingOptions(rawValue: 0))
+        return "Basic " + base64String
+    }
+
+    init?(appConfiguration: AppConfiguration, printerURL: String, hostname: String, apiKey: String, username: String?, password: String?, headers: String?, sharedNozzle: Bool) {
+        guard let socketURL = WebSocketClient.endpointURL(for: hostname) else {
+            return nil
+        }
+        let settings = ConnectionSettings(
+            printerURL: printerURL,
+            hostname: hostname,
+            apiKey: apiKey,
+            username: username,
+            password: password,
+            headers: headers
+        )
         self.appConfiguration = appConfiguration
         self.printerURL = printerURL
-        var hostname = hostname
-        hostname = hostname.hasSuffix("/") ? String(hostname.dropLast()) : hostname
-        self.serverURL = hostname
+        self.connectionSettings = settings
+        self.endpointURL = socketURL
         self.sharedNozzle = sharedNozzle
 
-        let urlString = "\(hostname)/sockjs/websocket"
-        let socketURL = URL(string: urlString)!
         var request = URLRequest(url: socketURL)
         request.timeoutInterval = 5
-        if let username = username, let password = password, !username.isEmpty, !password.isEmpty {
-            let plainData = (username + ":" + password).data(using: String.Encoding.utf8)
-            let base64String = plainData!.base64EncodedString(options: NSData.Base64EncodingOptions(rawValue: 0))
-            request.setValue("Basic " + base64String, forHTTPHeaderField: "Authorization")
+        if let authHeader = settings.authorizationHeader {
+            request.setValue(authHeader, forHTTPHeaderField: "Authorization")
         }
-        if let headers = URLUtils.parseHeaders(headers: headers) {
-            for (key, value) in headers {
-                request.setValue(value, forHTTPHeaderField: key)
-            }
+        for (key, value) in settings.customHeaders {
+            request.setValue(value, forHTTPHeaderField: key)
         }
         if let host = socketURL.host {
             if let port = socketURL.port {
@@ -196,10 +235,18 @@ class WebSocketClient: NSObject, WebSocketAdvancedDelegate {
         }
     }
 
-    /// Return true if websocket is connected to the URL of the specified printer
-    func isConnected(hostname: String) -> Bool {
-        onSocketQueueSync {
-            self.active && self.serverURL == hostname
+    /// Return true if websocket is connected to the same printer record with unchanged connection settings
+    func isConnected(printerURL: String, hostname: String, apiKey: String, username: String?, password: String?, headers: String?) -> Bool {
+        let candidate = ConnectionSettings(
+            printerURL: printerURL,
+            hostname: hostname,
+            apiKey: apiKey,
+            username: username,
+            password: password,
+            headers: headers
+        )
+        return onSocketQueueSync {
+            self.active && self.connectionSettings == candidate
         }
     }
 

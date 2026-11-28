@@ -22,7 +22,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
 
     init(serverURL: String, apiKey: String, username: String?, password: String?, headers: String?, preemptive: Bool = false) {
         super.init()
-        self.serverURL = serverURL.hasSuffix("/") ? String(serverURL.dropLast()) : serverURL // Fix in case stored printer has invalid URL due to a bug that is now fixed
+        let trimmed = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.serverURL = URLUtils.stripTrailingSlashes(from: trimmed) // Fix in case stored printer has invalid URL due to a bug that is now fixed
         self.apiKey = apiKey
         self.username = username
         self.password = password
@@ -79,8 +80,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
             task.resume()
             session.finishTasksAndInvalidate()
         } else {
-            NSLog("GET ignored. Invalid URL found. Server: \(serverURL!). Service: \(service)")
-            callback(nil, NSError(domain: "", code: 400, userInfo: nil), HTTPURLResponse(url: URL(string: "/")!, statusCode: 400, httpVersion: nil, headerFields: nil)!)
+            let failure = invalidURLFailure(method: "GET")
+            callback(nil, failure.error, failure.response)
         }
     }
     
@@ -102,8 +103,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
             task.resume()
             session.finishTasksAndInvalidate()
         } else {
-            NSLog("GET ignored. Invalid URL found. Server: \(serverURL!). Service: \(service)")
-            completion(nil, NSError(domain: "", code: 400, userInfo: nil))
+            let failure = invalidURLFailure(method: "GET")
+            completion(nil, failure.error)
         }
     }
     
@@ -129,8 +130,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
             task.resume()
             session.finishTasksAndInvalidate()
         } else {
-            NSLog("DELETE ignored. Invalid URL found. Server: \(serverURL!). Service: \(service)")
-            callback(false, NSError(domain: "", code: 400, userInfo: nil), HTTPURLResponse(url: URL(string: "/")!, statusCode: 400, httpVersion: nil, headerFields: nil)!)
+            let failure = invalidURLFailure(method: "DELETE")
+            callback(false, failure.error, failure.response)
         }
     }
 
@@ -156,12 +157,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
             task.resume()
             session.finishTasksAndInvalidate()
         } else {
-            NSLog("POST not possible. Invalid URL found. Server: \(serverURL!). Service: \(service)")
-            if let serverURL = URL(string: serverURL!) {
-                if let response = HTTPURLResponse(url: serverURL, statusCode: 404, httpVersion: nil, headerFields: nil) {
-                    callback(false, nil, response)
-                }
-            }
+            let failure = invalidURLFailure(method: "POST")
+            callback(false, failure.error, failure.response)
         }
     }
     
@@ -169,12 +166,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
         if let url: URL = buildURL(service) {
             requestWithBody(url, verb: "POST", expected: expected, json: json, callback: callback)
         } else {
-            NSLog("POST not possible. Invalid URL found. Server: \(serverURL!). Service: \(service)")
-            if let serverURL = URL(string: serverURL!) {
-                if let response = HTTPURLResponse(url: serverURL, statusCode: 404, httpVersion: nil, headerFields: nil) {
-                    callback(nil, nil, response)
-                }
-            }
+            let failure = invalidURLFailure(method: "POST")
+            callback(nil, failure.error, failure.response)
         }
     }
     
@@ -182,12 +175,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
         if let url: URL = buildURL(service) {
             requestWithBody(url, verb: "PATCH", expected: expected, json: json, callback: callback)
         } else {
-            NSLog("PATCH not possible. Invalid URL found. Server: \(serverURL!). Service: \(service)")
-            if let serverURL = URL(string: serverURL!) {
-                if let response = HTTPURLResponse(url: serverURL, statusCode: 404, httpVersion: nil, headerFields: nil) {
-                    callback(nil, nil, response)
-                }
-            }
+            let failure = invalidURLFailure(method: "PATCH")
+            callback(nil, failure.error, failure.response)
         }
     }
     
@@ -195,12 +184,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
         if let url: URL = buildURL(service) {
             requestWithBody(url, verb: "PUT", expected: expected, json: json, callback: callback)
         } else {
-            NSLog("PUT not possible. Invalid URL found. Server: \(serverURL!). Service: \(service)")
-            if let serverURL = URL(string: serverURL!) {
-                if let response = HTTPURLResponse(url: serverURL, statusCode: 404, httpVersion: nil, headerFields: nil) {
-                    callback(nil, nil, response)
-                }
-            }
+            let failure = invalidURLFailure(method: "PUT")
+            callback(nil, failure.error, failure.response)
         }
     }
     
@@ -232,8 +217,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
             task.resume()
             session.finishTasksAndInvalidate()
         } else {
-            NSLog("POST ignored. Invalid URL found. Server: \(serverURL!). Service: \(service)")
-            callback(false, NSError(domain: "", code: 400, userInfo: nil), HTTPURLResponse(url: URL(string: "/")!, statusCode: 400, httpVersion: nil, headerFields: nil)!)
+            let failure = invalidURLFailure(method: "POST")
+            callback(false, failure.error, failure.response)
         }
     }
     
@@ -251,8 +236,8 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
 
     private func perform(_ service: String, method: String, json: NSObject?, redirects: HTTPRedirectPolicy, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
         guard let url = buildURL(service) else {
-            NSLog("\(method) ignored. Invalid URL found. Server: \(serverURL!). Service: \(service)")
-            callback(nil, NSError(domain: "", code: 400, userInfo: nil), HTTPURLResponse(url: URL(string: "/")!, statusCode: 400, httpVersion: nil, headerFields: nil)!)
+            let failure = invalidURLFailure(method: method)
+            callback(nil, failure.error, failure.response)
             return
         }
 
@@ -308,6 +293,14 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
     }
 
     // MARK: Private functions
+
+    private func invalidURLFailure(method: String) -> (error: NSError, response: HTTPURLResponse) {
+        NSLog("\(method) ignored. Invalid URL.")
+        return (
+            NSError(domain: "", code: 400, userInfo: nil),
+            HTTPURLResponse(url: URL(string: "/")!, statusCode: 400, httpVersion: nil, headerFields: nil)!
+        )
+    }
     
     fileprivate func requestWithBody(_ url: URL, verb: String, expected: Int, json: NSObject?, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
         
@@ -429,6 +422,9 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
     }
     
     func buildURL(_ service: String) -> URL? {
+        guard let serverURL, URLUtils.httpBaseURL(from: serverURL) != nil else {
+            return nil
+        }
         var serviceToAnalyze = service
         let urlFragment: String
         // No need to encode serverURL

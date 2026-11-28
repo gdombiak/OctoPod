@@ -18,4 +18,67 @@ class URLUtils {
         }
         return nil
     }
+
+    static func stripTrailingSlashes(from urlString: String) -> String {
+        guard !urlString.contains("?"), !urlString.contains("#") else {
+            return urlString
+        }
+        var result = urlString
+        while result.hasSuffix("/") {
+            let lowercased = result.lowercased()
+            if lowercased == "http://" || lowercased == "https://" || result.hasSuffix("://") {
+                break
+            }
+            result.removeLast()
+        }
+        return result
+    }
+
+    /// Parses and validates an absolute HTTP(S) base URL with a non-empty host,
+    /// preserving port and reverse-proxy base path while rejecting queries and fragments.
+    static func httpBaseURL(from input: String) -> URL? {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let components = URLComponents(string: trimmed),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = components.host,
+              !host.isEmpty,
+              components.query == nil,
+              components.fragment == nil else {
+            return nil
+        }
+        let lowerHost = host.lowercased()
+        if (lowerHost == "http" || lowerHost == "https") && components.path.hasPrefix("//") {
+            return nil
+        }
+        if components.rangeOfPort != nil {
+            guard let port = components.port, (1...65535).contains(port) else {
+                return nil
+            }
+        }
+        guard let url = components.url,
+              let urlScheme = url.scheme?.lowercased(),
+              urlScheme == "http" || urlScheme == "https",
+              let urlHost = url.host,
+              !urlHost.isEmpty else {
+            return nil
+        }
+        return url
+    }
+
+    /// Builds the OctoPrint SockJS WebSocket endpoint URL from a saved printer address,
+    /// preserving valid ports and reverse-proxy base paths.
+    static func webSocketURL(from input: String) -> URL? {
+        guard let baseURL = httpBaseURL(from: input),
+              var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        var basePath = components.percentEncodedPath
+        while basePath.hasSuffix("/") {
+            basePath.removeLast()
+        }
+        components.percentEncodedPath = basePath + "/sockjs/websocket"
+        return components.url
+    }
 }
