@@ -180,7 +180,7 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
                 restClient.appkeyRequest(app: appIdentifier) { [weak self] (location: String?, error: Error?, response: HTTPURLResponse) in
                     guard let self else { return }
                     if let location = location {
-                        DispatchQueue.main.async {
+                        DispatchQueue.main.async { [self] in
                             guard self.requestGeneration == generation else { return }
                             self.displayRequestProgress(message: NSLocalizedString("Log into OctoPrint to approve access request.", comment: ""), action: nil)
                             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
