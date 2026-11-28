@@ -6,9 +6,10 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
     private final class AddResultPrinterManager: PrinterManager {
         private var saveResultsByWriter: [String: [Bool]] = [:]
 
-        func configure(multiCameraSaveResults: [Bool] = [], enclosureSaveResults: [Bool] = []) {
+        func configure(multiCameraSaveResults: [Bool] = [], enclosureSaveResults: [Bool] = [], blTouchSaveResults: [Bool] = []) {
             saveResultsByWriter["reconcileMultiCameras"] = multiCameraSaveResults
             saveResultsByWriter["reconcileEnclosure"] = enclosureSaveResults
+            saveResultsByWriter["reconcileBLTouch"] = blTouchSaveResults
         }
 
         override func newPrivateContext(writer: String = #function) -> NSManagedObjectContext {
@@ -31,6 +32,7 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         var cameraURLs: [[String]] = []
         var enclosureInputsChangedCount = 0
         var enclosureOutputsChangedCount = 0
+        var blTouchInstalledEvents: [Bool] = []
 
         func camerasChanged(camerasURLs: Array<String>) {
             cameraURLs.append(camerasURLs)
@@ -42,6 +44,10 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
 
         func enclosureOutputsChanged() {
             enclosureOutputsChangedCount += 1
+        }
+
+        func blTouchSettingsChanged(installed: Bool) {
+            blTouchInstalledEvents.append(installed)
         }
     }
 
@@ -66,37 +72,43 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
     }
 
     func testSuccessfulPluginAddsNotifyEachModelChangeOnce() throws {
-        addResultPrinterManager.configure(multiCameraSaveResults: [true], enclosureSaveResults: [true])
+        addResultPrinterManager.configure(multiCameraSaveResults: [true], enclosureSaveResults: [true], blTouchSaveResults: [true])
         let printerID = try insertPrinter(defaultPrinter: true, hostname: "success")
 
         client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: [multiCamProfile(name: "camera-success", url: "http://camera/success")]))
         client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: enclosurePlugins(inputs: [enclosureInput(index: 1, label: "input-success")], outputs: [enclosureOutput(index: 1, label: "output-success")]))
+        client.updatePrinterFromBLTouchPlugin(printerID: printerID, plugins: blTouchPlugins())
 
         XCTAssertEqual(settingsDelegate.cameraURLs, [["http://camera/success"]])
         XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 1)
         XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 1)
+        XCTAssertEqual(settingsDelegate.blTouchInstalledEvents, [true])
         XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), ["camera-success"])
         XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), ["input-success"])
         XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), ["output-success"])
+        XCTAssertEqual(try freshEntityCount(entityName: "BLTouch"), 1)
     }
 
     func testFailedPluginAddsDoNotNotifyOrPersistModels() throws {
-        addResultPrinterManager.configure(multiCameraSaveResults: [false], enclosureSaveResults: [false])
+        addResultPrinterManager.configure(multiCameraSaveResults: [false], enclosureSaveResults: [false], blTouchSaveResults: [false])
         let printerID = try insertPrinter(defaultPrinter: true, hostname: "failure")
 
         client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: [multiCamProfile(name: "camera-failed", url: "http://camera/failed")]))
         client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: enclosurePlugins(inputs: [enclosureInput(index: 1, label: "input-failed")], outputs: [enclosureOutput(index: 1, label: "output-failed")]))
+        client.updatePrinterFromBLTouchPlugin(printerID: printerID, plugins: blTouchPlugins())
 
         XCTAssertTrue(settingsDelegate.cameraURLs.isEmpty)
         XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 0)
         XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 0)
+        XCTAssertTrue(settingsDelegate.blTouchInstalledEvents.isEmpty)
         XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), [])
         XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), [])
         XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), [])
+        XCTAssertEqual(try freshEntityCount(entityName: "BLTouch"), 0)
     }
 
     func testFailedPluginAddsDoNotPreventLaterIndependentAdds() throws {
-        addResultPrinterManager.configure(multiCameraSaveResults: [false, true], enclosureSaveResults: [false, true])
+        addResultPrinterManager.configure(multiCameraSaveResults: [false, true], enclosureSaveResults: [false, true], blTouchSaveResults: [false, true])
         let printerID = try insertPrinter(defaultPrinter: true, hostname: "mixed")
 
         let profiles = [
@@ -110,27 +122,34 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
             enclosureOutput(index: 1, label: "output-one"),
             enclosureOutput(index: 2, label: "output-two")
         ])
+        let blTouch = blTouchPlugins()
 
         // First syncs fail atomically with no partial commits or notifications.
         client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: profiles))
         client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: enclosure)
+        client.updatePrinterFromBLTouchPlugin(printerID: printerID, plugins: blTouch)
         XCTAssertTrue(settingsDelegate.cameraURLs.isEmpty)
         XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 0)
         XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 0)
+        XCTAssertTrue(settingsDelegate.blTouchInstalledEvents.isEmpty)
         XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), [])
         XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), [])
         XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), [])
+        XCTAssertEqual(try freshEntityCount(entityName: "BLTouch"), 0)
 
         // Later syncs succeed cleanly.
         client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: profiles))
         client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: enclosure)
+        client.updatePrinterFromBLTouchPlugin(printerID: printerID, plugins: blTouch)
 
         XCTAssertEqual(settingsDelegate.cameraURLs, [["http://camera/one", "http://camera/two"]])
         XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 1)
         XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 1)
+        XCTAssertEqual(settingsDelegate.blTouchInstalledEvents, [true])
         XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), ["camera-one", "camera-two"])
         XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), ["input-one", "input-two"])
         XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), ["output-one", "output-two"])
+        XCTAssertEqual(try freshEntityCount(entityName: "BLTouch"), 1)
     }
 
     func testOverlappingMultiCamResponsesOnSQLiteStoreYieldFourCameras() throws {
@@ -268,6 +287,141 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 2)
         XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), [])
         XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), [])
+    }
+
+    func testOverlappingBLTouchResponsesYieldSingleRowAndUninstallDeletesCleanly() throws {
+        let (sqliteContainer, tempDir) = try makeSQLiteContainer()
+        defer { teardownSQLiteContainer(sqliteContainer, tempDir: tempDir) }
+
+        let sqliteManager = PrinterManager(managedObjectContext: sqliteContainer.viewContext, persistentContainer: sqliteContainer)
+        let printerID = try insertSQLitePrinter(in: sqliteContainer, name: "MK3", hostname: "http://mk3.local")
+
+        let appConfig = AppConfiguration()
+        let clients = (0..<4).map { _ in OctoPrintClient(printerManager: sqliteManager, appConfiguration: appConfig) }
+        defer {
+            for c in clients {
+                appConfig.remove(appConfigurationDelegate: c)
+            }
+        }
+        let delegate = SettingsDelegate()
+        clients[0].octoPrintSettingsDelegates.append(delegate)
+        let plugins = blTouchPlugins(probeUp: "M280 P0 S90")
+
+        runConcurrently(workers: 8) { index in
+            clients[index % clients.count].updatePrinterFromBLTouchPlugin(printerID: printerID, plugins: plugins)
+        }
+
+        let verifyContext = sqliteManager.newPrivateContext(writer: "test.sqlite.verifyBLTouch")
+        var totalRows = 0
+        var probeUp: String?
+        verifyContext.performAndWait {
+            let request = NSFetchRequest<BLTouch>(entityName: "BLTouch")
+            let rows = (try? verifyContext.fetch(request)) ?? []
+            totalRows = rows.count
+            probeUp = rows.first?.cmdProbeUp
+        }
+        // Exactly one BLTouch row exists (no orphaned duplicates).
+        XCTAssertEqual(totalRows, 1)
+        XCTAssertEqual(probeUp, "M280 P0 S90")
+
+        // Updating changes the existing row without creating another.
+        clients[0].updatePrinterFromBLTouchPlugin(printerID: printerID, plugins: blTouchPlugins(probeUp: "M280 P0 S91"))
+        verifyContext.performAndWait {
+            verifyContext.refreshAllObjects()
+            let request = NSFetchRequest<BLTouch>(entityName: "BLTouch")
+            let rows = (try? verifyContext.fetch(request)) ?? []
+            totalRows = rows.count
+            probeUp = rows.first?.cmdProbeUp
+        }
+        XCTAssertEqual(totalRows, 1)
+        XCTAssertEqual(probeUp, "M280 P0 S91")
+        XCTAssertEqual(delegate.blTouchInstalledEvents.last, true)
+
+        // Uninstalling BLTouch deletes the row cleanly (0 rows, no orphan) and notifies installed: false.
+        clients[0].updatePrinterFromBLTouchPlugin(printerID: printerID, plugins: [:])
+        verifyContext.performAndWait {
+            verifyContext.refreshAllObjects()
+            let request = NSFetchRequest<BLTouch>(entityName: "BLTouch")
+            totalRows = (try? verifyContext.count(for: request)) ?? -1
+        }
+        XCTAssertEqual(totalRows, 0)
+        XCTAssertEqual(delegate.blTouchInstalledEvents.last, false)
+    }
+
+    func testBLTouchSyncHealsHistoricalDuplicateRowsAndUninstallRemovesAll() throws {
+        let (sqliteContainer, tempDir) = try makeSQLiteContainer()
+        defer { teardownSQLiteContainer(sqliteContainer, tempDir: tempDir) }
+
+        let sqliteManager = PrinterManager(managedObjectContext: sqliteContainer.viewContext, persistentContainer: sqliteContainer)
+        let appConfig = AppConfiguration()
+        let sqliteClient = OctoPrintClient(printerManager: sqliteManager, appConfiguration: appConfig)
+        defer { appConfig.remove(appConfigurationDelegate: sqliteClient) }
+        let delegate = SettingsDelegate()
+        sqliteClient.octoPrintSettingsDelegates.append(delegate)
+
+        // Seed two BLTouch rows linked to the same printer via sibling contexts (reproducing the historical race).
+        func seedDuplicateBLTouch(for printerID: NSManagedObjectID) {
+            let ctxA = sqliteManager.newPrivateContext(writer: "test.seedBLTouchA")
+            let ctxB = sqliteManager.newPrivateContext(writer: "test.seedBLTouchB")
+            var printerA: Printer!
+            var printerB: Printer!
+            ctxA.performAndWait {
+                printerA = ctxA.object(with: printerID) as? Printer
+                XCTAssertNil(printerA.blTouch)
+            }
+            ctxB.performAndWait {
+                printerB = ctxB.object(with: printerID) as? Printer
+                XCTAssertNil(printerB.blTouch)
+            }
+            ctxA.performAndWait {
+                XCTAssertTrue(seedBLTouch(in: ctxA, printerID: printerID, using: sqliteManager))
+            }
+            ctxB.performAndWait {
+                XCTAssertTrue(seedBLTouch(in: ctxB, printerID: printerID, using: sqliteManager))
+            }
+        }
+
+        func linkedBLTouchRows(for printerID: NSManagedObjectID) -> [BLTouch] {
+            let ctx = sqliteManager.newPrivateContext(writer: "test.fetchBLTouchRows")
+            var rows: [BLTouch] = []
+            ctx.performAndWait {
+                let printer = ctx.object(with: printerID) as! Printer
+                let request = NSFetchRequest<BLTouch>(entityName: "BLTouch")
+                request.predicate = NSPredicate(format: "printer == %@", printer)
+                rows = (try? ctx.fetch(request)) ?? []
+            }
+            return rows
+        }
+
+        // Case 1: Valid refresh prunes historical duplicate down to 1 row and applies update.
+        let printer1ID = try insertSQLitePrinter(in: sqliteContainer, name: "MK3-Refresh", hostname: "http://mk3-1.local")
+        seedDuplicateBLTouch(for: printer1ID)
+        XCTAssertEqual(linkedBLTouchRows(for: printer1ID).count, 2)
+
+        sqliteClient.updatePrinterFromBLTouchPlugin(printerID: printer1ID, plugins: blTouchPlugins(probeUp: "M280 P0 S95"))
+        let verifyCtx = sqliteManager.newPrivateContext(writer: "test.verifyBLTouchHeal")
+        var remainingCount = -1
+        var updatedProbeUp: String?
+        verifyCtx.performAndWait {
+            let printer = verifyCtx.object(with: printer1ID) as! Printer
+            let request = NSFetchRequest<BLTouch>(entityName: "BLTouch")
+            request.predicate = NSPredicate(format: "printer == %@", printer)
+            let rows = (try? verifyCtx.fetch(request)) ?? []
+            remainingCount = rows.count
+            updatedProbeUp = rows.first?.cmdProbeUp
+        }
+        XCTAssertEqual(remainingCount, 1)
+        XCTAssertEqual(updatedProbeUp, "M280 P0 S95")
+        XCTAssertEqual(delegate.blTouchInstalledEvents, [true])
+
+        // Case 2: Confirmed removal removes ALL linked historical duplicate rows (0 remaining).
+        let printer2ID = try insertSQLitePrinter(in: sqliteContainer, name: "MK3-Uninstall", hostname: "http://mk3-2.local")
+        seedDuplicateBLTouch(for: printer2ID)
+        XCTAssertEqual(linkedBLTouchRows(for: printer2ID).count, 2)
+
+        sqliteClient.updatePrinterFromBLTouchPlugin(printerID: printer2ID, plugins: [:])
+        XCTAssertEqual(linkedBLTouchRows(for: printer2ID).count, 0)
+        XCTAssertEqual(delegate.blTouchInstalledEvents, [true, false])
     }
 
     func testMultiCamNullSlotPreservesPositionsOfLaterCameras() throws {
@@ -447,6 +601,19 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         return ["index_id": index, "output_type": "regular", "label": label, "hide_btn_ui": hidden] as NSDictionary
     }
 
+    private func blTouchPlugins(probeUp: String = "M280 P0 S90") -> NSDictionary {
+        return [
+            Plugins.BL_TOUCH: [
+                "cmdProbeUp": probeUp,
+                "cmdProbeDown": "M280 P0 S10",
+                "cmdSelfTest": "M280 P0 S120",
+                "cmdReleaseAlarm": "M280 P0 S160",
+                "cmdProbeBed": "G29",
+                "cmdSaveSettings": "M500"
+            ] as NSDictionary
+        ] as NSDictionary
+    }
+
     private func makeSQLiteContainer() throws -> (NSPersistentContainer, URL) {
         let modelURL = try XCTUnwrap(Bundle(for: Printer.self).url(forResource: "OctoPod", withExtension: "momd"))
         let model = try XCTUnwrap(NSManagedObjectModel(contentsOf: modelURL))
@@ -506,6 +673,22 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
             start.signal()
         }
         XCTAssertEqual(group.wait(timeout: .now() + 10), .success)
+    }
+
+    private func freshEntityCount(entityName: String) throws -> Int {
+        let context = printerManager.newPrivateContext(writer: "test.pluginSync.count")
+        var count = 0
+        var caughtError: Error?
+        context.performAndWait {
+            let request = NSFetchRequest<NSManagedObject>(entityName: entityName)
+            do {
+                count = try context.count(for: request)
+            } catch {
+                caughtError = error
+            }
+        }
+        if let caughtError { throw caughtError }
+        return count
     }
 
     private func freshStrings(entityName: String, key: String) throws -> [String] {

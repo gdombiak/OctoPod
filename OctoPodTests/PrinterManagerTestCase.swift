@@ -187,6 +187,31 @@ class PrinterManagerTestCase: XCTestCase {
         return (manager ?? printerManager).saveObject(output, context: context)
     }
 
+    /// Test-only fixture helper that inserts and persists a `BLTouch` row via `saveObject`.
+    @discardableResult
+    func seedBLTouch(
+        in context: NSManagedObjectContext,
+        printerID: NSManagedObjectID,
+        cmdProbeUp: String = "M280 P0 S90",
+        cmdProbeDown: String = "M280 P0 S10",
+        cmdSelfTest: String = "M280 P0 S120",
+        cmdReleaseAlarm: String = "M280 P0 S160",
+        cmdProbeBed: String = "G29",
+        cmdSaveSettings: String = "M500",
+        using manager: PrinterManager? = nil
+    ) -> Bool {
+        let printer = context.object(with: printerID) as! Printer
+        let blTouch = NSEntityDescription.insertNewObject(forEntityName: "BLTouch", into: context) as! BLTouch
+        blTouch.cmdProbeUp = cmdProbeUp
+        blTouch.cmdProbeDown = cmdProbeDown
+        blTouch.cmdSelfTest = cmdSelfTest
+        blTouch.cmdReleaseAlarm = cmdReleaseAlarm
+        blTouch.cmdProbeBed = cmdProbeBed
+        blTouch.cmdSaveSettings = cmdSaveSettings
+        blTouch.printer = printer
+        return (manager ?? printerManager).saveObject(blTouch, context: context)
+    }
+
     func multiCamera(named name: String) throws -> MultiCamera {
         guard let camera = try multiCameras(named: name).first else {
             throw NSError(domain: "OctoPodTests", code: 1)

@@ -37,6 +37,20 @@ struct EnclosureSyncResult: Equatable {
     let outputsChanged: Bool
 }
 
+struct BLTouchSettings: Equatable {
+    let cmdProbeUp: String
+    let cmdProbeDown: String
+    let cmdSelfTest: String
+    let cmdReleaseAlarm: String
+    let cmdProbeBed: String
+    let cmdSaveSettings: String
+}
+
+struct BLTouchSyncResult: Equatable {
+    let changed: Bool
+    let installed: Bool
+}
+
 /// Manager of persistent printer information (OctoPrint servers) that are stored in the iPhone
 /// Printer information (OctoPrint server info) is used for connecting to the server
 class PrinterManager {
@@ -515,18 +529,96 @@ class PrinterManager {
             })
         }
     }
-    
-    func addBLTouch(cmdProbeUp: String, cmdProbeDown: String, cmdSelfTest: String, cmdReleaseAlarm: String, cmdProbeBed: String, cmdSaveSettings: String, context: NSManagedObjectContext, printer: Printer) -> Bool {
-        let blTouch = NSEntityDescription.insertNewObject(forEntityName: "BLTouch", into: context) as! BLTouch
-        blTouch.cmdProbeUp = cmdProbeUp
-        blTouch.cmdProbeDown = cmdProbeDown
-        blTouch.cmdSelfTest = cmdSelfTest
-        blTouch.cmdReleaseAlarm = cmdReleaseAlarm
-        blTouch.cmdProbeBed = cmdProbeBed
-        blTouch.cmdSaveSettings = cmdSaveSettings
-        blTouch.printer = printer
-        // Persist created BLTouch
-        return saveObject(blTouch, context: context)
+
+    /// Atomically reconciles all `BLTouch` rows linked to a printer against OctoPrint's BLTouch plugin.
+    ///
+    /// Fetches every `BLTouch` row referencing `printerToUpdate` so historical duplicate rows
+    /// created by prior sibling-context races are pruned on refresh and removed completely on uninstall.
+    func reconcileBLTouch(printerID: NSManagedObjectID, settings: BLTouchSettings?) -> BLTouchSyncResult {
+        return performPluginReconciliation(
+            writer: "reconcileBLTouch",
+            printerID: printerID,
+            noChangeResult: BLTouchSyncResult(changed: false, installed: settings != nil)
+        ) { context, printerToUpdate in
+            let request = NSFetchRequest<BLTouch>(entityName: "BLTouch")
+            request.predicate = NSPredicate(format: "printer == %@", printerToUpdate)
+            var linkedByID: [NSManagedObjectID: BLTouch] = [:]
+            if let fetched = try? context.fetch(request) {
+                for row in fetched {
+                    linkedByID[row.objectID] = row
+                }
+            }
+            if let current = printerToUpdate.blTouch {
+                linkedByID[current.objectID] = current
+            }
+            let existingRows = linkedByID.values.sorted {
+                $0.objectID.uriRepresentation().absoluteString < $1.objectID.uriRepresentation().absoluteString
+            }
+
+            var mutated = false
+            if let settings = settings {
+                let matchesSettings: (BLTouch) -> Bool = { row in
+                    row.cmdProbeUp == settings.cmdProbeUp &&
+                    row.cmdProbeDown == settings.cmdProbeDown &&
+                    row.cmdSelfTest == settings.cmdSelfTest &&
+                    row.cmdReleaseAlarm == settings.cmdReleaseAlarm &&
+                    row.cmdProbeBed == settings.cmdProbeBed &&
+                    row.cmdSaveSettings == settings.cmdSaveSettings
+                }
+                let kept: BLTouch?
+                if let current = printerToUpdate.blTouch, matchesSettings(current) {
+                    kept = current
+                } else if let matching = existingRows.first(where: matchesSettings) {
+                    kept = matching
+                } else {
+                    kept = printerToUpdate.blTouch ?? existingRows.first
+                }
+
+                if let kept = kept {
+                    if printerToUpdate.blTouch !== kept {
+                        printerToUpdate.blTouch = kept
+                        mutated = true
+                    }
+                    if kept.printer !== printerToUpdate {
+                        kept.printer = printerToUpdate
+                        mutated = true
+                    }
+                    if !matchesSettings(kept) {
+                        kept.cmdProbeUp = settings.cmdProbeUp
+                        kept.cmdProbeDown = settings.cmdProbeDown
+                        kept.cmdSelfTest = settings.cmdSelfTest
+                        kept.cmdReleaseAlarm = settings.cmdReleaseAlarm
+                        kept.cmdProbeBed = settings.cmdProbeBed
+                        kept.cmdSaveSettings = settings.cmdSaveSettings
+                        mutated = true
+                    }
+                    for extra in existingRows where extra.objectID != kept.objectID {
+                        context.delete(extra)
+                        mutated = true
+                    }
+                } else {
+                    let blTouch = NSEntityDescription.insertNewObject(forEntityName: "BLTouch", into: context) as! BLTouch
+                    blTouch.cmdProbeUp = settings.cmdProbeUp
+                    blTouch.cmdProbeDown = settings.cmdProbeDown
+                    blTouch.cmdSelfTest = settings.cmdSelfTest
+                    blTouch.cmdReleaseAlarm = settings.cmdReleaseAlarm
+                    blTouch.cmdProbeBed = settings.cmdProbeBed
+                    blTouch.cmdSaveSettings = settings.cmdSaveSettings
+                    blTouch.printer = printerToUpdate
+                    mutated = true
+                }
+            } else if !existingRows.isEmpty {
+                printerToUpdate.blTouch = nil
+                for row in existingRows {
+                    context.delete(row)
+                }
+                mutated = true
+            }
+
+            return (mutated: mutated, committedResult: {
+                BLTouchSyncResult(changed: true, installed: settings != nil)
+            })
+        }
     }
     
     /// Make sure to call this only from main thread

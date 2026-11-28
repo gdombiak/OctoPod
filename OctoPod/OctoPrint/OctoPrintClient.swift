@@ -1546,64 +1546,35 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
         }
     }
     
-    fileprivate func updatePrinterFromBLTouchPlugin(printerID: NSManagedObjectID, plugins: NSDictionary) {
-        if let pluginSettings = plugins[Plugins.BL_TOUCH] as? NSDictionary {
-            // BLTouch plugin is installed
-            var changed = false
-            let newObjectContext = printerManager.newPrivateContext()
-            newObjectContext.performAndWait {
-                let printerToUpdate = newObjectContext.object(with: printerID) as! Printer
-                
-                if let probeUp = pluginSettings["cmdProbeUp"] as? String, let probeDown = pluginSettings["cmdProbeDown"] as? String, let selfTest = pluginSettings["cmdSelfTest"] as? String, let releaseAlarm = pluginSettings["cmdReleaseAlarm"] as? String, let probeBed = pluginSettings["cmdProbeBed"] as? String, let saveSettings = pluginSettings["cmdSaveSettings"] as? String {
-                    if let blTouch = printerToUpdate.blTouch {
-                        if blTouch.cmdProbeUp != probeUp || blTouch.cmdProbeDown != probeDown || blTouch.cmdSelfTest != selfTest || blTouch.cmdReleaseAlarm != releaseAlarm || blTouch.cmdProbeBed != probeBed || blTouch.cmdSaveSettings != saveSettings {
-                            // Update BLTouch instance with settings of plugin
-                            let blTouchToUpdate = newObjectContext.object(with: blTouch.objectID) as! BLTouch
-                            // Update BLTouch plugin settings
-                            blTouchToUpdate.cmdProbeUp = probeUp
-                            blTouchToUpdate.cmdProbeDown = probeDown
-                            blTouchToUpdate.cmdSelfTest = selfTest
-                            blTouchToUpdate.cmdReleaseAlarm = releaseAlarm
-                            blTouchToUpdate.cmdProbeBed = probeBed
-                            blTouchToUpdate.cmdSaveSettings = saveSettings
-                            
-                            // Persist updated printer
-                            if self.printerManager.saveObject(blTouchToUpdate, context: newObjectContext) {
-                                changed = true
-                            } else {
-                                NSLog("Failed to update BLTouch settings in core data")
-                            }
-                        }
-                    } else {
-                        // Create new BLTouch instance with settings of plugin
-                        // Update BLTouch plugin settings
-                        if self.printerManager.addBLTouch(cmdProbeUp: probeUp, cmdProbeDown: probeDown, cmdSelfTest: selfTest, cmdReleaseAlarm: releaseAlarm, cmdProbeBed: probeBed, cmdSaveSettings: saveSettings, context: newObjectContext, printer: printerToUpdate) {
-                            changed = true
-                        } else {
-                            NSLog("Failed to create BLTouch settings in core data")
-                        }
-                    }
-                    if changed {
-                        // Notify listeners of change
-                        for delegate in self.octoPrintSettingsDelegates {
-                            delegate.blTouchSettingsChanged(installed: true)
-                        }
-                    }
-                } else {
-                    // BLTouch not installed
-                    if let _ = printerToUpdate.blTouch {
-                        // Delete existing blTouch settings
-                        printerToUpdate.blTouch = nil
-                        self.printerManager.updatePrinter(printerToUpdate, context: newObjectContext)
-                        
-                        // Notify listeners of change
-                        for delegate in self.octoPrintSettingsDelegates {
-                            delegate.blTouchSettingsChanged(installed: false)
-                        }
-                    }
-                }
+    func updatePrinterFromBLTouchPlugin(printerID: NSManagedObjectID, plugins: NSDictionary) {
+        let settings = parseBLTouchSettings(plugins: plugins)
+        let result = printerManager.reconcileBLTouch(printerID: printerID, settings: settings)
+        if result.changed {
+            // Notify listeners of change
+            for delegate in self.octoPrintSettingsDelegates {
+                delegate.blTouchSettingsChanged(installed: result.installed)
             }
         }
+    }
+
+    private func parseBLTouchSettings(plugins: NSDictionary) -> BLTouchSettings? {
+        guard let pluginSettings = plugins[Plugins.BL_TOUCH] as? NSDictionary,
+              let probeUp = pluginSettings["cmdProbeUp"] as? String,
+              let probeDown = pluginSettings["cmdProbeDown"] as? String,
+              let selfTest = pluginSettings["cmdSelfTest"] as? String,
+              let releaseAlarm = pluginSettings["cmdReleaseAlarm"] as? String,
+              let probeBed = pluginSettings["cmdProbeBed"] as? String,
+              let saveSettings = pluginSettings["cmdSaveSettings"] as? String else {
+            return nil
+        }
+        return BLTouchSettings(
+            cmdProbeUp: probeUp,
+            cmdProbeDown: probeDown,
+            cmdSelfTest: selfTest,
+            cmdReleaseAlarm: releaseAlarm,
+            cmdProbeBed: probeBed,
+            cmdSaveSettings: saveSettings
+        )
     }
     
     fileprivate func updatePrinterFromOctolightHAPlugin(printerID: NSManagedObjectID, plugins: NSDictionary) {
