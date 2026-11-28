@@ -19,6 +19,24 @@ struct MultiCameraSyncResult: Equatable {
     let cameraURLs: [String]
 }
 
+struct EnclosureInputProfile: Equatable {
+    let index_id: Int16
+    let type: String
+    let label: String
+    let useFahrenheit: Bool
+}
+
+struct EnclosureOutputProfile: Equatable {
+    let index_id: Int16
+    let type: String
+    let label: String
+}
+
+struct EnclosureSyncResult: Equatable {
+    let inputsChanged: Bool
+    let outputsChanged: Bool
+}
+
 /// Manager of persistent printer information (OctoPrint servers) that are stored in the iPhone
 /// Printer information (OctoPrint server info) is used for connecting to the server
 class PrinterManager {
@@ -264,29 +282,7 @@ class PrinterManager {
         printer.invertZ = false
         return printer
     }
-    
-    /// Make sure that printer was loaded with the provided context
-    func addEnclosureInput(index: Int16, type: String, label: String, useFahrenheit: Bool, context: NSManagedObjectContext, printer: Printer) -> Bool {
-        let enclosureInput = NSEntityDescription.insertNewObject(forEntityName: "EnclosureInput", into: context) as! EnclosureInput
-        enclosureInput.index_id = index
-        enclosureInput.type = type
-        enclosureInput.label = label
-        enclosureInput.use_fahrenheit = useFahrenheit
-        enclosureInput.printer = printer
-        // Persist created EnclosureInput
-        return saveObject(enclosureInput, context: context)
-    }
-    
-    func addEnclosureOutput(index: Int16, type: String, label: String, context: NSManagedObjectContext, printer: Printer) -> Bool {
-        let enclosureOutput = NSEntityDescription.insertNewObject(forEntityName: "EnclosureOutput", into: context) as! EnclosureOutput
-        enclosureOutput.index_id = index
-        enclosureOutput.type = type
-        enclosureOutput.label = label
-        enclosureOutput.printer = printer
-        // Persist created EnclosureOutput
-        return saveObject(enclosureOutput, context: context)
-    }
-    
+
     /// Shared transaction boundary for serialized, atomic plugin relationship reconciliations.
     ///
     /// Runs on `pluginSyncQueue` with a fresh private context, saves once if mutated, rolls back
@@ -403,6 +399,119 @@ class PrinterManager {
                     .sorted { $0.index < $1.index }
                     .map { $0.camera.cameraURL }
                 return MultiCameraSyncResult(changed: true, cameraURLs: committedURLs)
+            })
+        }
+    }
+
+    /// Atomically reconciles a printer's stored `EnclosureInput` and `EnclosureOutput`
+    /// records against the parsed settings from OctoPrint's Enclosure plugin.
+    ///
+    /// Passing `nil` for `inputs` or `outputs` leaves that collection untouched; passing
+    /// an array reconciles the stored rows to one row per `index_id`, pruning removed or
+    /// duplicate rows. All mutations commit in a single save on a fresh background context.
+    func reconcileEnclosure(printerID: NSManagedObjectID, inputs: [EnclosureInputProfile]?, outputs: [EnclosureOutputProfile]?) -> EnclosureSyncResult {
+        return performPluginReconciliation(
+            writer: "reconcileEnclosure",
+            printerID: printerID,
+            noChangeResult: EnclosureSyncResult(inputsChanged: false, outputsChanged: false)
+        ) { context, printerToUpdate in
+            var inputsMutated = false
+            var outputsMutated = false
+
+            if let inputs = inputs {
+                let existingInputs = Array(printerToUpdate.enclosureInputs ?? []).sorted {
+                    if $0.index_id != $1.index_id {
+                        return $0.index_id < $1.index_id
+                    }
+                    return $0.objectID.uriRepresentation().absoluteString < $1.objectID.uriRepresentation().absoluteString
+                }
+                var keptInputIDs: Set<NSManagedObjectID> = []
+                var seenIndices: Set<Int16> = []
+
+                for profile in inputs {
+                    guard seenIndices.insert(profile.index_id).inserted else {
+                        continue
+                    }
+                    let matchingInputs = existingInputs.filter {
+                        $0.index_id == profile.index_id && !keptInputIDs.contains($0.objectID)
+                    }
+                    if let existingInput = matchingInputs.first(where: {
+                        $0.type == profile.type &&
+                        $0.label == profile.label &&
+                        $0.use_fahrenheit == profile.useFahrenheit
+                    }) ?? matchingInputs.first {
+                        keptInputIDs.insert(existingInput.objectID)
+                        if existingInput.type != profile.type ||
+                           existingInput.label != profile.label ||
+                           existingInput.use_fahrenheit != profile.useFahrenheit {
+                            existingInput.type = profile.type
+                            existingInput.label = profile.label
+                            existingInput.use_fahrenheit = profile.useFahrenheit
+                            inputsMutated = true
+                        }
+                    } else {
+                        let newInput = NSEntityDescription.insertNewObject(forEntityName: "EnclosureInput", into: context) as! EnclosureInput
+                        newInput.index_id = profile.index_id
+                        newInput.type = profile.type
+                        newInput.label = profile.label
+                        newInput.use_fahrenheit = profile.useFahrenheit
+                        newInput.printer = printerToUpdate
+                        inputsMutated = true
+                    }
+                }
+
+                for existingInput in existingInputs where !keptInputIDs.contains(existingInput.objectID) {
+                    context.delete(existingInput)
+                    inputsMutated = true
+                }
+            }
+
+            if let outputs = outputs {
+                let existingOutputs = Array(printerToUpdate.enclosureOutputs ?? []).sorted {
+                    if $0.index_id != $1.index_id {
+                        return $0.index_id < $1.index_id
+                    }
+                    return $0.objectID.uriRepresentation().absoluteString < $1.objectID.uriRepresentation().absoluteString
+                }
+                var keptOutputIDs: Set<NSManagedObjectID> = []
+                var seenIndices: Set<Int16> = []
+
+                for profile in outputs {
+                    guard seenIndices.insert(profile.index_id).inserted else {
+                        continue
+                    }
+                    let matchingOutputs = existingOutputs.filter {
+                        $0.index_id == profile.index_id && !keptOutputIDs.contains($0.objectID)
+                    }
+                    if let existingOutput = matchingOutputs.first(where: {
+                        $0.type == profile.type &&
+                        $0.label == profile.label
+                    }) ?? matchingOutputs.first {
+                        keptOutputIDs.insert(existingOutput.objectID)
+                        if existingOutput.type != profile.type ||
+                           existingOutput.label != profile.label {
+                            existingOutput.type = profile.type
+                            existingOutput.label = profile.label
+                            outputsMutated = true
+                        }
+                    } else {
+                        let newOutput = NSEntityDescription.insertNewObject(forEntityName: "EnclosureOutput", into: context) as! EnclosureOutput
+                        newOutput.index_id = profile.index_id
+                        newOutput.type = profile.type
+                        newOutput.label = profile.label
+                        newOutput.printer = printerToUpdate
+                        outputsMutated = true
+                    }
+                }
+
+                for existingOutput in existingOutputs where !keptOutputIDs.contains(existingOutput.objectID) {
+                    context.delete(existingOutput)
+                    outputsMutated = true
+                }
+            }
+
+            return (mutated: inputsMutated || outputsMutated, committedResult: {
+                EnclosureSyncResult(inputsChanged: inputsMutated, outputsChanged: outputsMutated)
             })
         }
     }

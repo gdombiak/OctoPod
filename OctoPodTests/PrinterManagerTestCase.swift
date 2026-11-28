@@ -147,6 +147,46 @@ class PrinterManagerTestCase: XCTestCase {
         return (manager ?? printerManager).saveObject(camera, context: context)
     }
 
+    /// Test-only fixture helper that inserts and persists an `EnclosureInput` via `saveObject`.
+    @discardableResult
+    func seedEnclosureInput(
+        in context: NSManagedObjectContext,
+        printerID: NSManagedObjectID,
+        index: Int16,
+        type: String = "temperature",
+        label: String,
+        useFahrenheit: Bool = false,
+        using manager: PrinterManager? = nil
+    ) -> Bool {
+        let printer = context.object(with: printerID) as! Printer
+        let input = NSEntityDescription.insertNewObject(forEntityName: "EnclosureInput", into: context) as! EnclosureInput
+        input.index_id = index
+        input.type = type
+        input.label = label
+        input.use_fahrenheit = useFahrenheit
+        input.printer = printer
+        return (manager ?? printerManager).saveObject(input, context: context)
+    }
+
+    /// Test-only fixture helper that inserts and persists an `EnclosureOutput` via `saveObject`.
+    @discardableResult
+    func seedEnclosureOutput(
+        in context: NSManagedObjectContext,
+        printerID: NSManagedObjectID,
+        index: Int16,
+        type: String = "regular",
+        label: String,
+        using manager: PrinterManager? = nil
+    ) -> Bool {
+        let printer = context.object(with: printerID) as! Printer
+        let output = NSEntityDescription.insertNewObject(forEntityName: "EnclosureOutput", into: context) as! EnclosureOutput
+        output.index_id = index
+        output.type = type
+        output.label = label
+        output.printer = printer
+        return (manager ?? printerManager).saveObject(output, context: context)
+    }
+
     func multiCamera(named name: String) throws -> MultiCamera {
         guard let camera = try multiCameras(named: name).first else {
             throw NSError(domain: "OctoPodTests", code: 1)

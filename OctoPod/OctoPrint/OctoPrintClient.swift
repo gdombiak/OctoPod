@@ -1447,125 +1447,57 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     }
     
     func updatePrinterFromEnclosurePlugin(printerID: NSManagedObjectID, plugins: NSDictionary) {
-        if let enclosurePlugin = plugins[Plugins.ENCLOSURE] as? NSDictionary {
-            let newObjectContext = printerManager.newPrivateContext()
-            newObjectContext.performAndWait {
-                let printerToUpdate = newObjectContext.object(with: printerID) as! Printer
-                if let rpiInputs = enclosurePlugin["rpi_inputs"] as? NSArray {
-                    var foundIds: Array<Int16> = Array()
-                    var inputsChanged = false
-                    for case let rpiInput as NSDictionary in rpiInputs {
-                        if let index_id = rpiInput["index_id"] as? Int16, let inputType = rpiInput["input_type"] as? String, let label = rpiInput["label"] as? String, let useFahrenheit = rpiInput["use_fahrenheit"] as? Bool {
-                            // Remember id that was seen. We will use this to know which ones to delete (if any)
-                            foundIds.append(index_id)
-                            var found = false
-                            if let existingInputs = printerToUpdate.enclosureInputs {
-                                for enclosureInput in existingInputs {
-                                    if enclosureInput.index_id == index_id {
-                                        found = true
-                                        // Check that values are current
-                                        if enclosureInput.type != inputType || enclosureInput.label != label || enclosureInput.use_fahrenheit != useFahrenheit {
-                                            // Update existing input
-                                            let enclosureInputToUpdate = newObjectContext.object(with: enclosureInput.objectID) as! EnclosureInput
-                                            enclosureInputToUpdate.type = inputType
-                                            enclosureInputToUpdate.label = label
-                                            enclosureInputToUpdate.use_fahrenheit = useFahrenheit
-                                            // Persist updated EnclosureInput
-                                            self.printerManager.saveObject(enclosureInputToUpdate, context: newObjectContext)
-                                            
-                                            inputsChanged = true
-                                            break
-                                        }
-                                    }
-                                }
-                            }
-                            if !found {
-                                // Add new input
-                                if self.printerManager.addEnclosureInput(index: index_id, type: inputType, label: label, useFahrenheit: useFahrenheit, context: newObjectContext, printer: printerToUpdate) {
-                                    inputsChanged = true
-                                }
-                            }
-                        }
-                    }
-                    // Delete existing inputs that no longer exist
-                    if let existingInputs = printerToUpdate.enclosureInputs {
-                        for enclosureInput in existingInputs {
-                            if !foundIds.contains(enclosureInput.index_id) {
-                                // Delete input that no longer exists on the server
-                                let enclosureInputToDelete = newObjectContext.object(with: enclosureInput.objectID) as! EnclosureInput
-                                self.printerManager.deleteObject(enclosureInputToDelete, context: newObjectContext)
-                                inputsChanged = true
-                            }
-                        }
-                    }
-
-                    if inputsChanged {
-                        // Notify listeners of change
-                        for delegate in self.octoPrintSettingsDelegates {
-                            delegate.enclosureInputsChanged()
-                        }
-                    }
-                }
-                if let rpiOutputs = enclosurePlugin["rpi_outputs"] as? NSArray {
-                    var foundIds: Array<Int16> = Array()
-                    var outputsChanged = false
-                    for case let rpiOutput as NSDictionary in rpiOutputs {
-                        if let index_id = rpiOutput["index_id"] as? Int16, let outputType = rpiOutput["output_type"] as? String, let label = rpiOutput["label"] as? String, let hidden = rpiOutput["hide_btn_ui"] as? Bool {
-                            if hidden {
-                                // Output that are hidden from ui are treated as if they do not exist
-                                continue
-                            }
-                            // Remember id that was seen. We will use this to know which ones to delete (if any)
-                            foundIds.append(index_id)
-                            var found = false
-                            if let existingOutputs = printerToUpdate.enclosureOutputs {
-                                for existingOutput in existingOutputs {
-                                    if existingOutput.index_id == index_id {
-                                        found = true
-                                        // Check that values are current
-                                        if existingOutput.type != outputType || existingOutput.label != label {
-                                            // Update existing input
-                                            let enclosureOutputToUpdate = newObjectContext.object(with: existingOutput.objectID) as! EnclosureOutput
-                                            enclosureOutputToUpdate.type = outputType
-                                            enclosureOutputToUpdate.label = label
-                                            // Persist updated EnclosureOutput
-                                            self.printerManager.saveObject(enclosureOutputToUpdate, context: newObjectContext)
-                                            
-                                            outputsChanged = true
-                                            break
-                                        }
-                                    }
-                                }
-                            }
-                            if !found {
-                                // Add new input
-                                if self.printerManager.addEnclosureOutput(index: index_id, type: outputType, label: label, context: newObjectContext, printer: printerToUpdate) {
-                                    outputsChanged = true
-                                }
-                            }
-                        }
-                    }
-                    // Delete existing inputs that no longer exist
-                    if let existingOutputs = printerToUpdate.enclosureOutputs {
-                        for existingOutput in existingOutputs {
-                            if !foundIds.contains(existingOutput.index_id) {
-                                // Delete input that no longer exists on the server
-                                let enclosureOutputToDelete = newObjectContext.object(with: existingOutput.objectID) as! EnclosureOutput
-                                self.printerManager.deleteObject(enclosureOutputToDelete, context: newObjectContext)
-                                outputsChanged = true
-                            }
-                        }
-                    }
-
-                    if outputsChanged {
-                        // Notify listeners of change
-                        for delegate in self.octoPrintSettingsDelegates {
-                            delegate.enclosureOutputsChanged()
-                        }
-                    }
-                }
+        let parsed = parseEnclosureSettings(plugins: plugins)
+        let result = printerManager.reconcileEnclosure(printerID: printerID, inputs: parsed.inputs, outputs: parsed.outputs)
+        if result.inputsChanged {
+            // Notify listeners of change
+            for delegate in self.octoPrintSettingsDelegates {
+                delegate.enclosureInputsChanged()
             }
         }
+        if result.outputsChanged {
+            // Notify listeners of change
+            for delegate in self.octoPrintSettingsDelegates {
+                delegate.enclosureOutputsChanged()
+            }
+        }
+    }
+
+    private func parseEnclosureSettings(plugins: NSDictionary) -> (inputs: [EnclosureInputProfile]?, outputs: [EnclosureOutputProfile]?) {
+        guard let enclosurePlugin = plugins[Plugins.ENCLOSURE] as? NSDictionary else {
+            return (inputs: [], outputs: [])
+        }
+        var parsedInputs: [EnclosureInputProfile]?
+        if let rpiInputs = enclosurePlugin["rpi_inputs"] as? NSArray {
+            var inputs: [EnclosureInputProfile] = []
+            for case let rpiInput as NSDictionary in rpiInputs {
+                if let index_id = rpiInput["index_id"] as? Int16,
+                   let inputType = rpiInput["input_type"] as? String,
+                   let label = rpiInput["label"] as? String,
+                   let useFahrenheit = rpiInput["use_fahrenheit"] as? Bool {
+                    inputs.append(EnclosureInputProfile(index_id: index_id, type: inputType, label: label, useFahrenheit: useFahrenheit))
+                }
+            }
+            parsedInputs = inputs
+        }
+        var parsedOutputs: [EnclosureOutputProfile]?
+        if let rpiOutputs = enclosurePlugin["rpi_outputs"] as? NSArray {
+            var outputs: [EnclosureOutputProfile] = []
+            for case let rpiOutput as NSDictionary in rpiOutputs {
+                if let index_id = rpiOutput["index_id"] as? Int16,
+                   let outputType = rpiOutput["output_type"] as? String,
+                   let label = rpiOutput["label"] as? String,
+                   let hidden = rpiOutput["hide_btn_ui"] as? Bool {
+                    if hidden {
+                        // Output that are hidden from ui are treated as if they do not exist
+                        continue
+                    }
+                    outputs.append(EnclosureOutputProfile(index_id: index_id, type: outputType, label: label))
+                }
+            }
+            parsedOutputs = outputs
+        }
+        return (inputs: parsedInputs, outputs: parsedOutputs)
     }
     
     fileprivate func updatePrinterFromFilamentManagerPlugin(printerID: NSManagedObjectID, plugins: NSDictionary) {

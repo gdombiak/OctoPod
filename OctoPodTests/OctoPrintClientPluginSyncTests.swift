@@ -5,13 +5,10 @@ import CoreData
 final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
     private final class AddResultPrinterManager: PrinterManager {
         private var saveResultsByWriter: [String: [Bool]] = [:]
-        private var enclosureInputResults: [Bool] = []
-        private var enclosureOutputResults: [Bool] = []
 
-        func configure(multiCameraSaveResults: [Bool] = [], enclosureInputResults: [Bool] = [], enclosureOutputResults: [Bool] = []) {
+        func configure(multiCameraSaveResults: [Bool] = [], enclosureSaveResults: [Bool] = []) {
             saveResultsByWriter["reconcileMultiCameras"] = multiCameraSaveResults
-            self.enclosureInputResults = enclosureInputResults
-            self.enclosureOutputResults = enclosureOutputResults
+            saveResultsByWriter["reconcileEnclosure"] = enclosureSaveResults
         }
 
         override func newPrivateContext(writer: String = #function) -> NSManagedObjectContext {
@@ -27,21 +24,6 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
                 }
             }
             return super.newPrivateContext(writer: writer)
-        }
-
-        override func addEnclosureInput(index: Int16, type: String, label: String, useFahrenheit: Bool, context: NSManagedObjectContext, printer: Printer) -> Bool {
-            guard nextResult(from: &enclosureInputResults, operation: "addEnclosureInput") else { return false }
-            return super.addEnclosureInput(index: index, type: type, label: label, useFahrenheit: useFahrenheit, context: context, printer: printer)
-        }
-
-        override func addEnclosureOutput(index: Int16, type: String, label: String, context: NSManagedObjectContext, printer: Printer) -> Bool {
-            guard nextResult(from: &enclosureOutputResults, operation: "addEnclosureOutput") else { return false }
-            return super.addEnclosureOutput(index: index, type: type, label: label, context: context, printer: printer)
-        }
-
-        private func nextResult(from results: inout [Bool], operation: String) -> Bool {
-            precondition(!results.isEmpty, "Missing mocked result for \(operation)")
-            return results.removeFirst()
         }
     }
 
@@ -84,7 +66,7 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
     }
 
     func testSuccessfulPluginAddsNotifyEachModelChangeOnce() throws {
-        addResultPrinterManager.configure(multiCameraSaveResults: [true], enclosureInputResults: [true], enclosureOutputResults: [true])
+        addResultPrinterManager.configure(multiCameraSaveResults: [true], enclosureSaveResults: [true])
         let printerID = try insertPrinter(defaultPrinter: true, hostname: "success")
 
         client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: [multiCamProfile(name: "camera-success", url: "http://camera/success")]))
@@ -99,7 +81,7 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
     }
 
     func testFailedPluginAddsDoNotNotifyOrPersistModels() throws {
-        addResultPrinterManager.configure(multiCameraSaveResults: [false], enclosureInputResults: [false], enclosureOutputResults: [false])
+        addResultPrinterManager.configure(multiCameraSaveResults: [false], enclosureSaveResults: [false])
         let printerID = try insertPrinter(defaultPrinter: true, hostname: "failure")
 
         client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: [multiCamProfile(name: "camera-failed", url: "http://camera/failed")]))
@@ -114,35 +96,41 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
     }
 
     func testFailedPluginAddsDoNotPreventLaterIndependentAdds() throws {
-        addResultPrinterManager.configure(multiCameraSaveResults: [false, true], enclosureInputResults: [false, true], enclosureOutputResults: [false, true])
+        addResultPrinterManager.configure(multiCameraSaveResults: [false, true], enclosureSaveResults: [false, true])
         let printerID = try insertPrinter(defaultPrinter: true, hostname: "mixed")
 
         let profiles = [
             multiCamProfile(name: "camera-one", url: "http://camera/one"),
             multiCamProfile(name: "camera-two", url: "http://camera/two")
         ]
-        // First MultiCam sync fails atomically with no partial commit or notification.
-        client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: profiles))
-        XCTAssertTrue(settingsDelegate.cameraURLs.isEmpty)
-        XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), [])
-
-        // A later MultiCam sync succeeds cleanly.
-        client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: profiles))
-
-        client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: enclosurePlugins(inputs: [
-            enclosureInput(index: 1, label: "input-failed"),
-            enclosureInput(index: 2, label: "input-success")
+        let enclosure = enclosurePlugins(inputs: [
+            enclosureInput(index: 1, label: "input-one"),
+            enclosureInput(index: 2, label: "input-two")
         ], outputs: [
-            enclosureOutput(index: 1, label: "output-failed"),
-            enclosureOutput(index: 2, label: "output-success")
-        ]))
+            enclosureOutput(index: 1, label: "output-one"),
+            enclosureOutput(index: 2, label: "output-two")
+        ])
+
+        // First syncs fail atomically with no partial commits or notifications.
+        client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: profiles))
+        client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: enclosure)
+        XCTAssertTrue(settingsDelegate.cameraURLs.isEmpty)
+        XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 0)
+        XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 0)
+        XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), [])
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), [])
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), [])
+
+        // Later syncs succeed cleanly.
+        client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: multiCamPlugins(profiles: profiles))
+        client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: enclosure)
 
         XCTAssertEqual(settingsDelegate.cameraURLs, [["http://camera/one", "http://camera/two"]])
         XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 1)
         XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 1)
         XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), ["camera-one", "camera-two"])
-        XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), ["input-success"])
-        XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), ["output-success"])
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), ["input-one", "input-two"])
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), ["output-one", "output-two"])
     }
 
     func testOverlappingMultiCamResponsesOnSQLiteStoreYieldFourCameras() throws {
@@ -182,6 +170,104 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         }
         XCTAssertEqual(indices, [1, 2, 3, 4])
         XCTAssertEqual(names, ["Cam 1", "Cam 2", "Cam 3", "Cam 4"])
+    }
+
+    func testOverlappingEnclosureResponsesOnSQLiteStoreYieldNoDuplicates() throws {
+        let (sqliteContainer, tempDir) = try makeSQLiteContainer()
+        defer { teardownSQLiteContainer(sqliteContainer, tempDir: tempDir) }
+
+        let sqliteManager = PrinterManager(managedObjectContext: sqliteContainer.viewContext, persistentContainer: sqliteContainer)
+        let printerID = try insertSQLitePrinter(in: sqliteContainer, name: "MK3", hostname: "http://mk3.local")
+
+        let appConfig = AppConfiguration()
+        let clients = (0..<4).map { _ in OctoPrintClient(printerManager: sqliteManager, appConfiguration: appConfig) }
+        defer {
+            for c in clients {
+                appConfig.remove(appConfigurationDelegate: c)
+            }
+        }
+        let plugins = enclosurePlugins(
+            inputs: [
+                enclosureInput(index: 1, label: "Chamber"),
+                enclosureInput(index: 2, label: "Ambient")
+            ],
+            outputs: [
+                enclosureOutput(index: 1, label: "Light"),
+                enclosureOutput(index: 2, label: "Exhaust")
+            ]
+        )
+
+        runConcurrently(workers: 8) { index in
+            clients[index % clients.count].updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: plugins)
+        }
+
+        let verifyContext = sqliteManager.newPrivateContext(writer: "test.sqlite.verifyEnclosure")
+        var inputIDs: [Int16] = []
+        var outputIDs: [Int16] = []
+        verifyContext.performAndWait {
+            let inReq = NSFetchRequest<EnclosureInput>(entityName: "EnclosureInput")
+            inReq.sortDescriptors = [NSSortDescriptor(key: "index_id", ascending: true)]
+            inputIDs = ((try? verifyContext.fetch(inReq)) ?? []).map(\.index_id)
+
+            let outReq = NSFetchRequest<EnclosureOutput>(entityName: "EnclosureOutput")
+            outReq.sortDescriptors = [NSSortDescriptor(key: "index_id", ascending: true)]
+            outputIDs = ((try? verifyContext.fetch(outReq)) ?? []).map(\.index_id)
+        }
+        XCTAssertEqual(inputIDs, [1, 2])
+        XCTAssertEqual(outputIDs, [1, 2])
+    }
+
+    func testEnclosureSyncHealsDuplicatesHandlesHiddenAndUninstallAndFailedSave() throws {
+        let printerID = try insertPrinter(defaultPrinter: true, hostname: "enclosure-heal.local")
+        let seedContext = addResultPrinterManager.newPrivateContext(writer: "test.seedDuplicateEnclosure")
+        seedContext.performAndWait {
+            for _ in 0..<2 {
+                XCTAssertTrue(seedEnclosureInput(in: seedContext, printerID: printerID, index: 1, type: "temperature", label: "Chamber", useFahrenheit: false))
+                XCTAssertTrue(seedEnclosureOutput(in: seedContext, printerID: printerID, index: 1, type: "regular", label: "Light"))
+                XCTAssertTrue(seedEnclosureOutput(in: seedContext, printerID: printerID, index: 2, type: "regular", label: "Hidden Fan"))
+            }
+        }
+        XCTAssertEqual(try freshInt16s(entityName: "EnclosureInput", key: "index_id"), [1, 1])
+        XCTAssertEqual(try freshInt16s(entityName: "EnclosureOutput", key: "index_id"), [1, 1, 2, 2])
+
+        // Failed save leaves prior rows untouched and emits no notifications.
+        addResultPrinterManager.configure(enclosureSaveResults: [false, true])
+        let updatedPlugins = enclosurePlugins(
+            inputs: [enclosureInput(index: 1, label: "Chamber F")],
+            outputs: [
+                enclosureOutput(index: 1, label: "LED Strip"),
+                enclosureOutput(index: 2, label: "Hidden Fan", hidden: true)
+            ]
+        )
+        client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: updatedPlugins)
+        XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 0)
+        XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 0)
+        XCTAssertEqual(try freshInt16s(entityName: "EnclosureInput", key: "index_id"), [1, 1])
+        XCTAssertEqual(try freshInt16s(entityName: "EnclosureOutput", key: "index_id"), [1, 1, 2, 2])
+
+        // Next sync commits atomically: updates values, prunes duplicates, and drops hidden output.
+        client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: updatedPlugins)
+        XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 1)
+        XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 1)
+        XCTAssertEqual(try freshInt16s(entityName: "EnclosureInput", key: "index_id"), [1])
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), ["Chamber F"])
+        XCTAssertEqual(try freshInt16s(entityName: "EnclosureOutput", key: "index_id"), [1])
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), ["LED Strip"])
+
+        // Omitting rpi_outputs leaves outputs intact while updating inputs.
+        let inputsOnlyPlugin: NSDictionary = [Plugins.ENCLOSURE: ["rpi_inputs": [enclosureInput(index: 1, label: "Chamber C")]] as NSDictionary]
+        client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: inputsOnlyPlugin)
+        XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 2)
+        XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 1)
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), ["Chamber C"])
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), ["LED Strip"])
+
+        // Uninstalling Enclosure (absent from plugins) cleans up both inputs and outputs.
+        client.updatePrinterFromEnclosurePlugin(printerID: printerID, plugins: [:])
+        XCTAssertEqual(settingsDelegate.enclosureInputsChangedCount, 3)
+        XCTAssertEqual(settingsDelegate.enclosureOutputsChangedCount, 2)
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureInput", key: "label"), [])
+        XCTAssertEqual(try freshStrings(entityName: "EnclosureOutput", key: "label"), [])
     }
 
     func testMultiCamNullSlotPreservesPositionsOfLaterCameras() throws {
@@ -357,8 +443,8 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         return ["index_id": index, "input_type": "temperature", "label": label, "use_fahrenheit": false] as NSDictionary
     }
 
-    private func enclosureOutput(index: Int16, label: String) -> NSDictionary {
-        return ["index_id": index, "output_type": "regular", "label": label, "hide_btn_ui": false] as NSDictionary
+    private func enclosureOutput(index: Int16, label: String, hidden: Bool = false) -> NSDictionary {
+        return ["index_id": index, "output_type": "regular", "label": label, "hide_btn_ui": hidden] as NSDictionary
     }
 
     private func makeSQLiteContainer() throws -> (NSPersistentContainer, URL) {
