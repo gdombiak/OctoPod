@@ -51,6 +51,18 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         }
     }
 
+    private final class SpyConnectOctoPrintClient: OctoPrintClient {
+        var connectedPrinterIDs: [NSManagedObjectID] = []
+
+        override func connectToServer(printer: Printer) {
+            connectedPrinterIDs.append(printer.objectID)
+        }
+
+        override func checkPluginUpdates(callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
+            // Avoid live network calls during unit tests.
+        }
+    }
+
     private var addResultPrinterManager: AddResultPrinterManager!
     private var client: OctoPrintClient!
     private var settingsDelegate: SettingsDelegate!
@@ -448,6 +460,124 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         XCTAssertEqual(settingsDelegate.cameraURLs, [["/cam1", "/cam2", "/cam3"]])
     }
 
+    func testDashboardSelectionFollowedByViewWillAppearSendsSingleSettingsRequest() throws {
+        let server = try DelayedHandshakeSettingsServer()
+        defer { server.stop() }
+        server.body = """
+        {"plugins":{"multicam":{"multicam_profiles":[
+            {"URL":"/webcam1/?action=stream","flipH":false,"flipV":false,"rotate90":false,"name":"Cam 1","streamRatio":"16:9"},
+            {"URL":"/webcam2/?action=stream","flipH":false,"flipV":false,"rotate90":false,"name":"Cam 2","streamRatio":"16:9"},
+            {"URL":"/webcam3/?action=stream","flipH":false,"flipV":false,"rotate90":false,"name":"Cam 3","streamRatio":"16:9"},
+            {"URL":"/webcam4/?action=stream","flipH":false,"flipV":false,"rotate90":false,"name":"Cam 4","streamRatio":"16:9"}
+        ]}}}
+        """
+        server.holdNextSettingsResponse()
+
+        let printerAID = try insertPrinter(defaultPrinter: true, hostname: "http://127.0.0.1:9")
+        let printerBID = try insertPrinter(defaultPrinter: false, hostname: "http://127.0.0.1:\(server.port)")
+        let printerA = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: printerAID) as? Printer)
+        let printerB = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: printerBID) as? Printer)
+        printerA.apiKey = "key-a"
+        printerB.apiKey = "key-b"
+        printerB.pluginsUpdateNextCheck = Date.distantFuture
+        try persistentContainer.viewContext.save()
+
+        let appConfig = AppConfiguration()
+        let realClient = OctoPrintClient(printerManager: addResultPrinterManager, appConfiguration: appConfig)
+        let cloudKitManager = CloudKitPrinterManager(printerManager: addResultPrinterManager)
+        let watchManager = WatchSessionManager(printerManager: addResultPrinterManager, cloudKitPrinterManager: cloudKitManager, octoprintClient: realClient)
+        let defaultPrinterManager = DefaultPrinterManager(printerManager: addResultPrinterManager, octoprintClient: realClient, watchSessionManager: watchManager)
+        let updatesManager = PluginUpdatesManager(printerManager: addResultPrinterManager, octoprintClient: realClient, appConfiguration: appConfig)
+        defer {
+            realClient.disconnectFromServer()
+            appConfig.remove(appConfigurationDelegate: realClient)
+        }
+
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PanelViewController.self))
+        let tabBar = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let nav = try XCTUnwrap(tabBar.viewControllers?.first as? UINavigationController)
+        let panelVC = try XCTUnwrap(nav.viewControllers.first as? PanelViewController)
+        panelVC.printerManager = addResultPrinterManager
+        panelVC.octoprintClient = realClient
+        panelVC.appConfiguration = appConfig
+        panelVC.defaultPrinterManager = defaultPrinterManager
+        panelVC.pluginUpdatesManager = updatesManager
+        panelVC.loadViewIfNeeded()
+        panelVC.subpanelsViewController = nil
+        panelVC.camerasViewController = nil
+        defer { panelVC.viewWillDisappear(false) }
+
+        // Dashboard pushes over PanelViewController, so PanelViewController is inactive when selection happens.
+        panelVC.changeDefaultPrinter(printer: printerB)
+
+        // Wait until the first /api/settings request is live and held open while the WebSocket handshake is delayed.
+        let deadline = Date().addingTimeInterval(5)
+        while server.settingsRequests < 1 && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
+        XCTAssertEqual(server.settingsRequests, 1)
+
+        // Dashboard pops back and triggers PanelViewController.viewWillAppear while /api/settings & WebSocket are still pending.
+        panelVC.viewWillAppear(false)
+
+        // Release the held settings response and wait for the four cameras to commit.
+        server.releaseHold()
+        let commitDeadline = Date().addingTimeInterval(5)
+        while ((try? freshInt16s(entityName: "MultiCamera", key: "index_id").count) ?? 0) < 4 && Date() < commitDeadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        XCTAssertEqual(server.settingsRequests, 1)
+        XCTAssertEqual(try freshInt16s(entityName: "MultiCamera", key: "index_id"), [1, 2, 3, 4])
+    }
+
+    func testSwitchingDefaultPrinterConnectsOnce() throws {
+        let printerAID = try insertPrinter(defaultPrinter: true, hostname: "http://printer-a.local")
+        let printerBID = try insertPrinter(defaultPrinter: false, hostname: "http://printer-b.local")
+        let printerA = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: printerAID) as? Printer)
+        let printerB = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: printerBID) as? Printer)
+
+        let appConfig = AppConfiguration()
+        let spyClient = SpyConnectOctoPrintClient(printerManager: addResultPrinterManager, appConfiguration: appConfig)
+        let cloudKitManager = CloudKitPrinterManager(printerManager: addResultPrinterManager)
+        let watchManager = WatchSessionManager(printerManager: addResultPrinterManager, cloudKitPrinterManager: cloudKitManager, octoprintClient: spyClient)
+        let defaultPrinterManager = DefaultPrinterManager(printerManager: addResultPrinterManager, octoprintClient: spyClient, watchSessionManager: watchManager)
+        let updatesManager = PluginUpdatesManager(printerManager: addResultPrinterManager, octoprintClient: spyClient, appConfiguration: appConfig)
+        defer { appConfig.remove(appConfigurationDelegate: spyClient) }
+
+        let panelVC = PanelViewController()
+        let gridButton = UIButton()
+        panelVC.printerManager = addResultPrinterManager
+        panelVC.octoprintClient = spyClient
+        panelVC.appConfiguration = appConfig
+        panelVC.defaultPrinterManager = defaultPrinterManager
+        panelVC.pluginUpdatesManager = updatesManager
+        panelVC.cameraGridButton = gridButton
+
+        // Path 1: Nav-bar swipe / Watch / Widget calls DefaultPrinterManager while PanelViewController listens.
+        defaultPrinterManager.delegates.append(panelVC)
+        defaultPrinterManager.changeToDefaultPrinter(printer: printerB, updateWatch: false, connect: true)
+        XCTAssertEqual(spyClient.connectedPrinterIDs, [printerBID])
+
+        // Path 2: Popover calls PanelViewController.changeDefaultPrinter while PanelViewController listens.
+        panelVC.changeDefaultPrinter(printer: printerA)
+        XCTAssertEqual(spyClient.connectedPrinterIDs, [printerBID, printerAID])
+
+        // Path 3: Dashboard calls PanelViewController.changeDefaultPrinter while PanelViewController is not a delegate.
+        defaultPrinterManager.remove(defaultPrinterManagerDelegate: panelVC)
+        panelVC.changeDefaultPrinter(printer: printerB)
+        XCTAssertEqual(spyClient.connectedPrinterIDs, [printerBID, printerAID, printerBID])
+
+        // Drain main-queue UI updates dispatched by showDefaultPrinter before releasing panelVC/gridButton.
+        let drained = expectation(description: "main queue drained")
+        DispatchQueue.main.async {
+            withExtendedLifetime(gridButton) {}
+            drained.fulfill()
+        }
+        wait(for: [drained], timeout: 2)
+    }
+
     func testMultiCamSyncHealsEightRowDuplicatesWhileApplyingFlip() throws {
         let printerID = try insertPrinter(defaultPrinter: true, hostname: "mk3.local")
         let seedContext = addResultPrinterManager.newPrivateContext(writer: "test.seedDuplicateCameras")
@@ -723,5 +853,183 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         }
         if let caughtError { throw caughtError }
         return values
+    }
+}
+
+/// Local HTTP server for plugin-sync tests that holds `/api/settings` on demand and keeps
+/// `/sockjs/websocket` handshakes open until stopped so `webSocketClient.isConnected` stays false.
+private final class DelayedHandshakeSettingsServer {
+    private let listenFD: Int32
+    private let lock = NSLock()
+    private var stopped = false
+    private var storedBody = "{}"
+    private var hold = false
+    private var settingsWaiter: DispatchSemaphore?
+    private var websocketWaiters: [DispatchSemaphore] = []
+    private var settingsRequestCount = 0
+    let port: UInt16
+
+    var body: String {
+        get { lock.lock(); defer { lock.unlock() }; return storedBody }
+        set { lock.lock(); storedBody = newValue; lock.unlock() }
+    }
+
+    var settingsRequests: Int {
+        lock.lock(); defer { lock.unlock() }; return settingsRequestCount
+    }
+
+    init() throws {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        if fd < 0 { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        var yes: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout.size(ofValue: yes)))
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout.size(ofValue: yes)))
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = 0
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let bound = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        if bound != 0 || listen(fd, 32) != 0 {
+            close(fd)
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        var resolved = sockaddr_in()
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let named = withUnsafeMutablePointer(to: &resolved) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                getsockname(fd, $0, &length)
+            }
+        }
+        if named != 0 {
+            close(fd)
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        listenFD = fd
+        port = CFSwapInt16BigToHost(resolved.sin_port)
+        Thread.detachNewThread { [weak self] in
+            self?.acceptLoop()
+        }
+    }
+
+    deinit { stop() }
+
+    func holdNextSettingsResponse() {
+        lock.lock()
+        hold = true
+        settingsWaiter = DispatchSemaphore(value: 0)
+        lock.unlock()
+    }
+
+    func releaseHold() {
+        lock.lock()
+        let waiter = settingsWaiter
+        hold = false
+        lock.unlock()
+        waiter?.signal()
+    }
+
+    func stop() {
+        lock.lock()
+        if stopped {
+            lock.unlock()
+            return
+        }
+        stopped = true
+        let fd = listenFD
+        let waiter = settingsWaiter
+        let wsWaiters = websocketWaiters
+        websocketWaiters.removeAll()
+        lock.unlock()
+        waiter?.signal()
+        for w in wsWaiters { w.signal() }
+        close(fd)
+    }
+
+    private func acceptLoop() {
+        while true {
+            let client = accept(listenFD, nil, nil)
+            if client < 0 { break }
+            Thread.detachNewThread { [weak self] in
+                self?.serve(client)
+            }
+        }
+    }
+
+    private func serve(_ client: Int32) {
+        defer { close(client) }
+        var yes: Int32 = 1
+        setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout.size(ofValue: yes)))
+        var timeout = timeval(tv_sec: 2, tv_usec: 0)
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout)))
+        guard let target = readRequestTarget(client) else { return }
+        let path = target.split(separator: "?", maxSplits: 1).first.map(String.init) ?? target
+
+        if path.hasPrefix("/sockjs/websocket") {
+            let wsWaiter = DispatchSemaphore(value: 0)
+            lock.lock()
+            let alreadyStopped = stopped
+            if !alreadyStopped {
+                websocketWaiters.append(wsWaiter)
+            }
+            lock.unlock()
+            if !alreadyStopped {
+                _ = wsWaiter.wait(timeout: .now() + 10)
+            }
+            return
+        }
+
+        lock.lock()
+        let isSettings = path == "/api/settings"
+        if isSettings { settingsRequestCount += 1 }
+        let shouldHold = isSettings && hold
+        if shouldHold { hold = false }
+        let snapshot = storedBody
+        let waiter = settingsWaiter
+        lock.unlock()
+
+        if shouldHold {
+            _ = waiter?.wait(timeout: .now() + 10)
+        }
+        let status = isSettings ? 200 : 404
+        write(status: status, body: isSettings ? snapshot : "{}", to: client)
+    }
+
+    private func readRequestTarget(_ fd: Int32) -> String? {
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while data.range(of: Data("\r\n\r\n".utf8)) == nil {
+            let count = buffer.withUnsafeMutableBytes { raw in
+                recv(fd, raw.baseAddress!, raw.count, 0)
+            }
+            if count <= 0 { return nil }
+            data.append(contentsOf: buffer.prefix(count))
+            if data.count > 1024 * 1024 { return nil }
+        }
+        guard let headerEnd = data.range(of: Data("\r\n\r\n".utf8)),
+              let headerText = String(data: data.subdata(in: 0..<headerEnd.lowerBound), encoding: .utf8) else {
+            return nil
+        }
+        let parts = headerText.components(separatedBy: "\r\n").first?.split(separator: " ").map(String.init) ?? []
+        guard parts.count >= 2 else { return nil }
+        return parts[1]
+    }
+
+    private func write(status: Int, body: String, to fd: Int32) {
+        let reason = status == 200 ? "OK" : "Status"
+        let text = "HTTP/1.1 \(status) \(reason)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+        let payload = Array(text.utf8)
+        var sent = 0
+        while sent < payload.count {
+            let count = payload.withUnsafeBytes { raw in
+                send(fd, raw.baseAddress!.advanced(by: sent), payload.count - sent, 0)
+            }
+            if count <= 0 { break }
+            sent += count
+        }
     }
 }

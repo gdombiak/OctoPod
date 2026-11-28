@@ -1,4 +1,5 @@
 import UIKit
+import CoreData
 import Starscream
 
 class PanelViewController: UIViewController, UIPopoverPresentationControllerDelegate, OctoPrintClientDelegate, OctoPrintSettingsDelegate, AppConfigurationDelegate, CameraViewDelegate, DefaultPrinterManagerDelegate, UITabBarControllerDelegate, SubpanelsVCDelegate {
@@ -18,6 +19,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     private var coreDataAppearanceDeferred = false
     private var coreDataAppearanceSetupActive = false
     private var coreDataDidAppearDeferred = false
+    private var skipNextAppearanceConnectForPrinterID: NSManagedObjectID?
 
     @IBOutlet weak var printerSelectButton: UIBarButtonItem!
     @IBOutlet weak var connectButton: UIBarButtonItem!
@@ -145,8 +147,12 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         let theme = Theme.currentTheme()
         view.backgroundColor = theme.backgroundColor()
 
+        let skipConnectID = skipNextAppearanceConnectForPrinterID
+        skipNextAppearanceConnectForPrinterID = nil
+        let shouldConnect = skipConnectID == nil || printerManager.getDefaultPrinter()?.objectID != skipConnectID
+
         // Show default printer
-        showDefaultPrinter()
+        showDefaultPrinter(connect: shouldConnect)
         // Configure UI based on app locked state
         configureBasedOnAppLockedState()
         // Enable or disable printer select button depending on number of printers configured
@@ -266,10 +272,15 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     // MARK: - Default printer operations
     
     func changeDefaultPrinter(printer: Printer) {
-        // Update printer to be the new selected one (i.e. new default)
-        defaultPrinterManager.changeToDefaultPrinter(printer: printer, updateWatch: true, connect: false)
-        // Refresh UI
-        refreshNewSelectedPrinter()
+        // Update printer to be the new selected one (i.e. new default) and connect once.
+        // When this controller is active, DefaultPrinterManagerDelegate.defaultPrinterChanged()
+        // refreshes the UI; when inactive (e.g., selecting from Dashboard before popping back),
+        // skip the redundant connect on the immediate viewWillAppear while the handshake is pending.
+        defaultPrinterManager.changeToDefaultPrinter(printer: printer, updateWatch: true, connect: true)
+        if !coreDataAppearanceSetupActive {
+            skipNextAppearanceConnectForPrinterID = printer.objectID
+            refreshNewSelectedPrinter(connect: false)
+        }
     }
     
     // MARK: - Navigation
@@ -557,6 +568,11 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
 
     func camerasChanged(camerasURLs: Array<String>) {
         camerasViewController?.camerasChanged(camerasURLs: camerasURLs)
+        DispatchQueue.main.async {
+            if self.subpanelsView?.isHidden == false {
+                self.cameraGridButton?.isHidden = !self.showCameraGridButton()
+            }
+        }
     }
 
     // MARK: - Orientation change
@@ -667,7 +683,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     // MARK: - DefaultPrinterManagerDelegate
     
     func defaultPrinterChanged() {
-        self.refreshNewSelectedPrinter()
+        self.refreshNewSelectedPrinter(connect: false)
     }
     
     // MARK: - UITabBarControllerDelegate
@@ -800,7 +816,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         }
     }
     
-    fileprivate func showDefaultPrinter() {
+    fileprivate func showDefaultPrinter(connect: Bool = true) {
         let newObjectContext = self.printerManager.safePrivateContext()
         if let printer = printerManager.getDefaultPrinter(context: newObjectContext) {
             var name: String!, color: String?, firstCameraAspectRatio16_9: Bool!, cameraOrientation: Int16!
@@ -817,7 +833,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
                     navigationController.refreshForPrinterColors(color: color)
                 }
                 // Show camera grid button only if printer has many cameras
-                self.cameraGridButton.isHidden = !self.showCameraGridButton()
+                self.cameraGridButton?.isHidden = !self.showCameraGridButton()
             }
             
             // Use last known aspect ratio of first camera of this printer
@@ -827,8 +843,10 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
             // Update layout depending on camera orientation
             DispatchQueue.main.async { self.updateForCameraOrientation(orientation: UIImage.Orientation(rawValue: Int(cameraOrientation))!) }
 
-            // Ask octoprintClient to connect to OctoPrint server
-            octoprintClient.connectToServer(printer: printer)
+            if connect {
+                // Ask octoprintClient to connect to OctoPrint server
+                octoprintClient.connectToServer(printer: printer)
+            }
             
             // Check for plugin updates
             checkUpdatesFor(printer)
@@ -895,9 +913,9 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         return false
     }
     
-    fileprivate func refreshNewSelectedPrinter() {
+    fileprivate func refreshNewSelectedPrinter(connect: Bool = true) {
         // Connect to new selected printer and update main page
-        self.showDefaultPrinter()
+        self.showDefaultPrinter(connect: connect)
         // Update subviews (now that we are connected to new printer)
         self.subpanelsViewController?.printerSelectedChanged()
         self.camerasViewController?.printerSelectedChanged()
@@ -918,11 +936,11 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     }
     
     fileprivate func updateForCameraOrientation(orientation: UIImage.Orientation, devicePortrait: Bool? = nil) {
-        let isPortrait = devicePortrait ?? SceneInterfaceOrientation.isPortrait(from: view.window)
-        if cameraHeightConstraint == nil {
-            // Do nothing if for some reason the weak var cameraHeightConstraint is no longer there. Will fix a reported crash but not sure if it will crash later
+        if !isViewLoaded || cameraHeightConstraint == nil {
+            // Do nothing if the view is not loaded or cameraHeightConstraint is missing.
             return
         }
+        let isPortrait = devicePortrait ?? SceneInterfaceOrientation.isPortrait(from: view.window)
         // Check if user decided to hide camera subpanel for this printer 
         if let printer = printerManager.getDefaultPrinter(), printer.hideCamera {
             cameraHeightConstraint.constant = 0
@@ -1027,6 +1045,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         guard (UIApplication.shared.delegate as! AppDelegate).isCoreDataReady else {
             return
         }
+        skipNextAppearanceConnectForPrinterID = nil
         // Close websocket connection to stop network traffic
         octoprintClient.disconnectFromServer()
     }
