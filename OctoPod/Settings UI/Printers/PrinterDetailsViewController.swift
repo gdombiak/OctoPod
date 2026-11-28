@@ -95,31 +95,33 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     }
     
     @IBAction func saveChanges(_ sender: Any) {
+        guard let name = printerNameField.text, !name.isEmpty,
+              let apiKey = apiKeyField.text, !apiKey.isEmpty else {
+            updateSaveButton()
+            return
+        }
+        guard let normalizedHostname = normalizedValidHostname() else {
+            setURLErrorVisible(true)
+            updateSaveButton()
+            return
+        }
+        hostnameField.text = normalizedHostname
+        setURLErrorVisible(false)
         if let printer = updatePrinter {
-            updatePrinter(printer: printer, name: printerNameField.text!, hostname: hostnameField.text!, apiKey: apiKeyField.text!, username: usernameField.text, password: passwordField.text, headers: headersField.text, includeInDashboard: includeDashboardSwitch.isOn, showCamera: showCameraSwitch.isOn)
+            updatePrinter(printer: printer, name: name, hostname: normalizedHostname, apiKey: apiKey, username: usernameField.text, password: passwordField.text, headers: headersField.text, includeInDashboard: includeDashboardSwitch.isOn, showCamera: showCameraSwitch.isOn)
         } else {
             // Add new printer (that will become default if it's the first one)
-            createPrinter(connectionType: .apiKey, name: printerNameField.text!, hostname: hostnameField.text!, apiKey: apiKeyField.text!, username: usernameField.text, password: passwordField.text, headers: headersField.text, position: newPrinterPosition, includeInDashboard: includeDashboardSwitch.isOn, showCamera: showCameraSwitch.isOn)
+            createPrinter(connectionType: .apiKey, name: name, hostname: normalizedHostname, apiKey: apiKey, username: usernameField.text, password: passwordField.text, headers: headersField.text, position: newPrinterPosition, includeInDashboard: includeDashboardSwitch.isOn, showCamera: showCameraSwitch.isOn)
         }
         goBack()
     }
     
     @IBAction func urlChanged(_ sender: Any) {
         if let inputURL = hostnameField.text {
-            // Add http protocol to URL if no protocol was specified
-            if !inputURL.lowercased().starts(with: "http") {
-                hostnameField.text = "http://" + inputURL
-            }
-            // Remove trailing / if present
-            if inputURL.hasSuffix("/") {
-                hostnameField.text = String(hostnameField.text!.dropLast())
-            }
+            hostnameField.text = URLUtils.normalizePrinterHostname(inputURL)
         }
         // Hide or show URL error message
-        urlErrorMessageLabel.isHidden = isValidURL()
-        // Refresh row height that will handle error message
-        tableView.beginUpdates()
-        tableView.endUpdates()
+        setURLErrorVisible(!isValidURL())
         updateSaveButton()
     }
     
@@ -140,6 +142,9 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     }
     
     @IBAction func fieldChanged(_ sender: Any) {
+        if (sender as AnyObject) === hostnameField, !urlErrorMessageLabel.isHidden, isValidURL() {
+            setURLErrorVisible(false)
+        }
         updateSaveButton()
         updatePrinterURL()
     }
@@ -263,8 +268,8 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     fileprivate func updateFieldsForPrinter(printer: Printer) {
         printerNameField.text = printer.name
         hostnameField.text = printer.hostname
-        // Hide or show URL error message
-        urlErrorMessageLabel.isHidden = isValidURL()
+        // Hide or show URL error message for the currently stored value
+        urlErrorMessageLabel.isHidden = PrinterUtils.isValidURL(inputURL: printer.hostname)
         apiKeyField.text = scannedKey == nil ? printer.apiKey : scannedKey
         usernameField.text = printer.username
         passwordField.text = printer.password
@@ -278,7 +283,7 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
         if appConfiguration.appLocked() {
             return
         }
-        if !(printerNameField.text?.isEmpty)! && !(hostnameField.text?.isEmpty)! && !(apiKeyField.text?.isEmpty)! {
+        if !(printerNameField.text?.isEmpty ?? true) && !(hostnameField.text?.isEmpty ?? true) && !(apiKeyField.text?.isEmpty ?? true) {
             saveButton.isEnabled = isValidURL()
         } else {
             saveButton.isEnabled = false
@@ -310,10 +315,25 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     }
     
     fileprivate func isValidURL() -> Bool {
-        if let inputURL = hostnameField.text {
-            return PrinterUtils.isValidURL(inputURL: inputURL)
+        return normalizedValidHostname() != nil
+    }
+
+    fileprivate func normalizedValidHostname() -> String? {
+        guard let inputURL = hostnameField.text else {
+            return nil
         }
-        return false
+        return PrinterUtils.normalizedValidURL(inputURL: inputURL)
+    }
+
+    fileprivate func setURLErrorVisible(_ visible: Bool) {
+        let shouldHide = !visible
+        guard urlErrorMessageLabel.isHidden != shouldHide else {
+            return
+        }
+        urlErrorMessageLabel.isHidden = shouldHide
+        // Refresh row height that will handle error message
+        tableView.beginUpdates()
+        tableView.endUpdates()
     }
 
     fileprivate func themeLabels() {

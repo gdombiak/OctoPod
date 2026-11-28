@@ -12,13 +12,22 @@ final class OctoPodURLTests: XCTestCase {
             "http://192.168.1.1", "http://192.168.1.1:89", "http://192.168.1.1/", "http://192.168.1.1:89/", "http://192.168.1.1/chau", "http://192.168.1.1:89/chau", "http://192.168.1.1/chau/", "http://192.168.1.1:89/chau/",
             "http://[2001:db8:3c4d:0015:0000:0000:1a2f:1a2b]:89/chau/"
         ].forEach {
-            XCTAssertTrue(PrinterUtils.isValidURL(inputURL: $0))
+            XCTAssertTrue(PrinterUtils.isValidURL(inputURL: $0), "Expected valid URL: \($0)")
+            XCTAssertNotNil(WebSocketClient.endpointURL(for: $0), "Expected valid WebSocket URL for: \($0)")
         }
-        ["qweqwe", "www.google.com", "http://http://www.google.com", "http://www.goo gle.com"].forEach {
-            XCTAssertFalse(PrinterUtils.isValidURL(inputURL: $0))
+        [
+            "qweqwe", "www.google.com", "http://http://www.google.com", "http://www.goo gle.com",
+            "", "   ", "http://", "https:///", "http:///octoprint", "/relative/path",
+            "ftp://octopi.local", "httpx://octopi.local", "javascript:alert(1)",
+            "http://octopi.local:abc", "http://octopi.local:99999", "http://octopi.local:65536", "http://octopi.local:0",
+            "http://octopi.local:99999999999999999999", "http://[::1]:99999999999999999999/octo",
+            "http://[", "http://[::1",
+            "https://octopi.local/octoprint?token=abc", "https://octopi.local/octoprint?token=abc/",
+            "https://octopi.local/octoprint#frag", "https://octopi.local?", "https://octopi.local#"
+        ].forEach {
+            XCTAssertFalse(PrinterUtils.isValidURL(inputURL: $0), "Expected invalid URL: \($0)")
         }
     }
-
 
     func testWebSocketEndpointURLConstruction() {
         XCTAssertEqual(
@@ -49,6 +58,26 @@ final class OctoPodURLTests: XCTestCase {
         }
     }
 
+    func testNormalizedPrinterHostnamePreservesBareHostPortsAndSubpathsAndDoesNotMutateQueries() {
+        XCTAssertEqual(PrinterUtils.normalizedValidURL(inputURL: "octopi.local"), "http://octopi.local")
+        XCTAssertEqual(PrinterUtils.normalizedValidURL(inputURL: "  octopi.local:5000/octoprint/ \n"), "http://octopi.local:5000/octoprint")
+        XCTAssertEqual(PrinterUtils.normalizedValidURL(inputURL: "https://proxy.example.com:8443/printers/mk4/"), "https://proxy.example.com:8443/printers/mk4")
+        XCTAssertEqual(PrinterUtils.normalizedValidURL(inputURL: "  192.168.1.50:8080/  "), "http://192.168.1.50:8080")
+
+        // Trailing slashes inside query values must not be altered when normalizing.
+        XCTAssertEqual(
+            URLUtils.stripTrailingSlashes(from: "https://host/octoprint?token=abc/"),
+            "https://host/octoprint?token=abc/"
+        )
+
+        XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "   "))
+        XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "http://octopi.local:abc"))
+        XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "http://["))
+        XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "ftp://octopi.local"))
+        XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "http://"))
+        XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "https://host/octoprint?token=abc"))
+        XCTAssertNil(PrinterUtils.normalizedValidURL(inputURL: "https://host/octoprint#frag"))
+    }
 
     func testHTTPClientRejectsInvalidSavedBaseURLsAndPreservesReverseProxyAndRequestQueries() {
         for rejectedBase in [
@@ -589,6 +618,139 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
         let settingsVC = try XCTUnwrap(selectedNav.viewControllers.first as? SettingsViewController)
         XCTAssertEqual(tabBarController.selectedIndex, settingsTabIndex)
         XCTAssertNotNil(settingsVC.view)
+    }
+}
+
+// MARK: - #766: Printer Details Validation on Change and Save
+
+final class PrinterDetailsValidationRegressionTests: PrinterManagerTestCase {
+    private final class UnwindHostViewController: UIViewController {
+        var unwindCount = 0
+
+        @IBAction func unwindPrintersUpdated(_ segue: UIStoryboardSegue) {
+            unwindCount += 1
+        }
+    }
+
+    private func makeNavigationHost(pushing vc: PrinterDetailsViewController) -> (window: UIWindow, host: UnwindHostViewController, nav: UINavigationController) {
+        let host = UnwindHostViewController()
+        let nav = UINavigationController(rootViewController: host)
+        nav.pushViewController(vc, animated: false)
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        window.rootViewController = nav
+        window.makeKeyAndVisible()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        return (window, host, nav)
+    }
+
+    private func instantiatePrinterDetailsVC(octoPrintClient: OctoPrintClient) throws -> PrinterDetailsViewController {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PrinterDetailsViewController.self))
+        let vc = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "PrinterDetailsViewController") as? PrinterDetailsViewController)
+        vc.printerManager = printerManager
+        vc.octoprintClient = octoPrintClient
+        return vc
+    }
+
+    func testHostnameFieldWiresEditingChangedAndBlocksSaveWithoutLeavingField() throws {
+        let appConfiguration = AppConfiguration()
+        let octoPrintClient = OctoPrintClient(printerManager: printerManager, appConfiguration: appConfiguration)
+        defer {
+            octoPrintClient.disconnectFromServer()
+            appConfiguration.remove(appConfigurationDelegate: octoPrintClient)
+        }
+
+        let printerID = try insertPrinter(defaultPrinter: true, hostname: "http://octopi.local")
+        let printer = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: printerID) as? Printer)
+        printer.name = "MK4"
+        printer.apiKey = "valid-key"
+        try persistentContainer.viewContext.save()
+
+        let vc = try instantiatePrinterDetailsVC(octoPrintClient: octoPrintClient)
+        vc.updatePrinter = printer
+
+        let (window, host, nav) = makeNavigationHost(pushing: vc)
+        defer { window.isHidden = true }
+
+        // Confirm storyboard wires editingChanged to fieldChanged: on hostnameField.
+        let editingChangedActions = vc.hostnameField.actions(forTarget: vc, forControlEvent: .editingChanged) ?? []
+        XCTAssertTrue(editingChangedActions.contains("fieldChanged:"))
+
+        // Editing another field enables Save while the address is valid.
+        vc.printerNameField.text = "MK4 Updated"
+        vc.fieldChanged(vc.printerNameField!)
+        XCTAssertTrue(vc.saveButton.isEnabled)
+
+        // Now edit hostname to a malformed address without ending editing.
+        vc.hostnameField.text = "http://octopi.local:badport"
+        vc.hostnameField.sendActions(for: .editingChanged)
+        XCTAssertFalse(vc.saveButton.isEnabled)
+
+        // Even if Save is invoked directly while still focused, editor stays open and shows URL error.
+        vc.saveChanges(vc.saveButton!)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(host.unwindCount, 0)
+        XCTAssertTrue(nav.topViewController === vc)
+        XCTAssertFalse(vc.urlErrorMessageLabel.isHidden)
+        XCTAssertFalse(vc.saveButton.isEnabled)
+        XCTAssertEqual(try fetchPrinterState(id: printerID).hostname, "http://octopi.local")
+    }
+
+    func testSavingNewAndExistingPrintersPersistsNormalizedBareHostnameAndFixesInvalidSavedAddress() throws {
+        let appConfiguration = AppConfiguration()
+        let octoPrintClient = OctoPrintClient(printerManager: printerManager, appConfiguration: appConfiguration)
+        defer {
+            octoPrintClient.disconnectFromServer()
+            appConfiguration.remove(appConfigurationDelegate: octoPrintClient)
+        }
+
+        // 1. Existing printer with an already-saved malformed address can be corrected and saved via real unwind segue.
+        let brokenID = try insertPrinter(defaultPrinter: true, hostname: "http://[")
+        let brokenPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: brokenID) as? Printer)
+        brokenPrinter.name = "Broken"
+        brokenPrinter.apiKey = "api-key-1"
+        try persistentContainer.viewContext.save()
+
+        let editVC = try instantiatePrinterDetailsVC(octoPrintClient: octoPrintClient)
+        editVC.updatePrinter = brokenPrinter
+
+        let (editWindow, editHost, editNav) = makeNavigationHost(pushing: editVC)
+        defer { editWindow.isHidden = true }
+
+        XCTAssertFalse(editVC.urlErrorMessageLabel.isHidden)
+
+        // Correct with a bare hostname + port + reverse-proxy path + whitespace, tap Save without leaving field.
+        editVC.hostnameField.text = "  octopi.local:5000/octoprint/ \n"
+        editVC.hostnameField.sendActions(for: .editingChanged)
+        XCTAssertTrue(editVC.saveButton.isEnabled)
+        XCTAssertTrue(editVC.urlErrorMessageLabel.isHidden)
+
+        editVC.saveChanges(editVC.saveButton!)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(editHost.unwindCount, 1)
+        XCTAssertTrue(editNav.topViewController === editHost)
+        XCTAssertEqual(editVC.hostnameField.text, "http://octopi.local:5000/octoprint")
+        XCTAssertEqual(try fetchPrinterState(id: brokenID).hostname, "http://octopi.local:5000/octoprint")
+
+        // 2. Adding a new printer with bare hostname persists the normalized value.
+        let addVC = try instantiatePrinterDetailsVC(octoPrintClient: octoPrintClient)
+        addVC.newPrinterPosition = 1
+        let (addWindow, addHost, addNav) = makeNavigationHost(pushing: addVC)
+        defer { addWindow.isHidden = true }
+
+        addVC.printerNameField.text = "Prusa Mini"
+        addVC.apiKeyField.text = "api-key-2"
+        addVC.hostnameField.text = "  mini.local/printer/  "
+        addVC.hostnameField.sendActions(for: .editingChanged)
+        XCTAssertTrue(addVC.saveButton.isEnabled)
+
+        addVC.saveChanges(addVC.saveButton!)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(addHost.unwindCount, 1)
+        XCTAssertTrue(addNav.topViewController === addHost)
+        let addedID = try freshPrinterID(named: "Prusa Mini")
+        XCTAssertEqual(try fetchPrinterState(id: addedID).hostname, "http://mini.local/printer")
     }
 }
 

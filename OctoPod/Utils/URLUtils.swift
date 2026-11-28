@@ -19,6 +19,23 @@ class URLUtils {
         return nil
     }
 
+    /// Trims surrounding whitespace/newlines, prepends `http://` for bare hostnames,
+    /// and removes trailing path slashes while leaving scheme separators intact.
+    static func normalizePrinterHostname(_ input: String) -> String {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return ""
+        }
+        let lowercased = trimmed.lowercased()
+        let withScheme: String
+        if trimmed.contains("://") || lowercased.hasPrefix("http:") || lowercased.hasPrefix("https:") {
+            withScheme = trimmed
+        } else {
+            withScheme = "http://" + trimmed
+        }
+        return stripTrailingSlashes(from: withScheme)
+    }
+
     static func stripTrailingSlashes(from urlString: String) -> String {
         guard !urlString.contains("?"), !urlString.contains("#") else {
             return urlString
