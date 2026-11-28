@@ -22,6 +22,16 @@ class PluginUpdatesManager {
         self.appConfiguration = appConfiguration
     }
     
+    static func shouldCheckForUpdates(nextCheck: Date?, now: Date = Date()) -> Bool {
+        guard let nextCheck else {
+            return true
+        }
+        // Compare TimeInterval directly instead of `Date.<=` so binaries built with the
+        // iOS 27.2 SDK do not weak-import `Foundation.Date.<=` (`@backDeployed(before: iOS 27.2)`),
+        // which resolves to NULL and crashes on early iOS 27.2 beta builds.
+        return nextCheck.timeIntervalSinceReferenceDate <= now.timeIntervalSinceReferenceDate
+    }
+
     func checkUpdatesFor(printer: Printer, callback: @escaping (_ error: Error?, _ response: HTTPURLResponse, _ updatesAvailable: Array<UpdateAvailable>?) -> Void) {
         var pluginsUpdateNextCheck: Date?, pluginsUpdateSnooze: String?, hostname: String!
         let newObjectContext = printerManager.safePrivateContext()
@@ -31,7 +41,7 @@ class PluginUpdatesManager {
             pluginsUpdateSnooze = printerToRead.pluginsUpdateSnooze
             hostname = printerToRead.hostname
         }
-        if pluginsUpdateNextCheck == nil || pluginsUpdateNextCheck! <= Date() {
+        if Self.shouldCheckForUpdates(nextCheck: pluginsUpdateNextCheck) {
             octoprintClient.checkPluginUpdates { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
                 if response.statusCode == 200 {
                     // Update next time we should check again for plugin updates
