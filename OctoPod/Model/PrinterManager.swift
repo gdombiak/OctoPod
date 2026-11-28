@@ -2,11 +2,29 @@ import Foundation
 import UIKit
 import CoreData
 
+struct MultiCameraProfile: Equatable {
+    let name: String
+    let cameraURL: String
+    let cameraOrientation: Int16
+    let streamRatio: String
+}
+
+enum MultiCameraProfileSlot: Equatable {
+    case complete(MultiCameraProfile)
+    case incomplete
+}
+
+struct MultiCameraSyncResult: Equatable {
+    let changed: Bool
+    let cameraURLs: [String]
+}
+
 /// Manager of persistent printer information (OctoPrint servers) that are stored in the iPhone
 /// Printer information (OctoPrint server info) is used for connecting to the server
 class PrinterManager {
     let managedObjectContext: NSManagedObjectContext // Main Queue. Should only be used by Main thread
     let persistentContainer: NSPersistentContainer // Persistent Container for the entire app
+    private let pluginSyncQueue = DispatchQueue(label: "org.OctoPod.PrinterManager.pluginSync")
 
     init(managedObjectContext: NSManagedObjectContext, persistentContainer: NSPersistentContainer) {
         self.managedObjectContext = managedObjectContext
@@ -21,6 +39,20 @@ class PrinterManager {
     /// required to preserve values written by other writers to different
     /// Printer properties. If two writers change the same property, the
     /// context saving last wins for that property.
+    ///
+    /// Concurrency rule for plugin child entities:
+    /// When a plugin reads existing child rows (`MultiCamera`, `EnclosureInput`,
+    /// `EnclosureOutput`, `BLTouch`, or future child entities) to decide what to
+    /// insert, update, or delete, do not orchestrate row-by-row writes on a bare
+    /// `newPrivateContext()`. Put the read and staged writes inside
+    /// `performPluginReconciliation(writer:printerID:noChangeResult:reconcile:)`:
+    /// that helper owns serialization, the single save, and rollback, and callers
+    /// notify delegates only after commit.
+    ///
+    /// Serialization protects the Core Data read-modify-write from concurrent
+    /// duplicates and partial saves, while features that require the newest network
+    /// request to win (preventing stale out-of-order responses from overwriting newer
+    /// state) still need a separate freshness check (for example, `TimeToFilamentService`).
     func newPrivateContext(writer: String = #function) -> NSManagedObjectContext {
         // Create a new background managed object context
         let context = persistentContainer.newBackgroundContext()
@@ -255,16 +287,124 @@ class PrinterManager {
         return saveObject(enclosureOutput, context: context)
     }
     
-    func addMultiCamera(index: Int16, name: String, cameraURL: String, cameraOrientation: Int16, streamRatio: String, context: NSManagedObjectContext, printer: Printer) -> Bool {
-        let multiCamera = NSEntityDescription.insertNewObject(forEntityName: "MultiCamera", into: context) as! MultiCamera
-        multiCamera.index_id = index
-        multiCamera.name = name
-        multiCamera.cameraURL = cameraURL
-        multiCamera.cameraOrientation = cameraOrientation
-        multiCamera.streamRatio = streamRatio
-        multiCamera.printer = printer
-        // Persist created MultiCamera
-        return saveObject(multiCamera, context: context)
+    /// Shared transaction boundary for serialized, atomic plugin relationship reconciliations.
+    ///
+    /// Runs on `pluginSyncQueue` with a fresh private context, saves once if mutated, rolls back
+    /// with `noChangeResult` on save failure, and evaluates `committedResult` only after commit.
+    private func performPluginReconciliation<Result>(
+        writer: String,
+        printerID: NSManagedObjectID,
+        noChangeResult: Result,
+        reconcile: (NSManagedObjectContext, Printer) -> (mutated: Bool, committedResult: () -> Result)
+    ) -> Result {
+        return pluginSyncQueue.sync {
+            let context = newPrivateContext(writer: writer)
+            var result = noChangeResult
+            context.performAndWait {
+                guard let printerToUpdate = try? context.existingObject(with: printerID) as? Printer,
+                      !printerToUpdate.isDeleted else {
+                    return
+                }
+                let plan = reconcile(context, printerToUpdate)
+                guard plan.mutated else {
+                    return
+                }
+                do {
+                    try context.save()
+                    result = plan.committedResult()
+                } catch let error as NSError {
+                    context.rollback()
+                    self.logSaveObjectError(error, context: context, objectID: printerID)
+                    result = noChangeResult
+                }
+            }
+            return result
+        }
+    }
+
+    /// Atomically reconciles a printer's stored `MultiCamera` records against the
+    /// ordered profile slots reported by OctoPrint's MultiCam plugin.
+    ///
+    /// Serialized on `pluginSyncQueue` so concurrent `/api/settings` refreshes
+    /// across sibling contexts or multiple `OctoPrintClient` instances cannot insert
+    /// duplicate rows. All inserts, updates, and removals commit in a single save on
+    /// a fresh background context; on save failure, no partial changes are persisted
+    /// and `changed` is `false`.
+    func reconcileMultiCameras(printerID: NSManagedObjectID, profiles: [MultiCameraProfileSlot]) -> MultiCameraSyncResult {
+        return performPluginReconciliation(
+            writer: "reconcileMultiCameras",
+            printerID: printerID,
+            noChangeResult: MultiCameraSyncResult(changed: false, cameraURLs: [])
+        ) { context, printerToUpdate in
+            let existingCameras = Array(printerToUpdate.multiCameras ?? []).sorted {
+                if $0.index_id != $1.index_id {
+                    return $0.index_id < $1.index_id
+                }
+                return $0.objectID.uriRepresentation().absoluteString < $1.objectID.uriRepresentation().absoluteString
+            }
+            var keptCameraIDs: Set<NSManagedObjectID> = []
+            var reconciledCameras: [(index: Int16, camera: MultiCamera)] = []
+            var mutated = false
+
+            for (offset, slot) in profiles.enumerated() {
+                let index = Int16(offset + 1)
+                let matchingCameras = existingCameras.filter {
+                    $0.index_id == index && !keptCameraIDs.contains($0.objectID)
+                }
+                switch slot {
+                case .complete(let profile):
+                    if let existingCamera = matchingCameras.first(where: {
+                        $0.name == profile.name &&
+                        $0.cameraURL == profile.cameraURL &&
+                        $0.cameraOrientation == profile.cameraOrientation &&
+                        $0.streamRatio == profile.streamRatio
+                    }) ?? matchingCameras.first {
+                        keptCameraIDs.insert(existingCamera.objectID)
+                        if existingCamera.name != profile.name ||
+                           existingCamera.cameraURL != profile.cameraURL ||
+                           existingCamera.cameraOrientation != profile.cameraOrientation ||
+                           existingCamera.streamRatio != profile.streamRatio {
+                            existingCamera.name = profile.name
+                            existingCamera.cameraURL = profile.cameraURL
+                            existingCamera.cameraOrientation = profile.cameraOrientation
+                            existingCamera.streamRatio = profile.streamRatio
+                            mutated = true
+                        }
+                        reconciledCameras.append((index: index, camera: existingCamera))
+                    } else {
+                        let newCamera = NSEntityDescription.insertNewObject(forEntityName: "MultiCamera", into: context) as! MultiCamera
+                        newCamera.index_id = index
+                        newCamera.name = profile.name
+                        newCamera.cameraURL = profile.cameraURL
+                        newCamera.cameraOrientation = profile.cameraOrientation
+                        newCamera.streamRatio = profile.streamRatio
+                        newCamera.printer = printerToUpdate
+                        mutated = true
+                        reconciledCameras.append((index: index, camera: newCamera))
+                    }
+                case .incomplete:
+                    // Preserve one existing row for a present-but-incomplete profile so
+                    // missing fields (e.g., streamRatio) or unreadable entries do not drop a saved camera.
+                    if let existingCamera = matchingCameras.first {
+                        keptCameraIDs.insert(existingCamera.objectID)
+                        reconciledCameras.append((index: index, camera: existingCamera))
+                    }
+                }
+            }
+
+            // Remove cameras that no longer exist on the server as well as any duplicates for the same index.
+            for existingCamera in existingCameras where !keptCameraIDs.contains(existingCamera.objectID) {
+                context.delete(existingCamera)
+                mutated = true
+            }
+
+            return (mutated: mutated, committedResult: {
+                let committedURLs = reconciledCameras
+                    .sorted { $0.index < $1.index }
+                    .map { $0.camera.cameraURL }
+                return MultiCameraSyncResult(changed: true, cameraURLs: committedURLs)
+            })
+        }
     }
     
     func addBLTouch(cmdProbeUp: String, cmdProbeDown: String, cmdSelfTest: String, cmdReleaseAlarm: String, cmdProbeBed: String, cmdSaveSettings: String, context: NSManagedObjectContext, printer: Printer) -> Bool {

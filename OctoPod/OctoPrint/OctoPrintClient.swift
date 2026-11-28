@@ -1139,73 +1139,38 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     
     func updatePrinterFromMultiCamPlugin(printerID: NSManagedObjectID, plugins: NSDictionary) {
         // Check if MultiCam plugin is installed. If so then copy cameras information
-        var camerasURLs: Array<String> = Array()
-        var count: Int16 = 0
-        var camerasChanged = false
-        let newObjectContext = printerManager.newPrivateContext()
-        newObjectContext.performAndWait{
-            let printerToUpdate = newObjectContext.object(with: printerID) as! Printer
-            if let multicam = plugins[Plugins.MULTICAM] as? NSDictionary {
-                if let profiles = multicam["multicam_profiles"] as? NSArray {
-                    for case let profile as NSDictionary in profiles {
-                        count += 1
-                        if let url = profile["URL"] as? String, let flipH = profile["flipH"] as? Bool, let flipV = profile["flipV"] as? Bool, let rotate90 = profile["rotate90"] as? Bool, let name = profile["name"] as? String, let streamRatio = profile["streamRatio"] as? String {
-                            let newURL = url.trimmingCharacters(in: .whitespaces)
-                            let newOrientation = self.calculateImageOrientation(flipH: flipH, flipV: flipV, rotate90: rotate90)
-                            var found = false
-                            if let existingCameras = printerToUpdate.multiCameras {
-                                for existingCamera in existingCameras {
-                                    if existingCamera.index_id == count {
-                                        found = true
-                                        // Check that values are current
-                                        if existingCamera.name != name || existingCamera.cameraURL != newURL || existingCamera.cameraOrientation != Int16(newOrientation.rawValue) || existingCamera.streamRatio != streamRatio {
-                                            // Update existing input
-                                            let cameraToUpdate = newObjectContext.object(with: existingCamera.objectID) as! MultiCamera
-                                            cameraToUpdate.name = name
-                                            cameraToUpdate.cameraURL = newURL
-                                            cameraToUpdate.cameraOrientation = Int16(newOrientation.rawValue)
-                                            cameraToUpdate.streamRatio = streamRatio
-                                            // Persist updated MultiCamera
-                                            self.printerManager.saveObject(cameraToUpdate, context: newObjectContext)
-                                            
-                                            camerasChanged = true
-                                        }
-                                        break
-                                    }
-                                }
-                                if !found {
-                                    // Add new camera
-                                    if self.printerManager.addMultiCamera(index: count, name: name, cameraURL: url, cameraOrientation: Int16(newOrientation.rawValue), streamRatio: streamRatio, context: newObjectContext, printer: printerToUpdate) {
-                                        camerasChanged = true
-                                        camerasURLs.append(url)
-                                    }
-                                } else {
-                                    camerasURLs.append(url)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            // Delete existing cameras that no longer exist
-            if let existingCameras = printerToUpdate.multiCameras {
-                for existingCamera in existingCameras {
-                    if existingCamera.index_id > count {
-                        // Delete camera that no longer exists on the server
-                        let cameraToDelete = newObjectContext.object(with: existingCamera.objectID) as! MultiCamera
-                        self.printerManager.deleteObject(cameraToDelete, context: newObjectContext)
-                        camerasChanged = true
-                    }
-                }
-            }
-            
-            if camerasChanged {
-                // Notify listeners of change
-                for delegate in self.octoPrintSettingsDelegates {
-                    delegate.camerasChanged(camerasURLs: camerasURLs)
-                }
+        let profiles = parseMultiCamProfiles(plugins: plugins)
+        let result = printerManager.reconcileMultiCameras(printerID: printerID, profiles: profiles)
+        if result.changed {
+            // Notify listeners of change
+            for delegate in self.octoPrintSettingsDelegates {
+                delegate.camerasChanged(camerasURLs: result.cameraURLs)
             }
         }
+    }
+
+    private func parseMultiCamProfiles(plugins: NSDictionary) -> [MultiCameraProfileSlot] {
+        guard let multicam = plugins[Plugins.MULTICAM] as? NSDictionary,
+              let profiles = multicam["multicam_profiles"] as? NSArray else {
+            return []
+        }
+        var slots: [MultiCameraProfileSlot] = []
+        for entry in profiles {
+            if let profile = entry as? NSDictionary,
+               let url = profile["URL"] as? String,
+               let flipH = profile["flipH"] as? Bool,
+               let flipV = profile["flipV"] as? Bool,
+               let rotate90 = profile["rotate90"] as? Bool,
+               let name = profile["name"] as? String,
+               let streamRatio = profile["streamRatio"] as? String {
+                let newURL = url.trimmingCharacters(in: .whitespaces)
+                let newOrientation = Int16(calculateImageOrientation(flipH: flipH, flipV: flipV, rotate90: rotate90).rawValue)
+                slots.append(.complete(MultiCameraProfile(name: name, cameraURL: newURL, cameraOrientation: newOrientation, streamRatio: streamRatio)))
+            } else {
+                slots.append(.incomplete)
+            }
+        }
+        return slots
     }
     
     fileprivate func updatePrinterFromPSUControlPlugin(printerID: NSManagedObjectID, plugins: NSDictionary) {

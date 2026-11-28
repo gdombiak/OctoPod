@@ -83,8 +83,8 @@ final class CamerasPageControllerTests: PrinterManagerTestCase {
         let cameras = showCameras()
         XCTAssertTrue(printerManager.addPrinter(connectionType: .apiKey, name: "Bench", hostname: "http://127.0.0.1:9", apiKey: "key", username: nil, password: nil, headers: nil, position: 0, iCloudUpdate: false))
         let printer = try XCTUnwrap(printerManager.getPrinters().first)
-        XCTAssertTrue(printerManager.addMultiCamera(index: 0, name: "Main", cameraURL: "/webcam/?action=stream", cameraOrientation: 0, streamRatio: "16:9", context: printerManager.managedObjectContext, printer: printer))
-        XCTAssertTrue(printerManager.addMultiCamera(index: 1, name: "Extra", cameraURL: "http://127.0.0.1:9/other", cameraOrientation: 0, streamRatio: "4:3", context: printerManager.managedObjectContext, printer: printer))
+        XCTAssertTrue(seedMultiCamera(in: printerManager.managedObjectContext, printerID: printer.objectID, index: 0, name: "Main", cameraURL: "/webcam/?action=stream"))
+        XCTAssertTrue(seedMultiCamera(in: printerManager.managedObjectContext, printerID: printer.objectID, index: 1, name: "Extra", cameraURL: "http://127.0.0.1:9/other", streamRatio: "4:3"))
 
         cameras.viewWillAppear(false)
 

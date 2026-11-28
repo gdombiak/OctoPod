@@ -101,16 +101,50 @@ class PrinterManagerTestCase: XCTestCase {
         return try XCTUnwrap(state)
     }
 
-    func insertMultiCamera(in context: NSManagedObjectContext, printerID: NSManagedObjectID, name: String) -> MultiCamera {
+    @discardableResult
+    func insertMultiCamera(
+        in context: NSManagedObjectContext,
+        printerID: NSManagedObjectID,
+        index: Int16 = 1,
+        name: String,
+        cameraURL: String = "http://camera.local/stream",
+        cameraOrientation: Int16 = 0,
+        streamRatio: String = "16:9"
+    ) -> MultiCamera {
         let printer = context.object(with: printerID) as! Printer
         let camera = NSEntityDescription.insertNewObject(forEntityName: "MultiCamera", into: context) as! MultiCamera
-        camera.index_id = 1
+        camera.index_id = index
         camera.name = name
-        camera.cameraURL = "http://camera.local/stream"
-        camera.cameraOrientation = 0
-        camera.streamRatio = "16:9"
+        camera.cameraURL = cameraURL
+        camera.cameraOrientation = cameraOrientation
+        camera.streamRatio = streamRatio
         camera.printer = printer
         return camera
+    }
+
+    /// Test-only fixture helper that inserts and persists a `MultiCamera` via `saveObject`.
+    /// Useful for populating initial camera state or deliberately seeding duplicate rows.
+    @discardableResult
+    func seedMultiCamera(
+        in context: NSManagedObjectContext,
+        printerID: NSManagedObjectID,
+        index: Int16 = 1,
+        name: String,
+        cameraURL: String = "http://camera.local/stream",
+        cameraOrientation: Int16 = 0,
+        streamRatio: String = "16:9",
+        using manager: PrinterManager? = nil
+    ) -> Bool {
+        let camera = insertMultiCamera(
+            in: context,
+            printerID: printerID,
+            index: index,
+            name: name,
+            cameraURL: cameraURL,
+            cameraOrientation: cameraOrientation,
+            streamRatio: streamRatio
+        )
+        return (manager ?? printerManager).saveObject(camera, context: context)
     }
 
     func multiCamera(named name: String) throws -> MultiCamera {

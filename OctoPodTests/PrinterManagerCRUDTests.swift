@@ -53,8 +53,8 @@ final class PrinterManagerCRUDTests: PrinterManagerTestCase {
         var cameraID: NSManagedObjectID?
         var fetchError: Error?
         context.performAndWait {
-            let printer = context.object(with: printerID) as! Printer
-            XCTAssertTrue(printerManager.addMultiCamera(index: 1, name: "CRUD camera", cameraURL: "http://camera/one", cameraOrientation: 0, streamRatio: "16:9", context: context, printer: printer))
+            let inserted = insertMultiCamera(in: context, printerID: printerID, index: 1, name: "CRUD camera", cameraURL: "http://camera/one")
+            XCTAssertTrue(printerManager.saveObject(inserted, context: context))
             let request = NSFetchRequest<MultiCamera>(entityName: "MultiCamera")
             request.predicate = NSPredicate(format: "name = %@", "CRUD camera")
             do {
