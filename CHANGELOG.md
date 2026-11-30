@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.37 (2026-11-29)
+
+[Full Changelog](https://github.com/gdombiak/OctoPod/compare/3.36...9d14b9e0aea4a82cfc018a8799998f2b7e187ae2)
+
+**Fixed bugs**
+
+- Prevent duplicate MultiCam cameras and Enclosure sensors or outputs when settings refresh at the same time, prune hidden Enclosure outputs during sync, and remove stale Enclosure controls when the plugin is uninstalled. [#760](https://github.com/gdombiak/OctoPod/issues/760), [#761](https://github.com/gdombiak/OctoPod/issues/761)
+- Prevent duplicate BLTouch settings and remove stale controls when the plugin is uninstalled. [#762](https://github.com/gdombiak/OctoPod/issues/762)
+- Avoid opening duplicate connections when switching the default printer. [#763](https://github.com/gdombiak/OctoPod/issues/763)
+- Fix a crash when checking for plugin updates on iOS 27.2 beta. [#764](https://github.com/gdombiak/OctoPod/issues/764)
+- Prevent a crash on launch or when selecting a default printer with an invalid saved address, keeping Settings accessible. Validate addresses on Save and reconnect when connection credentials or headers change. [#765](https://github.com/gdombiak/OctoPod/issues/765), [#766](https://github.com/gdombiak/OctoPod/issues/766)
+- Handle invalid addresses when opening OctoPrint from Terminal or Application Key setup. Preserve the approved key while correcting the printer name and avoid stale Safari prompts after a decline or retry. [#767](https://github.com/gdombiak/OctoPod/issues/767)
+
+## Apple TV 3.11 (2026-11-29)
+
+[Full Changelog](https://github.com/gdombiak/OctoPod/compare/ATV_3.10...9d14b9e0aea4a82cfc018a8799998f2b7e187ae2)
+
+**Fixed bugs**
+
+- Prevent duplicate MultiCam cameras when settings refresh at the same time. [#760](https://github.com/gdombiak/OctoPod/issues/760)
+- Handle invalid saved printer addresses without crashing. [#765](https://github.com/gdombiak/OctoPod/issues/765)
+
 ## 3.36 (2026-11-18)
 
 [Full Changelog](https://github.com/gdombiak/OctoPod/compare/3.35...f8beaa4df136341fae010b458b3289f046e6f1c8)
