@@ -26,6 +26,12 @@ class SetTargetTempViewController: ThemedStaticUITableViewController {
     
     override func viewDidLoad() {
         super.viewDidLoad()
+        // The storyboard's popover content size (115pt) is shorter than the
+        // table's real content (28pt section header + 44 + 35 + 35pt rows = 142pt),
+        // so the "Set" row is clipped at the bottom of the popover on iPhone.
+        // preferredContentSize comes from that storyboard value; size the popover
+        // for the actual content instead (a little slack for Dynamic Type growth).
+        preferredContentSize = CGSize(width: 300, height: 145)
     }
     
     override func viewWillAppear(_ animated: Bool) {
