@@ -46,6 +46,8 @@ class CamerasViewController: UIViewController, UIPageViewControllerDataSource, U
         // The page controller is created in updateViewControllersForPrinter once a
         // camera page exists. .pageCurl is used there because .scroll asserts as
         // cameras are added and removed.
+        // A tap on a dot changes the control only. The page controller does not follow it.
+        pageControl.addTarget(self, action: #selector(pageControlChanged(_:)), for: .valueChanged)
         view.bringSubviewToFront(pageControl)
     }
     
@@ -212,6 +214,34 @@ class CamerasViewController: UIViewController, UIPageViewControllerDataSource, U
             applyFullscreenPresentationToCameras()
             embeddedCameraDelegate?.finishedTransitionNewPage()
         }
+    }
+
+    /// Shows the camera for the dot the user tapped. The same control is embedded on the
+    /// main panel, the Move screen, and the full-screen camera.
+    @objc fileprivate func pageControlChanged(_ sender: UIPageControl) {
+        showCameraPage(at: sender.currentPage)
+    }
+
+    fileprivate func showCameraPage(at index: Int) {
+        guard let container = pageContainer, orderedViewControllers.indices.contains(index) else {
+            pageControl.currentPage = currentIndex ?? 0
+            return
+        }
+        guard index != currentIndex else {
+            return
+        }
+        let direction: UIPageViewController.NavigationDirection = index > (currentIndex ?? 0) ? .forward : .reverse
+        let controller = orderedViewControllers[index]
+        currentIndex = index
+        pendingIndex = nil
+        pageControl.currentPage = index
+        displayPrintStatus = nil
+        // Snap instead of curling. A drag across the dots reports every page, and a
+        // page-curl transition stacked on top of that lands on the wrong camera.
+        embeddedCameraDelegate?.startTransitionNewPage()
+        container.setViewControllers([controller], direction: direction, animated: false, completion: nil)
+        applyFullscreenPresentationToCameras()
+        embeddedCameraDelegate?.finishedTransitionNewPage()
     }
 
     

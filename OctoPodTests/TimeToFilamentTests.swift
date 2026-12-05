@@ -1,6 +1,16 @@
 import XCTest
 @testable import OctoPod
 
+private final class SubpanelTransitionSpy: SubpanelsVCDelegate {
+    var indexes: [Int] = []
+
+    func finishedTransitionSubpanel(index: Int) {
+        indexes.append(index)
+    }
+
+    func toolLabelVisibilityChanged() {}
+}
+
 final class TimeToFilamentTests: PrinterManagerTestCase {
     private let printerA = "printer-a"
     private let printerB = "printer-b"
@@ -623,6 +633,43 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         XCTAssertEqual(history.lineChartView.frame.maxY, history.view.safeAreaLayoutGuide.layoutFrame.maxY, accuracy: 0.5)
         let chartInPanel = history.lineChartView.convert(history.lineChartView.bounds, to: subpanels.view)
         XCTAssertLessThan(chartInPanel.maxY, subpanels.pageControl.frame.minY)
+    }
+
+    func testTappingASubpanelDotShowsThatPanel() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PanelViewController.self))
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
+        let panel = try XCTUnwrap(navigation.viewControllers.first as? PanelViewController)
+        panel.loadViewIfNeeded()
+        let subpanels = try XCTUnwrap(panel.subpanelsViewController)
+        subpanels.loadViewIfNeeded()
+        let pages = try XCTUnwrap(subpanels.children.compactMap { $0 as? UIPageViewController }.first)
+        let first = try XCTUnwrap(pages.viewControllers?.first)
+        XCTAssertGreaterThanOrEqual(subpanels.pageControl.numberOfPages, 3)
+
+        let second = try XCTUnwrap(pages.dataSource?.pageViewController(pages, viewControllerAfter: first))
+        let third = try XCTUnwrap(pages.dataSource?.pageViewController(pages, viewControllerAfter: second))
+        let spy = SubpanelTransitionSpy()
+        subpanels.subpanelsVCDelegate = spy
+
+        subpanels.pageControl.currentPage = 2
+        subpanels.pageControl.sendActions(for: .valueChanged)
+
+        XCTAssertTrue(pages.viewControllers?.first === third)
+        XCTAssertEqual(subpanels.pageControl.currentPage, 2)
+        XCTAssertTrue(subpanels.currentSubpanelViewController() as AnyObject === third)
+        XCTAssertEqual(spy.indexes, [2])
+        let previous = try XCTUnwrap(pages.dataSource?.pageViewController(pages, viewControllerBefore: third))
+        XCTAssertTrue(previous === second)
+
+        subpanels.pageControl.currentPage = 0
+        subpanels.pageControl.sendActions(for: .valueChanged)
+        XCTAssertTrue(pages.viewControllers?.first === first)
+        XCTAssertEqual(spy.indexes, [2, 0])
+
+        subpanels.pageControl.sendActions(for: .valueChanged)
+        XCTAssertTrue(pages.viewControllers?.first === first)
+        XCTAssertEqual(spy.indexes, [2, 0])
     }
 
     func testSettingsResponseKeepsOrderForPhoneAndAppleTV() throws {

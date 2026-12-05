@@ -13,6 +13,7 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
     private var orderedViewControllers: Array<UIViewController> = Array()
 
     private var pendingIndex: Int?
+    private var currentIndex: Int = 0
     
     var subpanelsVCDelegate: SubpanelsVCDelegate?
 
@@ -100,6 +101,9 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
         
         // Listen to changes to OctoPrint Settings
         octoprintClient.octoPrintSettingsDelegates.append(self)
+
+        // A tap on a dot changes the control only. The page controller does not follow it.
+        pageControl.addTarget(self, action: #selector(pageControlChanged(_:)), for: .valueChanged)
     }
     
     override func didReceiveMemoryWarning() {
@@ -124,6 +128,7 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
                                              animated: true,
                                              completion: nil)
             pageControl.currentPage = 0
+            currentIndex = 0
         }
     }
     
@@ -254,11 +259,35 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
         if completed {
             if let index = pendingIndex {
+                currentIndex = index
                 pageControl.currentPage = index
                 // Notify listeners about new active VC
                 subpanelsVCDelegate?.finishedTransitionSubpanel(index: index)
             }
         }
+    }
+
+    /// Shows the subpanel for the dot the user tapped.
+    @objc fileprivate func pageControlChanged(_ sender: UIPageControl) {
+        showSubpanel(at: sender.currentPage)
+    }
+
+    fileprivate func showSubpanel(at index: Int) {
+        guard orderedViewControllers.indices.contains(index) else {
+            pageControl.currentPage = currentIndex
+            return
+        }
+        guard index != currentIndex else {
+            return
+        }
+        let direction: UIPageViewController.NavigationDirection = index > currentIndex ? .forward : .reverse
+        let controller = orderedViewControllers[index]
+        currentIndex = index
+        pageControl.currentPage = index
+        // Snap instead of scrolling. A drag across the dots reports every page, and
+        // stacking those scroll animations leaves the control and the panel apart.
+        pageContainer.setViewControllers([controller], direction: direction, animated: false, completion: nil)
+        subpanelsVCDelegate?.finishedTransitionSubpanel(index: index)
     }
     
     // MARK: - OctoPrintSettingsDelegate

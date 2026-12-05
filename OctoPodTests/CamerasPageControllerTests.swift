@@ -113,6 +113,44 @@ final class CamerasPageControllerTests: PrinterManagerTestCase {
         XCTAssertEqual(page.viewControllers?.count, 1)
     }
 
+    func testTappingAPageDotShowsThatCamera() throws {
+        let cameras = showCameras()
+        XCTAssertTrue(printerManager.addPrinter(connectionType: .apiKey, name: "Bench", hostname: "http://127.0.0.1:9", apiKey: "key", username: nil, password: nil, headers: nil, position: 0, iCloudUpdate: false))
+        let printer = try XCTUnwrap(printerManager.getPrinters().first)
+        XCTAssertTrue(seedMultiCamera(in: printerManager.managedObjectContext, printerID: printer.objectID, index: 0, name: "Main", cameraURL: "/webcam/?action=stream"))
+        XCTAssertTrue(seedMultiCamera(in: printerManager.managedObjectContext, printerID: printer.objectID, index: 1, name: "Extra", cameraURL: "http://127.0.0.1:9/other", streamRatio: "4:3"))
+        XCTAssertTrue(seedMultiCamera(in: printerManager.managedObjectContext, printerID: printer.objectID, index: 2, name: "Third", cameraURL: "http://127.0.0.1:9/third", streamRatio: "16:9"))
+        cameras.viewWillAppear(false)
+
+        let page = try XCTUnwrap(pageController(in: cameras))
+        let first = try XCTUnwrap(page.viewControllers?.first as? CameraEmbeddedViewController)
+        let second = try XCTUnwrap(cameras.pageViewController(page, viewControllerAfter: first) as? CameraEmbeddedViewController)
+        let third = try XCTUnwrap(cameras.pageViewController(page, viewControllerAfter: second) as? CameraEmbeddedViewController)
+        let spy = CameraPageTransitionSpy()
+        cameras.embeddedCameraDelegate = spy
+
+        cameras.pageControl.currentPage = 2
+        cameras.pageControl.sendActions(for: .valueChanged)
+
+        let shown = try XCTUnwrap(page.viewControllers?.first as? CameraEmbeddedViewController)
+        XCTAssertTrue(shown === third)
+        XCTAssertEqual(cameras.pageControl.currentPage, 2)
+        XCTAssertEqual(spy.started, 1)
+        XCTAssertEqual(spy.finished, 1)
+        let previous = try XCTUnwrap(cameras.pageViewController(page, viewControllerBefore: shown) as? CameraEmbeddedViewController)
+        XCTAssertTrue(previous === second)
+
+        cameras.pageControl.currentPage = 0
+        cameras.pageControl.sendActions(for: .valueChanged)
+        XCTAssertTrue(page.viewControllers?.first === first)
+        XCTAssertEqual(cameras.pageControl.currentPage, 0)
+        XCTAssertEqual(spy.finished, 2)
+
+        cameras.pageControl.sendActions(for: .valueChanged)
+        XCTAssertTrue(page.viewControllers?.first === first)
+        XCTAssertEqual(spy.finished, 2)
+    }
+
     private func showCameras() -> CamerasViewControllerUnderTest {
         let cameras = CamerasViewControllerUnderTest()
         cameras.printerManager = printerManager
@@ -135,6 +173,19 @@ final class CamerasPageControllerTests: PrinterManagerTestCase {
         let pages = cameras.children.compactMap { $0 as? UIPageViewController }
         XCTAssertLessThanOrEqual(pages.count, 1)
         return pages.first
+    }
+}
+
+private final class CameraPageTransitionSpy: CameraViewDelegate {
+    var started = 0
+    var finished = 0
+
+    func startTransitionNewPage() {
+        started += 1
+    }
+
+    func finishedTransitionNewPage() {
+        finished += 1
     }
 }
 
