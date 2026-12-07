@@ -467,6 +467,7 @@
 		C4E1A10A26A50F2E00913701 /* TimeToFilamentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A10826A50F2E00913701 /* TimeToFilamentService.swift */; };
 		C746A1E226A20F2E00913754 /* CamerasPageControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C746A1E126A20F2E00913754 /* CamerasPageControllerTests.swift */; };
 		C769A10226A60F2E00913701 /* ThemedStaticSectionSizingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C769A10126A60F2E00913701 /* ThemedStaticSectionSizingTests.swift */; };
+		C770A10226A70F2E00913701 /* SetTargetTempLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C770A10126A70F2E00913701 /* SetTargetTempLayoutTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1125,6 +1126,7 @@
 		C4E1A10826A50F2E00913701 /* TimeToFilamentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeToFilamentService.swift; sourceTree = "<group>"; };
 		C746A1E126A20F2E00913754 /* CamerasPageControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CamerasPageControllerTests.swift; sourceTree = "<group>"; };
 		C769A10126A60F2E00913701 /* ThemedStaticSectionSizingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemedStaticSectionSizingTests.swift; sourceTree = "<group>"; };
+		C770A10126A70F2E00913701 /* SetTargetTempLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetTargetTempLayoutTests.swift; sourceTree = "<group>"; };
 		CB66535B2160B6C100269730 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Main.strings; sourceTree = "<group>"; };
 		CB66535C2160B6C200269730 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/LaunchScreen.strings; sourceTree = "<group>"; };
 		CB66535D2160B6C200269730 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -1340,6 +1342,7 @@
 				A1B2C3E126A20F2E00913754 /* CameraFullscreenPresentationTests.swift */,
 				C746A1E126A20F2E00913754 /* CamerasPageControllerTests.swift */,
 				C769A10126A60F2E00913701 /* ThemedStaticSectionSizingTests.swift */,
+				C770A10126A70F2E00913701 /* SetTargetTempLayoutTests.swift */,
 				A1B2C3E326A20F2E00913754 /* CloudKitLegacyCompletionTests.swift */,
 				A1B2C3E526A20F2E00913754 /* SceneInterfaceOrientationTests.swift */,
 				B7E4A1E026A30F2E00913710 /* PlainBackButtonTests.swift */,
@@ -2447,6 +2450,7 @@
 				A1B2C3E226A20F2E00913754 /* CameraFullscreenPresentationTests.swift in Sources */,
 				C746A1E226A20F2E00913754 /* CamerasPageControllerTests.swift in Sources */,
 				C769A10226A60F2E00913701 /* ThemedStaticSectionSizingTests.swift in Sources */,
+				C770A10226A70F2E00913701 /* SetTargetTempLayoutTests.swift in Sources */,
 				A1B2C3E426A20F2E00913754 /* CloudKitLegacyCompletionTests.swift in Sources */,
 				A1B2C3E626A20F2E00913754 /* SceneInterfaceOrientationTests.swift in Sources */,
 				B7E4A1E126A30F2E00913710 /* PlainBackButtonTests.swift in Sources */,
