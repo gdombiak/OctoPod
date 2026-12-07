@@ -1,10 +1,6 @@
 import UIKit
 
-class DialogsViewController: ThemedStaticUITableViewController {
-
-    override func usesDynamicTypeRows() -> Bool {
-        return true
-    }
+class DialogsViewController: DynamicTypeStaticUITableViewController {
     
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
 

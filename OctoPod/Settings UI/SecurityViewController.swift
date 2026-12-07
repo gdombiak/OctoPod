@@ -1,11 +1,7 @@
 import UIKit
 import LocalAuthentication
 
-class SecurityViewController: ThemedStaticUITableViewController, AppConfigurationDelegate {
-
-    override func usesDynamicTypeRows() -> Bool {
-        return true
-    }
+class SecurityViewController: DynamicTypeStaticUITableViewController, AppConfigurationDelegate {
 
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
 

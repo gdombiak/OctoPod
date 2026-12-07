@@ -9,11 +9,13 @@ class ThemedStaticUITableViewController: ThemedUITableViewController {
     override func staticCells() -> Bool {
         return true
     }
+}
 
-    /// Settings screens opt in. Other static tables keep their storyboard row heights.
-    func usesDynamicTypeRows() -> Bool {
-        return false
-    }
+/// Static table controller whose rows and section titles grow with Dynamic Type.
+/// Keep height delegate overrides on this subclass so non-Settings static tables
+/// keep UIKit's native section header and footer sizing instead of inheriting
+/// heightForHeaderInSection and heightForFooterInSection.
+class DynamicTypeStaticUITableViewController: ThemedStaticUITableViewController {
 
     /// Return false for a row that must keep a caller-supplied height, such as the
     /// Apple Watch settings row hidden on iPad.
@@ -26,16 +28,6 @@ class ThemedStaticUITableViewController: ThemedUITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        guard usesDynamicTypeRows() else {
-            // heightForHeaderInSection now exists for every static table. On a
-            // plain table that has no header, that makes UIKit add
-            // sectionHeaderTopPadding above the first row. Those screens had
-            // no header before the delegate method existed.
-            if tableView.style == .plain {
-                tableView.sectionHeaderTopPadding = 0
-            }
-            return
-        }
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 60
         tableView.sectionHeaderHeight = UITableView.automaticDimension
@@ -49,7 +41,6 @@ class ThemedStaticUITableViewController: ThemedUITableViewController {
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        guard usesDynamicTypeRows() else { return }
         if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
             tableView.reloadData()
         }
@@ -57,7 +48,7 @@ class ThemedStaticUITableViewController: ThemedUITableViewController {
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = super.tableView(tableView, cellForRowAt: indexPath)
-        if usesDynamicTypeRows(), allowsDynamicTypeRow(at: indexPath) {
+        if allowsDynamicTypeRow(at: indexPath) {
             SettingsDynamicTypeLayout.prepare(cell)
             SettingsDynamicTypeLayout.applyTableWidth(tableView.bounds.width, to: cell)
         }
@@ -66,19 +57,16 @@ class ThemedStaticUITableViewController: ThemedUITableViewController {
 
     override func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
         super.tableView(tableView, willDisplay: cell, forRowAt: indexPath)
-        if usesDynamicTypeRows() {
-            SettingsDynamicTypeLayout.updateWrappingWidths(in: cell)
-        }
+        SettingsDynamicTypeLayout.updateWrappingWidths(in: cell)
     }
 
     override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
-        guard usesDynamicTypeRows(), allowsDynamicTypeRow(at: indexPath), !isMeasuringDynamicRow else {
-            if usesDynamicTypeRows(), allowsDynamicTypeRow(at: indexPath) {
-                return UITableView.automaticDimension
-            }
+        guard allowsDynamicTypeRow(at: indexPath) else {
             return super.tableView(tableView, heightForRowAt: indexPath)
         }
-        guard tableView.bounds.width > 1 else { return UITableView.automaticDimension }
+        guard !isMeasuringDynamicRow, tableView.bounds.width > 1 else {
+            return UITableView.automaticDimension
+        }
         // Measure the static cell at the real label width. automaticDimension kept the
         // row tall from an earlier narrow width, then the label shrank to one line and
         // clipped the wrapped remainder.
@@ -91,55 +79,36 @@ class ThemedStaticUITableViewController: ThemedUITableViewController {
 
     override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
         super.tableView(tableView, willDisplayHeaderView: view, forSection: section)
-        guard usesDynamicTypeRows(), let header = view as? UITableViewHeaderFooterView else { return }
+        guard let header = view as? UITableViewHeaderFooterView else { return }
         header.textLabel?.numberOfLines = 0
         header.textLabel?.lineBreakMode = .byWordWrapping
     }
 
     override func tableView(_ tableView: UITableView, willDisplayFooterView view: UIView, forSection section: Int) {
         super.tableView(tableView, willDisplayFooterView: view, forSection: section)
-        guard usesDynamicTypeRows(), let footer = view as? UITableViewHeaderFooterView else { return }
+        guard let footer = view as? UITableViewHeaderFooterView else { return }
         footer.textLabel?.numberOfLines = 0
         footer.textLabel?.lineBreakMode = .byWordWrapping
     }
 
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        // UITableViewController does not implement this optional method. Calling
-        // super crashes every static table, including ones that do not opt in.
-        guard usesDynamicTypeRows() else {
-            let title = super.tableView(tableView, titleForHeaderInSection: section)
-            // An empty plain section collapses. Returning the storyboard height
-            // (File Upload is 20) creates a header, and with the default top
-            // padding the first row starts about 42pt lower than it does when
-            // this delegate method is absent.
-            if tableView.style == .plain, title?.isEmpty != false {
-                return 0
-            }
-            return inheritedSectionHeight(tableView.sectionHeaderHeight)
-        }
-        let title = super.tableView(tableView, titleForHeaderInSection: section)
-        return SettingsDynamicTypeLayout.height(for: title, width: tableView.bounds.width, style: .footnote)
-            ?? fixedSectionHeight(tableView.sectionHeaderHeight, fallback: 18)
+        let title = self.tableView(tableView, titleForHeaderInSection: section)
+        return sectionHeight(for: title, tableView: tableView, configuredHeight: tableView.sectionHeaderHeight)
     }
 
     override func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
-        guard usesDynamicTypeRows() else {
-            return inheritedSectionHeight(tableView.sectionFooterHeight)
-        }
         let title = self.tableView(tableView, titleForFooterInSection: section)
-        return SettingsDynamicTypeLayout.height(for: title, width: tableView.bounds.width, style: .footnote)
-            ?? fixedSectionHeight(tableView.sectionFooterHeight, fallback: 18)
+        return sectionHeight(for: title, tableView: tableView, configuredHeight: tableView.sectionFooterHeight)
     }
 
-    /// Non-settings tables keep the storyboard section height, including a
-    /// configured 1-point footer that suppresses the grouped footer gap.
-    /// automaticDimension (-1) is not a fixed height, so those tables stay on
-    /// the system value.
-    private func inheritedSectionHeight(_ value: CGFloat) -> CGFloat {
-        if value >= 0 && value < 1000 {
-            return value
+    private func sectionHeight(for title: String?, tableView: UITableView, configuredHeight: CGFloat) -> CGFloat {
+        if let height = SettingsDynamicTypeLayout.height(for: title, width: tableView.bounds.width, style: .footnote) {
+            return height
         }
-        return UITableView.automaticDimension
+        if tableView.style == .plain, title?.isEmpty != false {
+            return 0
+        }
+        return fixedSectionHeight(configuredHeight, fallback: 18)
     }
 
     /// Opted-in tables replace the storyboard height with automaticDimension, which

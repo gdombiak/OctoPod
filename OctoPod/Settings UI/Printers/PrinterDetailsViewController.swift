@@ -193,7 +193,7 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
                width: tableView.bounds.width, style: .footnote) {
             return height
         }
-        return super.tableView(tableView, heightForHeaderInSection: section)
+        return tableView.sectionHeaderHeight
     }
 
     override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {

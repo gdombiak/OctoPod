@@ -1,11 +1,7 @@
 import Foundation
 import UIKit
 
-class AppleWatchSettingsViewController: ThemedStaticUITableViewController {
-
-    override func usesDynamicTypeRows() -> Bool {
-        return true
-    }
+class AppleWatchSettingsViewController: DynamicTypeStaticUITableViewController {
     
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
     let watchSessionManager: WatchSessionManager = { return (UIApplication.shared.delegate as! AppDelegate).watchSessionManager }()

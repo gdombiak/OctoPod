@@ -1,10 +1,6 @@
 import UIKit
 
-class AppearanceViewController: ThemedStaticUITableViewController, UIPopoverPresentationControllerDelegate {
-
-    override func usesDynamicTypeRows() -> Bool {
-        return true
-    }
+class AppearanceViewController: DynamicTypeStaticUITableViewController, UIPopoverPresentationControllerDelegate {
     
     let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()

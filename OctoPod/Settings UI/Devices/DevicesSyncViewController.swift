@@ -1,11 +1,7 @@
 import UIKit
 import CloudKit
 
-class DevicesSyncViewController: ThemedStaticUITableViewController {
-
-    override func usesDynamicTypeRows() -> Bool {
-        return true
-    }
+class DevicesSyncViewController: DynamicTypeStaticUITableViewController {
 
     let cloudKitPrinterManager: CloudKitPrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).cloudKitPrinterManager }()
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()

@@ -1,10 +1,6 @@
 import UIKit
 
-class SettingsViewController: ThemedStaticUITableViewController {
-
-    override func usesDynamicTypeRows() -> Bool {
-        return true
-    }
+class SettingsViewController: DynamicTypeStaticUITableViewController {
 
     override func allowsDynamicTypeRow(at indexPath: IndexPath) -> Bool {
         // The Apple Watch row is removed on iPad by a zero height, not by deleting the cell.

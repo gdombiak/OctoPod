@@ -1,11 +1,7 @@
 import UIKit
 import SafariServices  // Used for opening browser in-app
 
-class SiriViewController: ThemedStaticUITableViewController {
-
-    override func usesDynamicTypeRows() -> Bool {
-        return true
-    }
+class SiriViewController: DynamicTypeStaticUITableViewController {
 
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
     let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
