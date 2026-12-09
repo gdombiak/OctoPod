@@ -8,6 +8,11 @@ enum axis {
     case ALL
 }
 
+enum FileThumbnail: Equatable {
+    case pluginPath(String)
+    case printerReference(String)
+}
+
 class OctoPrintRESTClient {
 
     var httpClient: HTTPClient?
@@ -1190,14 +1195,15 @@ class OctoPrintRESTClient {
         }
     }
     
-    // MARK: - PrusaSlicer Thumbnails & Ultimaker Format Package Plugins
+    // MARK: - File thumbnails
 
-    /// Returns content of thumbnail image. This informatin is only available when PrusaSlicer was configured properly
-    /// and PrusaSlicer Thumbnails plugin is installed
-    func getThumbnailImage(path: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            let correctedPath = path.starts(with: "/") ? path : "/\(path)"  // Old versions of plugins started with / 
-            client.getData(correctedPath, callback: callback)
+    func getThumbnailImage(_ thumbnail: FileThumbnail, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+        guard let client = httpClient else { return }
+        switch thumbnail {
+        case .pluginPath(let path):
+            client.getData(path.hasPrefix("/") ? path : "/\(path)", callback: callback)
+        case .printerReference(let reference):
+            client.getData(fromPrinterReference: reference, callback: callback)
         }
     }
 

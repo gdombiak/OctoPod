@@ -1,5 +1,29 @@
 import UIKit
 
+/// A thumbnail request belongs to one configuration of a reused file-list row.
+final class FileThumbnailImageView: UIImageView {
+    private var requestID: UUID?
+
+    func configure(for file: PrintFile, client: OctoPrintClient, tint: UIColor) {
+        tintColor = tint
+        image = UIImage(systemName: file.isModel() ? "cube" : "doc.text")
+            ?? UIImage(named: file.isModel() ? "Model_48" : "GCode_48")
+        requestID = nil
+        guard let thumbnail = file.thumbnail else { return }
+
+        let currentRequest = UUID()
+        requestID = currentRequest
+        client.getThumbnailImage(thumbnail) { [weak self] data, _, _ in
+            guard let data, let thumbnailImage = UIImage(data: data) else { return }
+            DispatchQueue.main.async {
+                guard let self, self.requestID == currentRequest,
+                      let resized = thumbnailImage.resizeWithWidth(width: 48) else { return }
+                self.image = resized.withRenderingMode(.alwaysOriginal)
+            }
+        }
+    }
+}
+
 class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UIPopoverPresentationControllerDelegate, DefaultPrinterManagerDelegate, UISearchBarDelegate {
     
     private var currentTheme: Theme.ThemeChoice!
@@ -182,21 +206,10 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
             sizeLabel.text = displaySize
             sizeLabel.textColor = textColor
         }
-        if let imageView = cell.viewWithTag(50) as? UIImageView {
-            imageView.image = UIImage(named: file.isModel() ? "Model_48" : "GCode_48")
-            if let thumbnailURL = file.thumbnail {
-                octoprintClient.getThumbnailImage(path: thumbnailURL) { (data: Data?, error: Error?, response: HTTPURLResponse) in
-                    if let data = data, let image = UIImage(data: data) {
-                        DispatchQueue.main.async {
-                            if let resizedImaged = image.resizeWithWidth(width: 48) {
-                                imageView.image = resizedImaged
-                            }
-                        }
-                    }
-                }
-            }
+        if let imageView = cell.viewWithTag(50) as? FileThumbnailImageView {
+            imageView.configure(for: file, client: octoprintClient, tint: textColor)
         }
-        
+
         return cell
     }
     
