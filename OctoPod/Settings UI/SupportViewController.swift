@@ -17,10 +17,10 @@ class SupportViewController: DynamicTypeStaticUITableViewController {
         
         // Theme labels
         let theme = Theme.currentTheme()
-        faqLabel.textColor = theme.textColor()
-        siriIntegrationLabel.textColor = theme.textColor()
-        issuesLabel.textColor = theme.textColor()
-        contributingLabel.textColor = theme.textColor()
+        faqLabel.textColor = theme.primaryContentColor()
+        siriIntegrationLabel.textColor = theme.primaryContentColor()
+        issuesLabel.textColor = theme.primaryContentColor()
+        contributingLabel.textColor = theme.primaryContentColor()
     }
     
     override func didReceiveMemoryWarning() {

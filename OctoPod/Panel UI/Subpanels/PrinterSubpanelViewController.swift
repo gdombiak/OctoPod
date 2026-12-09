@@ -13,9 +13,9 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         case all_except_connect
     }
     
-    let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
+    lazy var octoprintClient: OctoPrintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
-    let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
+    lazy var printerManager: PrinterManager = (UIApplication.shared.delegate as! AppDelegate).printerManager!
 
     @IBOutlet weak var printedTextLabel: UILabel!
     @IBOutlet weak var printTimeTextLabel: UILabel!
@@ -108,20 +108,25 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
 
     private var tool0ActualLabelIsVisibile = true
     
+    override var showsSectionCards: Bool { true }
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
         // We used a new XIB (View file) for this cell so register with the table so we can dequeue it later
         tableView.register(UINib(nibName: "EnclosureInputTempCellView", bundle: nil), forCellReuseIdentifier: "SensorDataCell")
 
-        // Round the corners of the progres bar
-        progressView.layer.cornerRadius = 8
+        progressView.layer.cornerRadius = 4
         progressView.clipsToBounds = true
-        if let sublayers = progressView.layer.sublayers, sublayers.indices.contains(1) {
-            sublayers[1].cornerRadius = 8
-        }
-        if progressView.subviews.indices.contains(1) {
-            progressView.subviews[1].clipsToBounds = true
+        printingFileLabel.font = .preferredFont(forTextStyle: .headline)
+        printerStatusLabel.font = .preferredFont(forTextStyle: .headline)
+        layerNotificationsButton.accessibilityLabel = NSLocalizedString("Notify at Layer", comment: "Title of layer notifications popover")
+
+        let editImage = UIImage(systemName: "pencil", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
+        if let editImage {
+            for button in temperatureButtons {
+                button.setImage(editImage, for: .normal)
+            }
         }
         
         // Change color of Cancel button when enabled or disabled
@@ -134,11 +139,20 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        guard traitCollection.preferredContentSizeCategory != previousTraitCollection?.preferredContentSizeCategory else {
+        guard isViewLoaded,
+              traitCollection.preferredContentSizeCategory != previousTraitCollection?.preferredContentSizeCategory else {
             return
         }
         timeToFilamentRowsView?.applyFonts(compatibleWith: traitCollection)
         updateTimeToFilamentRowHeightIfNeeded()
+        for section in 0..<tableView.numberOfSections {
+            tableView.headerView(forSection: section)?.textLabel?.font = sectionHeaderFont(for: tableView.traitCollection)
+        }
+        if tableView.window != nil {
+            UIView.performWithoutAnimation {
+                tableView.performBatchUpdates(nil)
+            }
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -216,33 +230,44 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
     // MARK: - Table view operations
 
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        return 36
+        guard let title = self.tableView(tableView, titleForHeaderInSection: section), !title.isEmpty else {
+            return 36
+        }
+        let font = sectionHeaderFont(for: tableView.traitCollection)
+        let width = max(tableView.safeAreaLayoutGuide.layoutFrame.width - 40, 40)
+        let textHeight = (title.localizedUppercase as NSString).boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: font],
+            context: nil
+        ).height
+        return max(36, ceil(textHeight) + 18)
     }
     
     override func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
         return 1
     }
     
+    override func showsCardBackground(at indexPath: IndexPath) -> Bool {
+        // UIKit can still report an estimated rect for a collapsed storyboard row.
+        !isCollapsedRow(at: indexPath)
+    }
+
+    private func isCollapsedRow(at indexPath: IndexPath) -> Bool {
+        switch (indexPath.section, indexPath.row) {
+        case (0, 0), (0, 1): return printingFileLabel.text?.isEmpty != false
+        case (0, 6): return currentHeightRow.isHidden
+        case (0, 7): return layerInfoRow.isHidden
+        case (1, 2): return toolRow1.isHidden
+        case (1, 3): return toolRow2.isHidden
+        case (1, 4): return toolRow3.isHidden
+        default: return false
+        }
+    }
+
     override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
-        if indexPath.section == 0 {
-            if indexPath.row == 0 || indexPath.row == 1 {
-                if printingFileLabel.text == nil || printingFileLabel.text!.isEmpty {
-                    return 0
-                }
-            } else if indexPath.row == 6 && currentHeightRow.isHidden {
-                return 0
-            } else if indexPath.row == 7 && layerInfoRow.isHidden {
-                return 0
-            }
-        } else if indexPath.section == 1 {
-            if indexPath.row == 2 && toolRow1.isHidden {
-                return 0
-            } else if indexPath.row == 3 && toolRow2.isHidden {
-                return 0
-            } else if indexPath.row == 4 && toolRow3.isHidden {
-                return 0
-            }
-        } else if indexPath.section == 2 {
+        if isCollapsedRow(at: indexPath) { return 0 }
+        if indexPath.section == 2 {
             return UITableView.automaticDimension
         }
         if indexPath.section == 0, indexPath.row == 4, let height = printTimeLeftRowHeight() {
@@ -262,14 +287,28 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
     
     override func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
         super.tableView(tableView, willDisplay: cell, forRowAt: indexPath)
+        let theme = Theme.currentTheme()
         if indexPath.section == 2 {
             let cell = cell as! EnclosureTempViewCell
-            let theme = Theme.currentTheme()
-            let textColor = theme.textColor()
-            cell.sensorLabel.textColor = textColor
-            cell.temperatureLabel.textColor = textColor
-            cell.humidityLabel.textColor = textColor
+            let valueColor = theme.primaryContentColor()
+            cell.sensorLabel.textColor = theme.secondaryContentColor()
+            cell.temperatureLabel.textColor = valueColor
+            cell.humidityLabel.textColor = valueColor
         }
+    }
+
+    override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
+        super.tableView(tableView, willDisplayHeaderView: view, forSection: section)
+        if let header = view as? UITableViewHeaderFooterView {
+            header.textLabel?.font = sectionHeaderFont(for: tableView.traitCollection)
+            header.textLabel?.numberOfLines = 0
+        }
+    }
+
+    private func sectionHeaderFont(for traits: UITraitCollection) -> UIFont {
+        UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+            for: .systemFont(ofSize: 14, weight: .semibold), maximumPointSize: 24, compatibleWith: traits
+        )
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
@@ -311,64 +350,51 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
 
     // In a storyboard-based application, you will often want to do a little preparation before navigation
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
-        if segue.identifier == "set_target_temp_bed" {
-            if let controller = segue.destination as? SetTargetTempViewController {
-                controller.targetTempScope = SetTargetTempViewController.TargetScope.bed
-                controller.popoverPresentationController!.delegate = self
-                // Make the popover appear at the middle of the button
-                segue.destination.popoverPresentationController!.sourceRect = CGRect(x: bedSetTempButton.frame.size.width/2, y: 0 , width: 0, height: 0)
+        if let temperature = segue.destination as? SetTargetTempViewController {
+            let target: (scope: SetTargetTempViewController.TargetScope, title: UILabel?, button: UIButton)
+            switch segue.identifier {
+            case "set_target_temp_bed":
+                target = (.bed, bedTextLabel, bedSetTempButton)
+            case "set_target_temp_chamber":
+                target = (.chamber, chamberTitleLabel, chamberSetTempButton)
+            case "set_target_temp_tool0":
+                target = (.tool0, tool0TitleLabel, tool0SetTempButton)
+            case "set_target_temp_tool1":
+                target = (.tool1, tool1TitleLabel, tool1SetTempButton)
+            case "set_target_temp_tool2":
+                target = (.tool2, tool2TitleLabel, tool2SetTempButton)
+            case "set_target_temp_tool3":
+                target = (.tool3, tool3TitleLabel, tool3SetTempButton)
+            case "set_target_temp_tool4":
+                target = (.tool4, tool4TitleLabel, tool4SetTempButton)
+            default:
+                return
             }
-        } else if segue.identifier == "bed_tooltip" {
-            segue.destination.popoverPresentationController!.delegate = self
+
+            temperature.targetTempScope = target.scope
+            temperature.temperatureTitle = target.title?.text
+            temperature.popoverPresentationController?.delegate = self
+            temperature.popoverPresentationController?.sourceRect = CGRect(x: target.button.bounds.midX, y: 0, width: 0, height: 0)
+            temperature.prepareToPresent(from: self)
+        } else if segue.identifier == "bed_tooltip", let controller = segue.destination as? PanelTipViewController {
+            controller.popoverPresentationController?.delegate = self
+            controller.prepareToPresent(from: self)
             // Make the popover appear at the middle of the button
             segue.destination.popoverPresentationController!.sourceRect = CGRect(x: bedSetTempButton.frame.size.width/2, y: 0 , width: 0, height: 0)
-        } else if segue.identifier == "set_target_temp_tool0" {
-            if let controller = segue.destination as? SetTargetTempViewController {
-                controller.targetTempScope = SetTargetTempViewController.TargetScope.tool0
-                controller.popoverPresentationController!.delegate = self
-                // Make the popover appear at the middle of the button
-                segue.destination.popoverPresentationController!.sourceRect = CGRect(x: tool0SetTempButton.frame.size.width/2, y: 0 , width: 0, height: 0)
-            }
-        } else if segue.identifier == "tool0_tooltip" {
-            segue.destination.popoverPresentationController!.delegate = self
+        } else if segue.identifier == "tool0_tooltip", let controller = segue.destination as? PanelTipViewController {
+            controller.popoverPresentationController?.delegate = self
+            controller.prepareToPresent(from: self)
             // Make the popover appear at the middle of the button
             segue.destination.popoverPresentationController!.sourceRect = CGRect(x: tool0SetTempButton.frame.size.width/2, y: 0 , width: 0, height: 0)
-        } else if segue.identifier == "set_target_temp_tool1" {
-            if let controller = segue.destination as? SetTargetTempViewController {
-                controller.targetTempScope = SetTargetTempViewController.TargetScope.tool1
-                controller.popoverPresentationController!.delegate = self
-                // Make the popover appear at the middle of the button
-                segue.destination.popoverPresentationController!.sourceRect = CGRect(x: tool1SetTempButton.frame.size.width/2, y: 0 , width: 0, height: 0)
-            }
-        } else if segue.identifier == "chamber_tooltip" {
-            segue.destination.popoverPresentationController!.delegate = self
+        } else if segue.identifier == "chamber_tooltip", let controller = segue.destination as? PanelTipViewController {
+            controller.popoverPresentationController?.delegate = self
+            controller.prepareToPresent(from: self)
             // Make the popover appear at the middle of the button
             segue.destination.popoverPresentationController!.sourceRect = CGRect(x: chamberSetTempButton.frame.size.width/2, y: 0 , width: 0, height: 0)
-        } else if segue.identifier == "set_target_temp_chamber" {
-            if let controller = segue.destination as? SetTargetTempViewController {
-                controller.targetTempScope = SetTargetTempViewController.TargetScope.chamber
-                controller.popoverPresentationController!.delegate = self
-                // Make the popover appear at the middle of the button
-                segue.destination.popoverPresentationController!.sourceRect = CGRect(x: chamberSetTempButton.frame.size.width/2, y: 0 , width: 0, height: 0)
-            }
-        } else if segue.identifier == "set_target_temp_tool2" {
-            if let controller = segue.destination as? SetTargetTempViewController {
-                controller.targetTempScope = SetTargetTempViewController.TargetScope.tool2
-                controller.popoverPresentationController!.delegate = self
-                // Make the popover appear at the middle of the button
-                segue.destination.popoverPresentationController!.sourceRect = CGRect(x: tool2SetTempButton.frame.size.width/2, y: 0 , width: 0, height: 0)
-            }
-        } else if segue.identifier == "set_target_temp_tool3" {
-            if let controller = segue.destination as? SetTargetTempViewController {
-                controller.targetTempScope = SetTargetTempViewController.TargetScope.tool3
-                controller.popoverPresentationController!.delegate = self
-                // Make the popover appear at the middle of the button
-                segue.destination.popoverPresentationController!.sourceRect = CGRect(x: tool3SetTempButton.frame.size.width/2, y: 0 , width: 0, height: 0)
-            }
-        } else if segue.identifier == "layer_notifications" {
-            if let controller = segue.destination as? LayerNotificationsViewController {
-                controller.popoverPresentationController!.delegate = self
-            }
+        } else if let notifications = segue.destination as? LayerNotificationsViewController {
+            notifications.octoprintClient = octoprintClient
+            notifications.popoverPresentationController?.delegate = self
+            notifications.prepareToPresent(from: self)
         }
     }
     
@@ -1034,8 +1060,9 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
 
     func renderTimeToFilament() {
         let rows = timeToFilament.rows(includesApproximationPhrase: true)
-        timeToFilamentRowsView?.labelColor = Theme.currentTheme().labelColor()
-        timeToFilamentRowsView?.valueColor = Theme.currentTheme().textColor()
+        let theme = Theme.currentTheme()
+        timeToFilamentRowsView?.labelColor = theme.secondaryContentColor()
+        timeToFilamentRowsView?.valueColor = theme.primaryContentColor()
         timeToFilamentRowsView?.rows = rows
         let gap: CGFloat = rows.isEmpty ? 0 : 12
         if timeToFilamentTopConstraint?.constant != gap {
@@ -1099,10 +1126,15 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         return max(tableView.bounds.width - margins.leading - margins.trailing, 1)
     }
 
+    private var temperatureButtons: [UIButton] {
+        [tool0SetTempButton, tool1SetTempButton, tool2SetTempButton, tool3SetTempButton, tool4SetTempButton,
+         chamberSetTempButton, bedSetTempButton]
+    }
+
     fileprivate func themeLabels() {
         let theme = Theme.currentTheme()
-        let textLabelColor = theme.labelColor()
-        let textColor = theme.textColor()
+        let textLabelColor = theme.secondaryContentColor()
+        let textColor = theme.primaryContentColor()
         let tintColor = theme.tintColor()
 
         printedTextLabel.textColor = textLabelColor
@@ -1151,6 +1183,12 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         tool4TargetLabel.textColor = textColor
         bedActualLabel.textColor = textColor
         bedTargetLabel.textColor = textColor
+
+        progressView.progressTintColor = tintColor
+        progressView.trackTintColor = tintColor.withAlphaComponent(0.16)
+        for button in temperatureButtons {
+            button.tintColor = tintColor
+        }
         
         printButton.tintColor = tintColor
         restartButton.tintColor = tintColor

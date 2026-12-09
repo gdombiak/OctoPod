@@ -27,12 +27,12 @@ class DialogsViewController: DynamicTypeStaticUITableViewController {
         
         // Theme labels
         let theme = Theme.currentTheme()
-        onConnectLabel.textColor = theme.textColor()
-        onDisconnectLabel.textColor = theme.textColor()
-        promptExtrudeSpeedLabel.textColor = theme.textColor()
-        startPrintLabel.textColor = theme.textColor()
-        pausePrintLabel.textColor = theme.textColor()
-        resumePrintLabel.textColor = theme.textColor()
+        onConnectLabel.textColor = theme.primaryContentColor()
+        onDisconnectLabel.textColor = theme.primaryContentColor()
+        promptExtrudeSpeedLabel.textColor = theme.primaryContentColor()
+        startPrintLabel.textColor = theme.primaryContentColor()
+        pausePrintLabel.textColor = theme.primaryContentColor()
+        resumePrintLabel.textColor = theme.primaryContentColor()
         
         // Configure state of switches
         onConnectSwitch.isOn = appConfiguration.confirmationOnConnect()

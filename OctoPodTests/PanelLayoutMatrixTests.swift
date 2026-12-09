@@ -1,0 +1,161 @@
+import UIKit
+import XCTest
+@testable import OctoPod
+
+final class PanelLayoutMatrixTests: PrinterManagerTestCase {
+    private let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PanelViewController.self))
+    static let textSizes: [UIContentSizeCategory] = [
+        .extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
+        .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge,
+        .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge
+    ]
+
+    private struct Layout {
+        let name: String
+        let device: CGSize
+        let popoverWidth: CGFloat
+    }
+
+    private let layouts = [
+        Layout(name: "compact portrait", device: CGSize(width: 375, height: 667), popoverWidth: 320),
+        Layout(name: "side-anchored portrait", device: CGSize(width: 402, height: 874), popoverWidth: 263),
+        Layout(name: "compact landscape", device: CGSize(width: 667, height: 375), popoverWidth: 320)
+    ]
+
+    func testPanelPopoversAtEveryTextSize() throws {
+        guard #available(iOS 17, *) else { throw XCTSkip("Requires per-controller Dynamic Type overrides") }
+        let locale = try XCTUnwrap(Bundle(for: PanelViewController.self).preferredLocalizations.first)
+        print("Panel layout matrix localization: \(locale)")
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://test.local")
+        _ = try insertPrinter(defaultPrinter: false, hostname: "http://test.local/octoprint/printer/second")
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
+        let panel = try XCTUnwrap(navigation.viewControllers.first as? PanelViewController)
+        panel.printerManager = printerManager
+        panel.loadViewIfNeeded()
+        panel.printerSelectButton.title = "Test printer"
+
+        let defaultsName = "OctoPod.PanelLayoutMatrix.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: defaultsName))
+        defer { defaults.removePersistentDomain(forName: defaultsName) }
+        let client = LayerNotificationFixture(printerManager: printerManager, appConfiguration: AppConfiguration())
+        let identifiers = [
+            "SetTargetTempViewController", "LayerNotificationsViewController", "PluginUpdatesViewController",
+            "NotRefreshingReasonViewController", "SelectDefaultPrinterViewController", "RemindersViewController",
+            "TemperatureTip", "SwitchPrintersTip"
+        ]
+
+        for layout in layouts {
+            let window = UIWindow(frame: CGRect(origin: .zero, size: layout.device))
+            let host = UIViewController()
+            window.rootViewController = host
+            window.isHidden = false
+            defer { window.isHidden = true }
+            for identifier in identifiers {
+                for size in Self.textSizes {
+                    let popover = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: identifier) as? PanelGuidanceViewController)
+                    switch popover {
+                    case let temperature as SetTargetTempViewController:
+                        temperature.printerManager = printerManager
+                        temperature.targetTempScope = .tool0
+                        temperature.temperatureTitle = "Extruder"
+                    case let notifications as LayerNotificationsViewController:
+                        notifications.octoprintClient = client
+                    case let updates as PluginUpdatesViewController:
+                        updates.availableUpdates = (1...6).map { .init(pluginName: "Bed Visualizer \($0)", version: "1.1.5") }
+                    case let error as NotRefreshingReasonViewController:
+                        error.reason = "Could not connect to the server"
+                    case let printers as SelectDefaultPrinterViewController:
+                        printers.panelViewController = panel
+                    case let reminders as RemindersViewController:
+                        reminders.printerManager = printerManager
+                        reminders.defaults = defaults
+                    default:
+                        break
+                    }
+
+                    popover.traitOverrides.preferredContentSizeCategory = size
+                    host.addChild(popover)
+                    popover.prepareToPresent(from: host)
+                    host.view.addSubview(popover.view)
+                    popover.didMove(toParent: host)
+                    for _ in 0..<3 {
+                        let preferred = popover.preferredContentSize
+                        let origin = CGPoint(x: host.view.safeAreaInsets.left, y: host.view.safeAreaInsets.top)
+                        let bounds = CGSize(width: min(preferred.width, layout.popoverWidth), height: preferred.height)
+                        popover.view.frame = CGRect(origin: origin, size: bounds)
+                        popover.view.setNeedsLayout()
+                        popover.view.layoutIfNeeded()
+                    }
+
+                    let context = "\(locale), \(layout.name), \(size.rawValue), \(identifier)"
+                    XCTAssertEqual(popover.traitCollection.preferredContentSizeCategory, size, context)
+                    XCTAssertGreaterThanOrEqual(popover.scrollView.bounds.height, 44, context)
+                    verifyContent(in: popover.content, context: context)
+                    if let footer = popover.footer, footer.superview !== popover.content {
+                        XCTAssertTrue(popover.view.bounds.insetBy(dx: -1, dy: -1).contains(footer.frame), context)
+                        verifyContent(in: footer, context: context)
+                    }
+
+                    popover.willMove(toParent: nil)
+                    popover.view.removeFromSuperview()
+                    popover.removeFromParent()
+                }
+            }
+        }
+    }
+
+    @available(iOS 17, *)
+    private func verifyContent(in view: UIView, context: String) {
+        guard !view.isHidden, !(view is UITableView) else { return }
+        if let button = view as? UIButton {
+            XCTAssertGreaterThanOrEqual(button.bounds.height + 1, 44, context)
+            if let label = button.titleLabel, label.bounds.width > 1, !(label.text?.isEmpty ?? true) {
+                verifyText(label, context: context)
+            }
+            return
+        }
+        if let label = view as? UILabel, !(label.text?.isEmpty ?? true) {
+            verifyText(label, context: context)
+        }
+        if let field = view as? UITextField {
+            XCTAssertGreaterThanOrEqual(field.bounds.height + 1, max(field.font?.lineHeight ?? 0, 44), context)
+            XCTAssertGreaterThanOrEqual(field.bounds.width + 1, 44, context)
+        }
+        for subview in view.subviews {
+            verifyContent(in: subview, context: context)
+        }
+    }
+
+    private func verifyText(_ label: UILabel, context: String) {
+        let fitting = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+        XCTAssertGreaterThan(label.bounds.width, 1, context)
+        XCTAssertGreaterThanOrEqual(label.bounds.height + 1, fitting.height,
+                                    "\(context): \(label.text ?? "")")
+    }
+}
+
+final class LayerNotificationFixture: OctoPrintClient {
+    var existingLayers = ["18", "3", "27"]
+    var commands: [(layer: String, add: Bool)] = []
+    var statusCode = 200
+
+    override func connectToServer(printer: Printer) {}
+
+    private func response(_ code: Int) -> HTTPURLResponse {
+        HTTPURLResponse(url: URL(string: "http://test.local/plugin/octopod")!,
+                        statusCode: code, httpVersion: nil, headerFields: nil)!
+    }
+
+    override func getLayerNotifications(callback: @escaping ([String]?, Error?, HTTPURLResponse) -> Void) {
+        callback(existingLayers, nil, response(200))
+    }
+
+    override func layerNotification(layer: String, add: Bool, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        commands.append((layer, add))
+        if statusCode == 200 {
+            if add { existingLayers.append(layer) } else { existingLayers.removeAll { $0 == layer } }
+        }
+        callback(statusCode == 200, nil, response(statusCode))
+    }
+}

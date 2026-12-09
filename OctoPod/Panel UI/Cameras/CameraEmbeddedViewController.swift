@@ -63,6 +63,12 @@ class CameraEmbeddedViewController: UIViewController, OctoPrintSettingsDelegate,
     private var printStatusOverlayInternalConstraints: [NSLayoutConstraint] = []
     private var suppressForcedLandscapeArtifactUntil: Date?
     private var isUpdatingPrintStatusOverlayPlacement = false
+    private let cameraGestureHint = UIStackView()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        configureCameraGestureHint()
+    }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
@@ -76,16 +82,7 @@ class CameraEmbeddedViewController: UIViewController, OctoPrintSettingsDelegate,
         // Listen when app went to background so we can stop any ongoing HTTP request
         NotificationCenter.default.addObserver(self, selector: #selector(appDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
 
-        let defaults = UserDefaults.standard
-        if defaults.bool(forKey: CameraEmbeddedViewController.CAMERA_INFO_GESTURES) {
-            // User already used gestures so hide information labels
-            tapMessageLabel.isHidden = true
-            pinchMessageLabel.isHidden = true
-        } else {
-            // User did not use gestures so parent window decides if messages should be displayed
-            tapMessageLabel.isHidden = !infoGesturesAvailable
-            pinchMessageLabel.isHidden = !infoGesturesAvailable
-        }
+        cameraGestureHint.isHidden = !infoGesturesAvailable || UserDefaults.standard.bool(forKey: Self.CAMERA_INFO_GESTURES)
 
         // Add a gesture recognizer to camera view so we can handle taps
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(handleCameraTap))
@@ -296,14 +293,7 @@ class CameraEmbeddedViewController: UIViewController, OctoPrintSettingsDelegate,
     // MARK: - UIScrollViewDelegate
     
     func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
-        // Record that user used this feature
         userUsedGestures()
-
-        if infoGesturesAvailable {
-            // Hide info labels
-            tapMessageLabel.isHidden = true
-            pinchMessageLabel.isHidden = true
-        }
     }
     
     // MARK: - Private functions
@@ -391,8 +381,54 @@ class CameraEmbeddedViewController: UIViewController, OctoPrintSettingsDelegate,
     }
 
     fileprivate func userUsedGestures() {
-        let defaults = UserDefaults.standard
-        defaults.set(true, forKey: CameraEmbeddedViewController.CAMERA_INFO_GESTURES)
+        UserDefaults.standard.set(true, forKey: Self.CAMERA_INFO_GESTURES)
+        cameraGestureHint.isHidden = true
+    }
+
+    private func configureCameraGestureHint() {
+        guard let tapMessageLabel, let pinchMessageLabel else { return }
+
+        cameraGestureHint.axis = .vertical
+        cameraGestureHint.spacing = 3
+        cameraGestureHint.isLayoutMarginsRelativeArrangement = true
+        cameraGestureHint.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 7, leading: 10, bottom: 7, trailing: 10)
+        cameraGestureHint.backgroundColor = UIColor.black.withAlphaComponent(0.82)
+        cameraGestureHint.layer.cornerRadius = 12
+        cameraGestureHint.layer.cornerCurve = .continuous
+        cameraGestureHint.isUserInteractionEnabled = false
+        cameraGestureHint.isHidden = true
+        cameraGestureHint.translatesAutoresizingMaskIntoConstraints = false
+
+        for (label, symbol) in [(tapMessageLabel, "arrow.up.left.and.arrow.down.right"), (pinchMessageLabel, "plus.magnifyingglass")] {
+            label.removeFromSuperview()
+            label.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
+                for: .systemFont(ofSize: 12), maximumPointSize: 20, compatibleWith: traitCollection
+            )
+            label.adjustsFontForContentSizeCategory = true
+            label.textColor = .white
+            label.numberOfLines = 0
+
+            let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 12)))
+            icon.tintColor = .white
+            icon.contentMode = .scaleAspectFit
+            icon.widthAnchor.constraint(equalToConstant: 15).isActive = true
+            let row = UIStackView(arrangedSubviews: [icon, label])
+            row.alignment = .center
+            row.spacing = 6
+            cameraGestureHint.addArrangedSubview(row)
+        }
+
+        view.addSubview(cameraGestureHint)
+        let safeArea = view.safeAreaLayoutGuide
+        let top = cameraGestureHint.topAnchor.constraint(greaterThanOrEqualTo: safeArea.topAnchor, constant: 8)
+        top.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            top,
+            cameraGestureHint.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -10),
+            cameraGestureHint.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -10),
+            cameraGestureHint.leadingAnchor.constraint(greaterThanOrEqualTo: safeArea.leadingAnchor, constant: 44),
+            cameraGestureHint.widthAnchor.constraint(lessThanOrEqualToConstant: 240)
+        ])
     }
     
     fileprivate func targetPrinter() -> Printer? {

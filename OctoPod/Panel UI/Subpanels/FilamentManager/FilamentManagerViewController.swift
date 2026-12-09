@@ -1,8 +1,8 @@
 import UIKit
 
-class FilamentManagerViewController : ThemedDynamicUITableViewController, SubpanelViewController, UIPopoverPresentationControllerDelegate, OctoPrintPluginsDelegate {
+class FilamentManagerViewController: SubpanelTableViewController, SubpanelViewController, UIPopoverPresentationControllerDelegate, OctoPrintPluginsDelegate {
     
-    let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
+    lazy var octoprintClient: OctoPrintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
 
     private var selections: Array<FilamentSelection> = []

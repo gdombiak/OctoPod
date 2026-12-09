@@ -810,3 +810,12 @@
 /* (No Comment) */
 "Yes" = "Si";
 
+
+/* Printer list */
+"No Printers" = "No hay impresoras";
+"Add Printer" = "Añadir impresora";
+"Reorder Printers" = "Reordenar impresoras";
+"Done" = "Listo";
+
+"Notify at Layer" = "Notificar al llegar a la capa";
+"Add Layer" = "Añadir capa";

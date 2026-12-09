@@ -20,6 +20,8 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     var searching: Bool = false
     var searchedFiles: Array<PrintFile> = Array()
 
+    override var showsSectionCards: Bool { true }
+
     override func viewDidLoad() {
         super.viewDidLoad()        
         // Listen to search bar events
@@ -84,7 +86,11 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
             let cell = tableView.dequeueReusableCell(withIdentifier: "folder_cell", for: indexPath)
             if let fileLabel = cell.viewWithTag(100) as? UILabel {
                 fileLabel.text = file.display
-                fileLabel.textColor = textColor
+                fileLabel.textColor = theme.primaryContentColor()
+            }
+            if let icon = cell.viewWithTag(50) as? UIImageView {
+                icon.image = UIImage(systemName: "folder") ?? UIImage(named: "Folder_48")
+                icon.tintColor = theme.tintColor()
             }
 
             return cell
@@ -97,7 +103,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
                 fileLabel.textColor = success ? UIColor(red: 70/255, green: 136/255, blue: 71/255, alpha: 1.0) : UIColor(red: 185/255, green: 74/255, blue: 72/255, alpha: 1.0)
             } else {
                 // Use theme color since there is no info about last successful print
-                fileLabel.textColor = textColor
+                fileLabel.textColor = theme.primaryContentColor()
             }
         }
         if let originLabel = cell.viewWithTag(200) as? UILabel {
@@ -260,13 +266,13 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     fileprivate func applyTheme() {
         let theme = Theme.currentTheme()
         let textLabelColor = theme.labelColor()
-        let textColor = theme.textColor()
 
+        tableView.backgroundColor = theme.backgroundColor()
         // Theme search bar
         searchBar.barTintColor = theme.backgroundColor()
         ThemeUIUtils.styleSearchBarButtons()
         let searchTextField = self.searchBar.searchTextField
-        searchTextField.textColor = textColor
+        searchTextField.textColor = theme.primaryContentColor()
         if let iconView = searchTextField.leftView {
             iconView.tintColor = textLabelColor
         }

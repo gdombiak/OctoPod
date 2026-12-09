@@ -1,9 +1,9 @@
 import UIKit
 import SafariServices  // Used for opening browser in-app
 
-class CustomControlsViewController: ThemedDynamicUITableViewController, SubpanelViewController {
+class CustomControlsViewController: SubpanelTableViewController, SubpanelViewController {
 
-    let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
+    lazy var octoprintClient: OctoPrintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
 
     @IBOutlet var footerView: UIView!
     @IBOutlet private var helpButtons: [UIButton]!
@@ -31,9 +31,7 @@ class CustomControlsViewController: ThemedDynamicUITableViewController, Subpanel
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         
-        // Theme footer
-        let theme = Theme.currentTheme()
-        footerView.backgroundColor = theme.cellBackgroundColor()
+        SectionCardRowBackground.apply(to: footerView)
         // Set color (and text) to refresh control
         if let refreshControl = refreshControl {
             ThemeUIUtils.applyTheme(refreshControl: refreshControl)
@@ -183,6 +181,7 @@ class CustomControlsViewController: ThemedDynamicUITableViewController, Subpanel
         let font = UIFontMetrics(forTextStyle: .footnote).scaledFont(
             for: .systemFont(ofSize: 14), compatibleWith: traitCollection)
         for button in helpButtons {
+            button.titleLabel?.numberOfLines = 0
             var configuration = button.configuration ?? .plain()
             configuration.title = button.title(for: .normal) ?? configuration.title
             configuration.titleAlignment = .center

@@ -229,7 +229,9 @@ final class PluginUpdatesManagerTests: PrinterManagerTestCase {
             let updates = try waitForUpdates(on: panel, navigation: navigation, tabs: tabs)
             let completedCheck = try XCTUnwrap(fetchPluginsUpdateNextCheck(id: printerID))
             XCTAssertNotEqual(completedCheck, nextCheckBeforeSwipe)
-            updates.dismissClicked(updates)
+            let footer = try XCTUnwrap(updates.footer as? UIStackView)
+            let remindLater = try XCTUnwrap(footer.arrangedSubviews.last as? UIButton)
+            remindLater.sendActions(for: .touchUpInside)
             waitUntil { updates.presentingViewController == nil }
 
             let moveNavigation = try XCTUnwrap(tabs.viewControllers?.compactMap { $0 as? UINavigationController }.first {
@@ -296,6 +298,81 @@ final class PluginUpdatesManagerTests: PrinterManagerTestCase {
             let updates = try waitForUpdates(on: panel, navigation: navigation, tabs: tabs)
             XCTAssertEqual(updates.availableUpdates?.first?.pluginName, "Bed Visualizer")
             XCTAssertEqual(client.checkPluginUpdatesCallCount, 1)
+        }
+    }
+
+    func testPrinterPickerFitsBothPrintersAndKeepsItsActions() throws {
+        let activeID = try insertPrinter(defaultPrinter: true, hostname: "http://ender.local")
+        let alternateID = try insertPrinter(defaultPrinter: false, hostname: "http://mbp.local:5150")
+        let active = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: activeID) as? Printer)
+        let alternate = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: alternateID) as? Printer)
+        active.name = "Ender 3"
+        alternate.name = "MBP 16"
+        active.pluginsUpdateNextCheck = Date.distantFuture
+        alternate.pluginsUpdateNextCheck = Date.distantFuture
+        try persistentContainer.viewContext.save()
+
+        try withUpdatePanel { panel, navigation, tabs, client in
+            func openPicker() throws -> SelectDefaultPrinterViewController {
+                panel.performSegue(withIdentifier: "select_camera_popover", sender: panel.printerSelectButton)
+                let picker = try XCTUnwrap(
+                    (panel.presentedViewController ?? navigation.presentedViewController ?? tabs.presentedViewController)
+                    as? SelectDefaultPrinterViewController
+                )
+                waitUntil { picker.viewIfLoaded?.window != nil && !picker.isBeingPresented }
+                picker.view.layoutIfNeeded()
+                return picker
+            }
+
+            waitUntil { panel.printerSelectButton?.isEnabled == true }
+            let picker = try openPicker()
+            let rows = picker.content.arrangedSubviews.compactMap { $0 as? UIButton }
+            XCTAssertEqual(Set(rows.compactMap(\.accessibilityLabel)), Set(["Ender 3", "MBP 16"]))
+            let selected = try XCTUnwrap(rows.first(where: { $0.accessibilityTraits.contains(.selected) }))
+            XCTAssertEqual(selected.accessibilityLabel, "Ender 3")
+            XCTAssertEqual(selected.accessibilityValue, active.hostname)
+            XCTAssertEqual(rows.filter { $0.accessibilityTraits.contains(.selected) }.count, 1)
+            for row in rows {
+                XCTAssertGreaterThanOrEqual(row.bounds.height, 44)
+            }
+            let dashboard = try XCTUnwrap(picker.footer as? UIButton)
+            XCTAssertGreaterThanOrEqual(dashboard.bounds.height, 44)
+            XCTAssertLessThan(dashboard.frame.minY - picker.content.convert(picker.content.bounds, to: picker.view).maxY, 24)
+
+            if #available(iOS 17, *) {
+                for category: UIContentSizeCategory in [.extraExtraExtraLarge, .accessibilityMedium] {
+                    picker.traitOverrides.preferredContentSizeCategory = category
+                    picker.updateTraitsIfNeeded()
+                    picker.view.layoutIfNeeded()
+                    for row in rows {
+                        let content = try XCTUnwrap(row.subviews.compactMap { $0 as? UIStackView }.last)
+                        let labels = try XCTUnwrap(content.arrangedSubviews.first as? UIStackView)
+                        for label in labels.arrangedSubviews.compactMap({ $0 as? UILabel }) {
+                            let fitting = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+                            XCTAssertGreaterThanOrEqual(label.bounds.height + 0.5, fitting.height)
+                        }
+                    }
+                    XCTAssertGreaterThanOrEqual(dashboard.bounds.height, 44)
+                    XCTAssertTrue(picker.view.bounds.contains(dashboard.convert(dashboard.bounds, to: picker.view)))
+                }
+            }
+
+            dashboard.sendActions(for: .touchUpInside)
+            waitUntil {
+                navigation.topViewController is PrintersDashboardViewController && navigation.transitionCoordinator == nil
+            }
+            XCTAssertEqual(printerManager.getDefaultPrinter()?.objectID, activeID)
+            navigation.popViewController(animated: false)
+            waitUntil { navigation.visibleViewController === panel && panel.swipeDownGestureRecognizer != nil }
+
+            let reopened = try openPicker()
+            let other = try XCTUnwrap(reopened.content.arrangedSubviews.compactMap { $0 as? UIButton }.first {
+                $0.accessibilityLabel == "MBP 16"
+            })
+            other.sendActions(for: .primaryActionTriggered)
+            waitUntil { reopened.presentingViewController == nil }
+            XCTAssertEqual(printerManager.getDefaultPrinter()?.objectID, alternateID)
+            XCTAssertEqual(client.checkPluginUpdatesCallCount, 0)
         }
     }
 
