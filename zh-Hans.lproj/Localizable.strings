@@ -810,3 +810,12 @@
 /* (No Comment) */
 "Yes" = "是";
 
+
+/* Printer list */
+"No Printers" = "没有打印机";
+"Add Printer" = "添加打印机";
+"Reorder Printers" = "调整打印机顺序";
+"Done" = "完成";
+
+"Notify at Layer" = "到达指定层时通知";
+"Add Layer" = "添加层";

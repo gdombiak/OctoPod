@@ -23,28 +23,22 @@ class Theme {
             case .Orange:
                 return UIColor(red: 242/255, green: 104/255, blue: 45/255, alpha: 1.0)
             case .OctoPrint:
-                return octoprintNavTopColor(octoPrintColor)
+                return octoPrintColor == "default" ? .white : octoprintNavTopColor(octoPrintColor)
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    /// Return the color for Light Mode. Same as OctoPrint color
-                    return self.octoprintNavTopColor(octoPrintColor)
-                }
+                return octoPrintColor == "default" ? .secondarySystemGroupedBackground : octoprintNavTopColor(octoPrintColor)
             }
         }
         
         func navigationTitleColor(octoPrintColor: String?) -> UIColor {
             switch self {
-            case .Light:
-                return UIColor.black
-            case .Dark, .Orange:
+            case .Light, .Orange:
+                return .black
+            case .Dark:
                 return UIColor.white
             case .OctoPrint:
-                return octoprintNavTitleColor(octoPrintColor)
+                return octoPrintColor == "default" ? .black : octoprintNavTitleColor(octoPrintColor)
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    /// Return the color for Light Mode. Same as OctoPrint color
-                    return self.octoprintNavTitleColor(octoPrintColor)
-                }
+                return octoPrintColor == "default" ? .label : octoprintNavTitleColor(octoPrintColor)
             }
         }
 
@@ -55,10 +49,13 @@ class Theme {
             case .Dark:
                 return UIColor(red: 0/255, green: 122.4/255, blue: 255/255, alpha: 1.0)
             case .Orange:
-                return UIColor(red: 251/255, green: 251/255, blue: 251/255, alpha: 1.0)
+                return .black
             case .OctoPrint:
                 return octoprintNavTintColor(octoPrintColor)
             case .System:
+                if octoPrintColor == "default" {
+                    return tintColor()
+                }
                 return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
                     if UITraitCollection.userInterfaceStyle == .dark {
                         /// Return the color for Dark Mode. Same as Dark color
@@ -81,84 +78,46 @@ class Theme {
             case .Orange:
                 return UIColor(red: 53/255, green: 57/255, blue: 62/255, alpha: 1.0)
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    if UITraitCollection.userInterfaceStyle == .dark {
-                        /// Return the color for Dark Mode. Same as Dark color
-                        return UIColor(red: 53/255, green: 57/255, blue: 62/255, alpha: 1.0)
-                    } else {
-                        /// Return the color for Light Mode. Same as OctoPrint color
-                        return UIColor(red: 246/255, green: 246/255, blue: 248/255, alpha: 1.0)
-                    }
-                }
+                return .secondarySystemGroupedBackground
             }
         }
         
         func backgroundColor() -> UIColor {
             switch self {
-            case .Light:
+            case .Light, .OctoPrint:
                 return UIColor(red: 239/255, green: 239/255, blue: 244/255, alpha: 1.0)
             case .Dark:
                 return UIColor(red: 47/255, green: 51/255, blue: 55/255, alpha: 1.0)
             case .Orange:
                 return UIColor(red: 47/255, green: 51/255, blue: 55/255, alpha: 1.0)
-            case .OctoPrint:
-                return UIColor(red: 212/255, green: 212/255, blue: 208/255, alpha: 1.0)
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    if UITraitCollection.userInterfaceStyle == .dark {
-                        /// Return the color for Dark Mode. Same as Dark color
-                        return UIColor(red: 47/255, green: 51/255, blue: 55/255, alpha: 1.0)
-                    } else {
-                        /// Return the color for Light Mode. Same as OctoPrint color
-                        return UIColor(red: 212/255, green: 212/255, blue: 208/255, alpha: 1.0)
-                    }
-                }
+                return .systemGroupedBackground
             }
         }
         
         func cellBackgroundColor() -> UIColor {
             switch self {
-            case .Light:
+            case .Light, .OctoPrint:
                 return UIColor(red: 255/255, green: 255/255, blue: 255/255, alpha: 1.0)
             case .Dark:
                 return UIColor(red: 56/255, green: 58/255, blue: 63/255, alpha: 1.0)
             case .Orange:
                 return UIColor(red: 56/255, green: 58/255, blue: 63/255, alpha: 1.0)
-            case .OctoPrint:
-                return UIColor(red: 225/255, green: 225/255, blue: 220/255, alpha: 1.0)
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    if UITraitCollection.userInterfaceStyle == .dark {
-                        /// Return the color for Dark Mode. Same as Dark color
-                        return UIColor(red: 56/255, green: 58/255, blue: 63/255, alpha: 1.0)
-                    } else {
-                        /// Return the color for Light Mode. Same as OctoPrint color
-                        return UIColor(red: 225/255, green: 225/255, blue: 220/255, alpha: 1.0)
-                    }
-                }
+                return .secondarySystemGroupedBackground
             }
         }
         
         func separatorColor() -> UIColor {
             switch self {
-            case .Light:
+            case .Light, .OctoPrint:
                 return UIColor(red: 235/255, green: 234/255, blue: 236/255, alpha: 1.0)
             case .Dark:
                 return UIColor(red: 40/255, green: 42/255, blue: 46/255, alpha: 1.0)
             case .Orange:
                 return UIColor(red: 40/255, green: 42/255, blue: 46/255, alpha: 1.0)
-            case .OctoPrint:
-                return UIColor(red: 235/255, green: 235/255, blue: 226/255, alpha: 1.0)
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    if UITraitCollection.userInterfaceStyle == .dark {
-                        /// Return the color for Dark Mode. Same as Dark color
-                        return UIColor(red: 40/255, green: 42/255, blue: 46/255, alpha: 1.0)
-                    } else {
-                        /// Return the color for Light Mode. Same as OctoPrint color
-                        return UIColor(red: 235/255, green: 235/255, blue: 226/255, alpha: 1.0)
-                    }
-                }
+                return .separator
             }
         }
         
@@ -171,15 +130,7 @@ class Theme {
             case .Orange:
                 return UIColor(red: 242/255, green: 105/255, blue: 45/255, alpha: 1.0)
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    if UITraitCollection.userInterfaceStyle == .dark {
-                        /// Return the color for Dark Mode. Same as Dark color
-                        return UIColor.white
-                    } else {
-                        /// Return the color for Light Mode. Same as OctoPrint color
-                        return UIColor.black
-                    }
-                }
+                return .label
             }
         }
         
@@ -192,16 +143,18 @@ class Theme {
             case .Orange:
                 return UIColor(red: 134/255, green: 137/255, blue: 142/255, alpha: 1.0)
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    if UITraitCollection.userInterfaceStyle == .dark {
-                        /// Return the color for Dark Mode. Same as Dark color
-                        return UIColor(red: 134/255, green: 137/255, blue: 142/255, alpha: 1.0)
-                    } else {
-                        /// Return the color for Light Mode. Same as OctoPrint color
-                        return UIColor.darkGray
-                    }
+                return UIColor { traits in
+                    traits.userInterfaceStyle == .dark ? .secondaryLabel : .darkGray
                 }
             }
+        }
+
+        func primaryContentColor() -> UIColor {
+            self == .Orange ? .white : labelColor()
+        }
+
+        func secondaryContentColor() -> UIColor {
+            self == .Orange ? tintColor() : textColor()
         }
 
         func tintColor() -> UIColor {
@@ -226,22 +179,17 @@ class Theme {
         }
 
         func placeholderColor() -> UIColor {
+            // Keep placeholders readable on form surfaces and distinct from entered text.
+            let lightPlaceholder = UIColor(white: 0.41, alpha: 1)
+            let darkPlaceholder = UIColor(white: 0.69, alpha: 1)
             switch self {
             case .Light, .OctoPrint:
-                return UIColor(red: 61.2/255, green: 61.2/255, blue: 66.3/255, alpha: 0.3)
-            case .Dark:
-                return UIColor(red: 128/255, green: 128/255, blue: 128/255, alpha: 0.4)
-            case .Orange:
-                return UIColor(red: 128/255, green: 128/255, blue: 128/255, alpha: 0.4)
+                return lightPlaceholder
+            case .Dark, .Orange:
+                return darkPlaceholder
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    if UITraitCollection.userInterfaceStyle == .dark {
-                        /// Return the color for Dark Mode. Same as Dark color
-                        return UIColor(red: 128/255, green: 128/255, blue: 128/255, alpha: 0.4)
-                    } else {
-                        /// Return the color for Light Mode. Same as OctoPrint color
-                        return UIColor(red: 61.2/255, green: 61.2/255, blue: 66.3/255, alpha: 0.3)
-                    }
+                return UIColor { traits in
+                    traits.userInterfaceStyle == .dark ? darkPlaceholder : lightPlaceholder
                 }
             }
         }
@@ -291,15 +239,7 @@ class Theme {
             case .Dark, .Orange:
                 return UIColor(red: 224/255, green: 224/255, blue: 224/255, alpha: 0.6)
             case .System:
-                return UIColor { (UITraitCollection: UITraitCollection) -> UIColor in
-                    if UITraitCollection.userInterfaceStyle == .dark {
-                        /// Return the color for Dark Mode. Same as Dark color
-                        return UIColor(red: 224/255, green: 224/255, blue: 224/255, alpha: 0.6)
-                    } else {
-                        /// Return the color for Light Mode. Same as OctoPrint color
-                        return UIColor(red: 61.2/255, green: 61.2/255, blue: 66.3/255, alpha: 0.6)
-                    }
-                }
+                return .secondaryLabel
             }
         }
 
@@ -336,34 +276,19 @@ class Theme {
         }
         
         fileprivate func octoprintNavTitleColor(_ octoPrintColor: String?) -> UIColor {
-            if let color = octoPrintColor {
-                if color == "yellow" {
-                    return UIColor.black
-                } else if color == "white" {
-                    return UIColor.black
-                } else {
-                    return UIColor.white
-                }
-            } else {
-                // No printer defined so use default color
-                return UIColor.black
+            switch octoPrintColor {
+            case "red", "blue", "violet", "black":
+                return .white
+            default:
+                return .black
             }
         }
         
         fileprivate func octoprintNavTintColor(_ octoPrintColor: String?) -> UIColor {
-            if let color = octoPrintColor {
-                if color == "default" || color == "green" || color == "white"{
-                    return UIColor.black
-                } else if color == "red" || color == "orange" || color == "yellow" || color == "blue" || color == "violet" || color == "black" {
-                    return UIColor.white
-                } else {
-                    // Unknown color so use default color
-                    return UIColor(red: 0/255, green: 122.4/255, blue: 255/255, alpha: 1.0)
-                }
-            } else {
-                // No printer defined so use default color
+            guard octoPrintColor != nil else {
                 return UIColor(red: 0/255, green: 122.4/255, blue: 255/255, alpha: 1.0)
             }
+            return octoprintNavTitleColor(octoPrintColor)
         }
     }
 

@@ -11,6 +11,19 @@ class BasePrinterDetailsViewController: ThemedStaticUITableViewController {
     let notificationsManager: NotificationsManager = { return (UIApplication.shared.delegate as! AppDelegate).notificationsManager }()
     
     var newPrinterPosition: Int16!  // Will have a value only when adding a new printer
+
+    func connectionHeaderHeight(in tableView: UITableView) -> CGFloat {
+        SettingsDynamicTypeLayout.height(
+            for: self.tableView(tableView, titleForHeaderInSection: 0),
+            width: tableView.bounds.width, style: .footnote
+        ) ?? UITableView.automaticDimension
+    }
+
+    func wrapConnectionHeader(_ view: UIView) {
+        guard let label = (view as? UITableViewHeaderFooterView)?.textLabel else { return }
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+    }
     
     func createPrinter(connectionType: PrinterConnectionType, name: String, hostname: String, apiKey: String, username: String?, password: String?, headers: String?, position: Int16, includeInDashboard: Bool, showCamera: Bool) {
         if printerManager.addPrinter(connectionType: connectionType, name: name, hostname: hostname, apiKey: apiKey, username: username, password: password, headers: headers, position: position, iCloudUpdate: true) {

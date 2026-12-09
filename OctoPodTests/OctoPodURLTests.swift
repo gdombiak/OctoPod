@@ -651,7 +651,7 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
         let tabBarController = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
         let navControllers = try XCTUnwrap(tabBarController.viewControllers as? [UINavigationController])
         let panelVC = try XCTUnwrap(navControllers.first?.viewControllers.first as? PanelViewController)
-        let settingsTabIndex = try XCTUnwrap(navControllers.firstIndex { $0.viewControllers.first is SettingsViewController })
+        let settingsTabIndex = try XCTUnwrap(navControllers.firstIndex { $0.viewControllers.first is SettingsTabViewController })
 
         panelVC.printerManager = printerManager
         panelVC.octoprintClient = octoPrintClient
@@ -685,8 +685,9 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
         tabBarController.selectedIndex = settingsTabIndex
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         let selectedNav = try XCTUnwrap(tabBarController.selectedViewController as? UINavigationController)
-        let settingsVC = try XCTUnwrap(selectedNav.viewControllers.first as? SettingsViewController)
+        let settingsTab = try XCTUnwrap(selectedNav.viewControllers.first as? SettingsTabViewController)
         XCTAssertEqual(tabBarController.selectedIndex, settingsTabIndex)
+        let settingsVC = try XCTUnwrap(settingsTab.children.first as? SettingsViewController)
         XCTAssertNotNil(settingsVC.view)
     }
 }

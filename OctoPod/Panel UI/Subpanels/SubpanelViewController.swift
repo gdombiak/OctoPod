@@ -21,3 +21,7 @@ extension SubpanelViewController {
     
     func tempHistoryChanged() {}
 }
+
+class SubpanelTableViewController: ThemedDynamicUITableViewController {
+    override var showsSectionCards: Bool { true }
+}

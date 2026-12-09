@@ -33,11 +33,9 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         // from ThemedStaticUITableViewController.
         let plainStaticTypes: [ThemedStaticUITableViewController.Type] = [
             ThemedStaticUITableViewController.self,
-            SetTargetTempViewController.self,
             PSUControlViewController.self,
             FileDetailsViewController.self,
             FileUploadViewController.self,
-            AppKeyViewController.self,
             AddOctoEverywherePrinterViewController.self,
             AddTSDPrinterViewController.self,
             PrinterConnectionTypeTableViewController.self
@@ -50,7 +48,10 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }
 
         // Subclasses that override only heightForHeaderInSection keep UIKit's native footer.
-        for type in [ExtrudeSpeedViewController.self, PrinterDetailsViewController.self] as [ThemedStaticUITableViewController.Type] {
+        let customHeaders: [ThemedStaticUITableViewController.Type] = [
+            ExtrudeSpeedViewController.self, PrinterDetailsViewController.self, AppKeyViewController.self
+        ]
+        for type in customHeaders {
             XCTAssertNotEqual(class_getMethodImplementation(type, headerSelector), uiKitHeaderIMP,
                               "\(type) overrides heightForHeaderInSection:")
             XCTAssertEqual(class_getMethodImplementation(type, footerSelector), uiKitFooterIMP,
@@ -82,44 +83,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
     }
 
     // MARK: - Storyboard regressions
-
-    func testSetTargetTempPlainStaticTableHasNoPhantomFooter() throws {
-        let panel = try instantiateStoryboardViewController("PrinterSubpanelViewController", as: PrinterSubpanelViewController.self)
-        host(panel, size: CGSize(width: 375, height: 667))
-
-        panel.performSegue(withIdentifier: "set_target_temp_bed", sender: nil)
-        let vc = try XCTUnwrap((panel.presentedViewController ?? panel.parent?.presentedViewController) as? SetTargetTempViewController)
-        (panel.parent ?? panel).dismiss(animated: false)
-        host(vc, size: CGSize(width: 300, height: 115))
-        let table = try XCTUnwrap(vc.tableView)
-
-        XCTAssertEqual(table.style, .plain)
-        XCTAssertEqual(table.sectionHeaderHeight, 28)
-        XCTAssertEqual(table.sectionFooterHeight, 28)
-        XCTAssertEqual(table.numberOfSections, 1)
-        XCTAssertNil(vc.tableView(table, titleForHeaderInSection: 0))
-        XCTAssertNil(vc.tableView(table, titleForFooterInSection: 0))
-
-        table.layoutIfNeeded()
-
-        let currentRowsHeight = totalRowsHeight(in: table, section: 0)
-        XCTAssertGreaterThan(currentRowsHeight, 0)
-        XCTAssertEqual(table.rectForHeader(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(table.rectForFooter(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(table.contentSize.height, currentRowsHeight, accuracy: 0.5,
-                       "SetTargetTempViewController must not be inflated by a phantom footer at any Dynamic Type size")
-
-        applyContentSizeCategory(.large, to: vc)
-        table.reloadData()
-        table.layoutIfNeeded()
-
-        let defaultRowsHeight = totalRowsHeight(in: table, section: 0)
-        XCTAssertEqual(defaultRowsHeight, 114, accuracy: 0.5)
-        XCTAssertEqual(table.rectForHeader(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(table.rectForFooter(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(table.contentSize.height, defaultRowsHeight, accuracy: 0.5,
-                       "SetTargetTempViewController must not be inflated from 114pt to 142pt by a phantom footer")
-    }
 
     func testPSUControlPlainStaticTableCollapsesUntitledHeaderAndFooter() throws {
         let vc = try instantiateStoryboardViewController("PSUControlViewController", as: PSUControlViewController.self)
@@ -264,7 +227,9 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertGreaterThan(detailsTable.numberOfSections, 0)
         for section in 0..<detailsTable.numberOfSections {
             XCTAssertNil(printerDetails.tableView(detailsTable, titleForFooterInSection: section))
-            XCTAssertEqual(detailsTable.rectForHeader(inSection: section).height, detailsTable.sectionHeaderHeight, accuracy: 0.5)
+            if section > 0 {
+                XCTAssertEqual(detailsTable.rectForHeader(inSection: section).height, detailsTable.sectionHeaderHeight, accuracy: 0.5)
+            }
             XCTAssertEqual(detailsTable.rectForFooter(inSection: section).height, 18, accuracy: 0.5)
         }
 
@@ -298,6 +263,58 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }
     }
 
+    func testPrinterDetailsConnectionTitleFitsBelowNavigationBar() throws {
+        let (tabs, settings) = try findTabController(SettingsViewController.self)
+        let navigation = try XCTUnwrap(settings.navigationController)
+        let details = try instantiateStoryboardViewController("PrinterDetailsViewController", as: PrinterDetailsViewController.self)
+        let appKey = try instantiateStoryboardViewController("AppKeyViewController", as: AppKeyViewController.self)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+
+        ThemeUIUtils.applyTheme(navigationController: navigation, octoPrintColor: "green")
+        for form in [details as BasePrinterDetailsViewController, appKey] {
+            navigation.pushViewController(form, animated: false)
+            let table = try XCTUnwrap(form.tableView)
+            let categories: [UIContentSizeCategory] = [
+                .extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
+                .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge,
+                .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge
+            ]
+            for category in categories {
+                applyContentSizeCategory(category, to: form)
+                table.reloadData()
+                window.layoutIfNeeded()
+                table.layoutIfNeeded()
+
+                let header = try XCTUnwrap(table.headerView(forSection: 0))
+                let label = try XCTUnwrap(header.textLabel)
+                let displayedTitle = try XCTUnwrap(label.text)
+                let storyboardTitle = try XCTUnwrap(form.tableView(table, titleForHeaderInSection: 0))
+                if Locale.preferredLanguages.first?.hasPrefix("lt") == true {
+                    XCTAssertEqual(storyboardTitle, "Spausdintuvo prisijungimo informacija (Privaloma)")
+                }
+                XCTAssertEqual(displayedTitle.localizedCaseInsensitiveCompare(storyboardTitle), .orderedSame)
+                let title = label.convert(label.bounds, to: window)
+                let bar = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: window)
+                let firstRow = table.convert(table.rectForRow(at: IndexPath(row: 0, section: 0)), to: window)
+                XCTAssertGreaterThanOrEqual(title.minY, bar.maxY - 0.5, "\(category.rawValue): \(title), bar \(bar), header \(header.frame), font \(label.font.pointSize)")
+                XCTAssertLessThanOrEqual(title.maxY, firstRow.minY + 0.5, category.rawValue)
+                XCTAssertEqual(label.numberOfLines, 0)
+                XCTAssertLessThanOrEqual(title.maxX, window.bounds.maxX + 0.5)
+                let fittedTitle = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+                XCTAssertGreaterThanOrEqual(label.bounds.height + 0.5, fittedTitle.height, category.rawValue)
+            }
+            navigation.popViewController(animated: false)
+        }
+    }
+
     func testSettingsDynamicTypeFooterPreservesVersionTitle() throws {
         let (tabBar, settings) = try findTabController(SettingsViewController.self)
         XCTAssertTrue(settings is DynamicTypeStaticUITableViewController)
@@ -311,6 +328,102 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         let expected = try XCTUnwrap(SettingsDynamicTypeLayout.height(for: title, width: table.bounds.width, style: .footnote))
         XCTAssertEqual(settings.tableView(table, heightForFooterInSection: 0), expected, accuracy: 0.5)
         XCTAssertEqual(table.rectForFooter(inSection: 0).height, expected, accuracy: 0.5)
+    }
+
+    func testSettingsViewportStaysAboveFloatingTabBarAndCanScrollToVersion() throws {
+        guard #available(iOS 26.0, *) else { throw XCTSkip("Requires the floating tab bar layout guide") }
+        let (tabs, settings) = try findTabController(SettingsViewController.self)
+        let root = try XCTUnwrap(settings.parent as? SettingsTabViewController)
+        host(tabs, size: CGSize(width: 874, height: 402))
+        let table = try XCTUnwrap(settings.tableView)
+        let navigation = try XCTUnwrap(root.navigationController)
+        XCTAssertTrue(root.contentScrollView(for: .bottom) === table)
+
+        for category in [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityMedium] {
+            applyContentSizeCategory(category, to: settings)
+            table.reloadData()
+            tabs.view.layoutIfNeeded()
+            table.layoutIfNeeded()
+            let viewport = table.convert(table.bounds, to: tabs.view)
+            let bar = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: tabs.view)
+            let firstRow = table.convert(table.rectForRow(at: IndexPath(row: 0, section: 0)), to: tabs.view)
+            XCTAssertGreaterThanOrEqual(firstRow.minY, bar.maxY - 0.5)
+            XCTAssertLessThanOrEqual(viewport.maxY, tabs.contentLayoutGuide.layoutFrame.maxY - 4.5)
+
+            let bottomOffset = table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.height
+            table.setContentOffset(CGPoint(x: table.contentOffset.x, y: bottomOffset), animated: false)
+            table.layoutIfNeeded()
+            let footer = table.convert(table.rectForFooter(inSection: 0), to: tabs.view)
+            XCTAssertGreaterThan(footer.height, 0)
+            XCTAssertTrue(viewport.insetBy(dx: -0.5, dy: -0.5).contains(footer))
+            table.setContentOffset(CGPoint(x: table.contentOffset.x, y: -table.adjustedContentInset.top), animated: false)
+        }
+    }
+
+    func testTerminalCommandFieldKeepsItsTouchHeight() throws {
+        let (tabBar, terminal) = try findTabController(TerminalViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        terminal.loadViewIfNeeded()
+        terminal.view.layoutIfNeeded()
+
+        let field = try XCTUnwrap(terminal.gcodeField)
+        XCTAssertGreaterThanOrEqual(field.bounds.height, 44)
+        XCTAssertGreaterThanOrEqual(field.frame.minY, terminal.view.safeAreaLayoutGuide.layoutFrame.minY)
+    }
+
+    func testSectionCardAndSelectionStayInsideHorizontalSafeArea() throws {
+        let controller = ProgrammaticDynamicTypeTableController(style: .grouped, headerTitle: nil, footerTitle: nil)
+        controller.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 47, bottom: 0, right: 31)
+        host(controller, size: CGSize(width: 700, height: 375))
+        let table = controller.tableView!
+        table.layoutIfNeeded()
+        controller.viewDidLayoutSubviews()
+
+        let cell = try XCTUnwrap(table.cellForRow(at: IndexPath(row: 0, section: 0)))
+        try assertCardStaysInsideHorizontalSafeArea(cell, in: table)
+    }
+
+    func testFilesAndSubfolderCardsStayInsideHorizontalSafeArea() throws {
+        let (tabs, files) = try findTabController(FilesTreeViewController.self)
+        let file = PrintFile()
+        file.type = "machinecode"
+        file.display = "test.gcode"
+        let folder = PrintFile()
+        folder.type = "folder"
+        folder.display = "Subfolder"
+        folder.children = [file]
+        let row = IndexPath(row: 0, section: 0)
+
+        files.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 47, bottom: 0, right: 31)
+        host(tabs, size: CGSize(width: 700, height: 375))
+        files.files = [folder, file]
+        files.tableView.reloadData()
+        files.view.layoutIfNeeded()
+        files.tableView.layoutIfNeeded()
+        try assertCardStaysInsideHorizontalSafeArea(XCTUnwrap(files.tableView.cellForRow(at: row)), in: files.tableView)
+
+        let subfolder = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
+        subfolder.folder = folder
+        subfolder.filesTreeVC = files
+        subfolder.additionalSafeAreaInsets = files.additionalSafeAreaInsets
+        host(subfolder, size: CGSize(width: 700, height: 375))
+        subfolder.tableView.layoutIfNeeded()
+        subfolder.viewDidLayoutSubviews()
+        try assertCardStaysInsideHorizontalSafeArea(XCTUnwrap(subfolder.tableView.cellForRow(at: row)), in: subfolder.tableView)
+    }
+
+    private func assertCardStaysInsideHorizontalSafeArea(_ cell: UITableViewCell, in table: UITableView) throws {
+        let safeFrame = cell.convert(table.safeAreaLayoutGuide.layoutFrame, from: table)
+        XCTAssertGreaterThan(safeFrame.minX, 8)
+        XCTAssertLessThan(safeFrame.maxX, cell.bounds.width - 8)
+        for background in [cell.backgroundView, cell.selectedBackgroundView] {
+            let background = try XCTUnwrap(background)
+            background.frame = cell.bounds
+            background.layoutIfNeeded()
+            let surface = try XCTUnwrap(background.subviews.first)
+            XCTAssertEqual(surface.frame.minX, safeFrame.minX + 8, accuracy: 0.5)
+            XCTAssertEqual(surface.frame.maxX, safeFrame.maxX - 8, accuracy: 0.5)
+        }
     }
 
     // MARK: - Behavioral matrix
@@ -439,6 +552,14 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
             if let nav = child as? UINavigationController, let root = nav.viewControllers.first as? VC {
                 tabBar.selectedIndex = index
                 return (tabBar, root)
+            }
+            if let nav = child as? UINavigationController,
+               let settingsTab = nav.viewControllers.first as? SettingsTabViewController {
+                settingsTab.loadViewIfNeeded()
+                if let match = settingsTab.children.first as? VC {
+                    tabBar.selectedIndex = index
+                    return (tabBar, match)
+                }
             }
         }
         XCTFail("Could not locate \(type) in Main.storyboard tab bar")

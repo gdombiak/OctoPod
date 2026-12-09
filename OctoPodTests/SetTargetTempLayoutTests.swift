@@ -5,7 +5,29 @@ import XCTest
 /// Issue 770: SetTargetTempViewController must stay compact at default and standard
 /// Dynamic Type sizes while adapting its label, text field, popover size, and
 /// scrolling at Accessibility sizes and under constrained vertical space.
-final class SetTargetTempLayoutTests: XCTestCase {
+final class SetTargetTempLayoutTests: PrinterManagerTestCase {
+
+    private final class TemperatureClient: OctoPrintClient {
+        enum Command: Equatable {
+            case bed(Int)
+            case tool(Int, Int)
+            case chamber(Int)
+        }
+
+        var commands: [Command] = []
+
+        override func bedTargetTemperature(newTarget: Int, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+            commands.append(.bed(newTarget))
+        }
+
+        override func toolTargetTemperature(toolNumber: Int, newTarget: Int, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+            commands.append(.tool(toolNumber, newTarget))
+        }
+
+        override func chamberTargetTemperature(newTarget: Int, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+            commands.append(.chamber(newTarget))
+        }
+    }
 
     private var hostedWindows: [UIWindow] = []
 
@@ -19,237 +41,210 @@ final class SetTargetTempLayoutTests: XCTestCase {
         super.tearDown()
     }
 
-    func testDefaultAndLargestStandardTextSizesStayCompactAndUnclipped() throws {
-        for category in [UIContentSizeCategory.large, .extraExtraExtraLarge] {
-            let vc = try makeTemperaturePopover(scope: .bed)
-            vc.newTemperatureLabel.text = "New temperature"
-            host(vc, size: CGSize(width: 300, height: 115))
-            applyContentSizeCategory(category, to: vc)
-            vc.view.setNeedsLayout()
-            vc.view.layoutIfNeeded()
+    func testPanelKeepsTemperatureReadingsInsideTheirRow() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PrinterSubpanelViewController.self))
+        let panel = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "PrinterSubpanelViewController") as? PrinterSubpanelViewController)
+        host(panel, size: CGSize(width: 375, height: 667))
 
-            let table = try XCTUnwrap(vc.tableView)
-            let targetSize = vc.preferredContentSize
-            XCTAssertEqual(targetSize.width, 300, accuracy: 0.5, "Standard size \(category.rawValue) should keep 300pt width")
-            XCTAssertEqual(targetSize.height, 114, accuracy: 1.0, "Standard size \(category.rawValue) should stay compact")
+        let readings = [try XCTUnwrap(panel.tool0ActualLabel), try XCTUnwrap(panel.bedActualLabel)]
+        for label in readings {
+            label.text = "21.8 C"
+        }
+        for category: UIContentSizeCategory in [.large, .accessibilityLarge] {
+            applyContentSizeCategory(category, to: panel)
+            panel.tableView.reloadData()
+            panel.tableView.layoutIfNeeded()
 
-            resizeHost(of: vc, to: targetSize)
-            table.layoutIfNeeded()
-
-            XCTAssertEqual(table.rectForFooter(inSection: 0).height, 0, accuracy: 0.5)
-            XCTAssertEqual(table.contentSize.height, 114, accuracy: 1.0)
-            XCTAssertFalse(table.isScrollEnabled, "Unconstrained standard popover should not scroll")
-
-            // Label and text field remain side-by-side without truncation.
-            let labelFrame = vc.newTemperatureLabel.convert(vc.newTemperatureLabel.bounds, to: table)
-            let fieldFrame = vc.targetTempField.convert(vc.targetTempField.bounds, to: table)
-            XCTAssertGreaterThanOrEqual(fieldFrame.minX, labelFrame.maxX - 0.5)
-
-            let text = try XCTUnwrap(vc.newTemperatureLabel.text)
-            let singleLineWidth = ceil((text as NSString).size(withAttributes: [.font: vc.newTemperatureLabel.font!]).width)
-            XCTAssertGreaterThanOrEqual(vc.newTemperatureLabel.bounds.width, singleLineWidth - 1.0,
-                                        "Label should fit without truncating at \(category.rawValue)")
-
-            let setFrame = vc.setButton.convert(vc.setButton.bounds, to: table)
-            XCTAssertLessThanOrEqual(setFrame.maxY, table.bounds.maxY + 0.5)
+            let content = panel.toolRow0.contentView
+            for label in readings {
+                let frame = label.convert(label.bounds, to: content)
+                XCTAssertGreaterThan(frame.height, 0)
+                XCTAssertLessThanOrEqual(frame.maxY, content.bounds.maxY - 2,
+                                         "The temperature reading needs space below it at \(category.rawValue)")
+            }
         }
     }
 
-    func testLongLocalizedLabelStacksWhenNeededAtStandardSizesAndKeepsSetReachable() throws {
-        let frenchLabel = "Nouvelle température"
+    func testPanelSectionHeaderGrowsForAccessibilityText() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PrinterSubpanelViewController.self))
+        let panel = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "PrinterSubpanelViewController") as? PrinterSubpanelViewController)
+        host(panel, size: CGSize(width: 375, height: 667))
 
-        // At default (.large), the French label still fits side-by-side cleanly.
-        let defaultVC = try makeTemperaturePopover(scope: .bed)
-        defaultVC.newTemperatureLabel.text = frenchLabel
-        host(defaultVC, size: CGSize(width: 300, height: 115))
-        applyContentSizeCategory(.large, to: defaultVC)
-        defaultVC.view.setNeedsLayout()
-        defaultVC.view.layoutIfNeeded()
+        applyContentSizeCategory(.large, to: panel)
+        let standardHeight = panel.tableView(panel.tableView, heightForHeaderInSection: 0)
+        applyContentSizeCategory(.accessibilityExtraLarge, to: panel)
+        panel.tableView.reloadData()
+        panel.tableView.layoutIfNeeded()
 
-        let defaultTable = try XCTUnwrap(defaultVC.tableView)
-        let defaultSize = defaultVC.preferredContentSize
-        resizeHost(of: defaultVC, to: defaultSize)
-        defaultTable.layoutIfNeeded()
-
-        XCTAssertEqual(defaultSize.width, 300, accuracy: 0.5)
-        XCTAssertEqual(defaultTable.rectForFooter(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(defaultTable.contentSize.height, defaultSize.height, accuracy: 1.0)
-        XCTAssertFalse(defaultTable.isScrollEnabled)
-        let defaultSetFrame = defaultVC.setButton.convert(defaultVC.setButton.bounds, to: defaultTable)
-        XCTAssertLessThanOrEqual(defaultSetFrame.maxY, defaultTable.bounds.maxY + 0.5)
-
-        // At XXXL, "Nouvelle température" exceeds horizontal label space beside the 97pt field,
-        // so it must stack instead of truncating while growing the popover and keeping Set reachable.
-        let xxxlVC = try makeTemperaturePopover(scope: .bed)
-        xxxlVC.newTemperatureLabel.text = frenchLabel
-        host(xxxlVC, size: CGSize(width: 300, height: 115))
-        applyContentSizeCategory(.extraExtraExtraLarge, to: xxxlVC)
-        xxxlVC.view.setNeedsLayout()
-        xxxlVC.view.layoutIfNeeded()
-
-        let xxxlTable = try XCTUnwrap(xxxlVC.tableView)
-        let xxxlSize = xxxlVC.preferredContentSize
-        XCTAssertEqual(xxxlSize.width, 300, accuracy: 0.5)
-        XCTAssertGreaterThan(xxxlSize.height, 115, "Stacked long label at XXXL must grow popover beyond 115pt")
-
-        resizeHost(of: xxxlVC, to: xxxlSize)
-        xxxlTable.layoutIfNeeded()
-
-        XCTAssertEqual(xxxlTable.rectForHeader(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(xxxlTable.rectForFooter(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(xxxlTable.contentSize.height, xxxlSize.height, accuracy: 1.5)
-        XCTAssertFalse(xxxlTable.isScrollEnabled)
-
-        let labelFrame = xxxlVC.newTemperatureLabel.convert(xxxlVC.newTemperatureLabel.bounds, to: xxxlTable)
-        let fieldFrame = xxxlVC.targetTempField.convert(xxxlVC.targetTempField.bounds, to: xxxlTable)
-        XCTAssertGreaterThanOrEqual(fieldFrame.minY, labelFrame.maxY - 1.0,
-                                    "Long label that overflows horizontally at XXXL should stack above the field")
-
-        let fittedLabelSize = xxxlVC.newTemperatureLabel.sizeThatFits(
-            CGSize(width: xxxlVC.newTemperatureLabel.bounds.width, height: .greatestFiniteMagnitude))
-        XCTAssertGreaterThanOrEqual(xxxlVC.newTemperatureLabel.bounds.height, fittedLabelSize.height - 0.5,
-                                    "Stacked French label should fit completely without truncation")
-
-        let xxxlSetFrame = xxxlVC.setButton.convert(xxxlVC.setButton.bounds, to: xxxlTable)
-        XCTAssertGreaterThanOrEqual(xxxlSetFrame.minY, 0)
-        XCTAssertLessThanOrEqual(xxxlSetFrame.maxY, xxxlTable.bounds.maxY + 0.5)
+        let header = try XCTUnwrap(panel.tableView.headerView(forSection: 0))
+        let title = try XCTUnwrap(header.textLabel)
+        XCTAssertGreaterThan(header.bounds.height, standardHeight)
+        let titleFrame = title.convert(title.bounds, to: header)
+        XCTAssertGreaterThanOrEqual(titleFrame.minY, 0)
+        XCTAssertLessThanOrEqual(titleFrame.maxY, header.bounds.height + 0.5)
+        XCTAssertGreaterThanOrEqual(titleFrame.height + 0.5, title.font.lineHeight)
     }
 
-    func testAccessibilitySizesStackLabelGrowPopoverAndKeepSetUnclipped() throws {
-        for category in [UIContentSizeCategory.accessibilityLarge, .accessibilityExtraExtraExtraLarge] {
-            let vc = try makeTemperaturePopover(scope: .tool0)
-            host(vc, size: CGSize(width: 340, height: 260))
+    func testTemperatureControlsFitAtStandardAndAccessibilityTextSizes() throws {
+        for category: UIContentSizeCategory in [.extraSmall, .large, .extraExtraExtraLarge, .accessibilityMedium, .accessibilityExtraExtraExtraLarge] {
+            let vc = try makeTemperaturePopover(scope: .bed)
+            host(vc, size: CGSize(width: 375, height: 700))
             applyContentSizeCategory(category, to: vc)
-            vc.view.setNeedsLayout()
-            vc.view.layoutIfNeeded()
+            let size = try fitPopover(vc)
+            XCTAssertEqual(size.width, 320, accuracy: 0.5)
 
-            let table = try XCTUnwrap(vc.tableView)
-            let targetSize = vc.preferredContentSize
-            XCTAssertGreaterThan(targetSize.height, 140, "Popover must grow beyond fixed 115pt at \(category.rawValue)")
-            XCTAssertGreaterThanOrEqual(targetSize.width, 300)
+            let label = try XCTUnwrap(vc.newTemperatureLabel)
+            let fittingLabel = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+            XCTAssertGreaterThanOrEqual(label.bounds.height + 0.5, fittingLabel.height, category.rawValue)
 
-            resizeHost(of: vc, to: targetSize)
-            table.layoutIfNeeded()
-
-            XCTAssertEqual(table.rectForHeader(inSection: 0).height, 0, accuracy: 0.5)
-            XCTAssertEqual(table.rectForFooter(inSection: 0).height, 0, accuracy: 0.5)
-            XCTAssertEqual(table.contentSize.height, targetSize.height, accuracy: 2.0)
-            XCTAssertFalse(table.isScrollEnabled, "Popover hosted at its preferredContentSize should not need scrolling")
-
-            // Stacked row 0: field is below the wrapped label.
-            XCTAssertEqual(vc.newTemperatureLabel.numberOfLines, 0)
-            let labelFrame = vc.newTemperatureLabel.convert(vc.newTemperatureLabel.bounds, to: table)
-            let fieldFrame = vc.targetTempField.convert(vc.targetTempField.bounds, to: table)
-            XCTAssertGreaterThanOrEqual(fieldFrame.minY, labelFrame.maxY - 1.0,
-                                        "Field should stack beneath label at \(category.rawValue)")
-
-            // Label height accommodates full wrapped text with no vertical clipping.
-            let text = try XCTUnwrap(vc.newTemperatureLabel.text)
-            let wrappedRect = (text as NSString).boundingRect(
-                with: CGSize(width: vc.newTemperatureLabel.bounds.width, height: .greatestFiniteMagnitude),
-                options: [.usesLineFragmentOrigin, .usesFontLeading],
-                attributes: [.font: vc.newTemperatureLabel.font!],
-                context: nil)
-            XCTAssertGreaterThanOrEqual(vc.newTemperatureLabel.bounds.height, ceil(wrappedRect.height) - 1.0,
-                                        "Full wrapped label should fit without clipping at \(category.rawValue)")
-
-            // Preset buttons stay ordered and non-overlapping at wider accessibility width.
-            let offFrame = vc.offButton.convert(vc.offButton.bounds, to: table)
-            let b1Frame = vc.button1.convert(vc.button1.bounds, to: table)
-            let b2Frame = vc.button2.convert(vc.button2.bounds, to: table)
-            XCTAssertLessThan(offFrame.maxX, b1Frame.minX)
-            if !vc.button2.isHidden {
-                XCTAssertLessThan(b1Frame.maxX, b2Frame.minX)
+            let field = try XCTUnwrap(vc.targetTempField)
+            XCTAssertEqual(field.keyboardType, .numberPad)
+            XCTAssertGreaterThanOrEqual(field.bounds.height + 0.5, try XCTUnwrap(field.font).lineHeight)
+            for button in [vc.button1, vc.button2, vc.offButton, vc.setButton].compactMap({ $0 }) {
+                XCTAssertGreaterThanOrEqual(button.bounds.height + 0.5, 44, category.rawValue)
+                XCTAssertTrue(vc.view.bounds.insetBy(dx: -0.5, dy: -0.5).contains(button.convert(button.bounds, to: vc.view)))
+                let title = try XCTUnwrap(button.titleLabel)
+                let fittingTitle = title.sizeThatFits(CGSize(width: title.bounds.width, height: .greatestFiniteMagnitude))
+                XCTAssertGreaterThanOrEqual(title.bounds.height + 0.5, fittingTitle.height, category.rawValue)
             }
 
-            // Set button is fully inside the popover bounds.
-            let setFrame = vc.setButton.convert(vc.setButton.bounds, to: table)
-            XCTAssertGreaterThanOrEqual(setFrame.minY, 0)
-            XCTAssertLessThanOrEqual(setFrame.maxY, table.bounds.maxY + 0.5,
-                                     "Set button must not clip at \(category.rawValue)")
+            let presets = try XCTUnwrap(vc.button1.superview as? UIStackView)
+            XCTAssertEqual(presets.axis, category.isAccessibilityCategory ? .vertical : .horizontal)
+            let scroll = try XCTUnwrap(vc.content.superview as? UIScrollView)
+            let footer = try XCTUnwrap(vc.footer)
+            let window = try XCTUnwrap(vc.view.window)
+            let uncompressedHeight = ceil(scroll.contentSize.height + footer.bounds.height + 44)
+            let heightLimit = window.safeAreaLayoutGuide.layoutFrame.height - 48
+            XCTAssertEqual(size.height, min(uncompressedHeight, heightLimit), accuracy: 2, category.rawValue)
         }
     }
 
-    func testConstrainedHeightEnablesScrollingSoSetRemainsReachable() throws {
-        let vc = try makeTemperaturePopover(scope: .bed)
-        host(vc, size: CGSize(width: 340, height: 260))
-        applyContentSizeCategory(.accessibilityExtraExtraExtraLarge, to: vc)
-        vc.view.setNeedsLayout()
+    func testLongLocalizedTextWrapsInNarrowPopover() throws {
+        let vc = try makeTemperaturePopover(scope: .tool0)
+        vc.temperatureTitle = "Temperatur der ausgewählten Extruderdüse"
+        host(vc, size: CGSize(width: 320, height: 667))
+        vc.newTemperatureLabel.text = "Neue Zieltemperatur für den ausgewählten Drucker"
+        applyContentSizeCategory(.extraExtraExtraLarge, to: vc)
+        let size = try fitPopover(vc)
+
+        XCTAssertLessThan(size.width, 320)
+        let header = try XCTUnwrap(vc.content.arrangedSubviews.first as? UIStackView)
+        let heading = try XCTUnwrap(header.arrangedSubviews.last as? UILabel)
+        for label in [heading, try XCTUnwrap(vc.newTemperatureLabel)] {
+            XCTAssertGreaterThan(label.bounds.height, label.font.lineHeight)
+            let fitted = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+            XCTAssertGreaterThanOrEqual(label.bounds.height + 0.5, fitted.height)
+        }
+    }
+
+    func testSideAnchoredPopoverFitsLargestStandardPresets() throws {
+        let vc = try makeTemperaturePopover(scope: .tool0)
+        host(vc, size: CGSize(width: 402, height: 800))
+        applyContentSizeCategory(.extraExtraExtraLarge, to: vc)
+        let fullSize = try fitPopover(vc)
+
+        vc.view.frame.size.width = 263
+        vc.view.layoutIfNeeded()
+        vc.view.frame.size.height = vc.preferredContentSize.height
         vc.view.layoutIfNeeded()
 
-        let table = try XCTUnwrap(vc.tableView)
-        let fullSize = vc.preferredContentSize
-        XCTAssertGreaterThan(fullSize.height, 140)
+        XCTAssertEqual(vc.preferredContentSize.width, fullSize.width)
+        let presets = try XCTUnwrap(vc.button1.superview as? UIStackView)
+        XCTAssertEqual(presets.axis, .vertical)
+        XCTAssertGreaterThan(vc.preferredContentSize.height, fullSize.height)
+        for button in [try XCTUnwrap(vc.button1), try XCTUnwrap(vc.button2)] {
+            let label = try XCTUnwrap(button.titleLabel)
+            XCTAssertGreaterThanOrEqual(label.bounds.width + 0.5, label.intrinsicContentSize.width)
+            XCTAssertTrue(vc.scrollView.bounds.contains(button.convert(button.bounds, to: vc.scrollView)))
+        }
 
-        // Simulate space constrained by the number pad keyboard or a compact height.
-        let constrainedSize = CGSize(width: fullSize.width, height: 120)
-        resizeHost(of: vc, to: constrainedSize)
-        table.layoutIfNeeded()
+        vc.view.frame.size.width = fullSize.width
+        vc.view.layoutIfNeeded()
+        XCTAssertEqual(presets.axis, .horizontal)
+        XCTAssertEqual(vc.preferredContentSize.height, fullSize.height, accuracy: 1)
+    }
 
-        XCTAssertTrue(table.isScrollEnabled, "Scrolling must activate when content exceeds available popover height")
-        table.scrollToRow(at: IndexPath(row: 2, section: 0), at: .bottom, animated: false)
-        table.layoutIfNeeded()
+    func testConstrainedHeightKeepsTemperatureEntryAndBothActionsReachable() throws {
+        let vc = try makeTemperaturePopover(scope: .bed)
+        host(vc, size: CGSize(width: 375, height: 700))
+        applyContentSizeCategory(.accessibilityMedium, to: vc)
+        let fullSize = try fitPopover(vc)
+        var configuration = vc.setButton.configuration
+        configuration?.title = "Einstellen"
+        vc.setButton.configuration = configuration
+        vc.targetTempField.text = "63"
+        vc.targetTempField.sendActions(for: .editingChanged)
+        XCTAssertTrue(vc.targetTempField.becomeFirstResponder())
+        vc.view.frame.size = CGSize(width: fullSize.width, height: 140)
+        vc.view.layoutIfNeeded()
+        vc.view.layoutIfNeeded()
 
-        let visibleRect = CGRect(origin: table.contentOffset, size: table.bounds.size)
-        let setFrame = vc.setButton.convert(vc.setButton.bounds, to: table)
-        XCTAssertTrue(visibleRect.contains(setFrame.insetBy(dx: 0, dy: 0.5)),
-                      "Scrolling must bring Set completely into the visible popover area")
-
-        // Expanding back to full height disables unnecessary scrolling.
-        resizeHost(of: vc, to: fullSize)
-        table.layoutIfNeeded()
-        XCTAssertFalse(table.isScrollEnabled)
+        let scroll = try XCTUnwrap(vc.content.superview as? UIScrollView)
+        XCTAssertTrue(vc.footer?.superview === vc.content)
+        let fieldRect = vc.targetTempField.convert(vc.targetTempField.bounds, to: scroll)
+        XCTAssertTrue(scroll.bounds.insetBy(dx: -0.5, dy: -0.5).contains(fieldRect),
+                      "The editing field \(fieldRect) should be visible in \(scroll.bounds)")
+        XCTAssertGreaterThan(scroll.contentSize.height, scroll.bounds.height)
+        let setTitle = try XCTUnwrap(vc.setButton.titleLabel)
+        XCTAssertGreaterThanOrEqual(setTitle.bounds.width + 0.5, setTitle.intrinsicContentSize.width)
+        for button in [try XCTUnwrap(vc.button2), try XCTUnwrap(vc.offButton), try XCTUnwrap(vc.setButton)] {
+            let buttonRect = button.convert(button.bounds, to: scroll)
+            scroll.scrollRectToVisible(buttonRect, animated: false)
+            XCTAssertTrue(scroll.bounds.insetBy(dx: -0.5, dy: -0.5).contains(buttonRect))
+        }
+        XCTAssertEqual(vc.targetTempField.text, "63")
+        XCTAssertTrue(vc.setButton.isEnabled)
     }
 
     func testLiveDynamicTypeChangeWhileOpenUpdatesLayoutAndPreservesInput() throws {
         let vc = try makeTemperaturePopover(scope: .bed)
-        vc.newTemperatureLabel.text = "New temperature"
-        host(vc, size: CGSize(width: 300, height: 115))
+        host(vc, size: CGSize(width: 375, height: 700))
         applyContentSizeCategory(.large, to: vc)
-        vc.view.setNeedsLayout()
-        vc.view.layoutIfNeeded()
-
-        let table = try XCTUnwrap(vc.tableView)
-        let initialSize = vc.preferredContentSize
-        XCTAssertEqual(initialSize.height, 114, accuracy: 1.0)
-
-        // Simulate user typing a valid bed temperature while the popover is open.
+        let standard = try fitPopover(vc)
+        let standardButtonFontSize = try XCTUnwrap(vc.setButton.titleLabel).font.pointSize
         vc.targetTempField.text = "55"
-        vc.tempChanged(vc.targetTempField!)
-        XCTAssertTrue(vc.setButton.isEnabled)
+        vc.targetTempField.sendActions(for: .editingChanged)
 
-        // Switch live to AX5 while open.
-        applyContentSizeCategory(.accessibilityExtraExtraExtraLarge, to: vc)
-        vc.view.setNeedsLayout()
-        vc.view.layoutIfNeeded()
-
-        let axSize = vc.preferredContentSize
-        XCTAssertGreaterThan(axSize.height, initialSize.height + 40)
+        applyContentSizeCategory(.accessibilityMedium, to: vc)
+        let larger = try fitPopover(vc)
+        XCTAssertGreaterThan(larger.height, standard.height)
         XCTAssertEqual(vc.targetTempField.text, "55")
         XCTAssertTrue(vc.setButton.isEnabled)
 
-        resizeHost(of: vc, to: axSize)
-        table.layoutIfNeeded()
-        let axLabelFrame = vc.newTemperatureLabel.convert(vc.newTemperatureLabel.bounds, to: table)
-        let axFieldFrame = vc.targetTempField.convert(vc.targetTempField.bounds, to: table)
-        XCTAssertGreaterThanOrEqual(axFieldFrame.minY, axLabelFrame.maxY - 1.0)
-
-        // Switch live back to default (.large) while open.
         applyContentSizeCategory(.large, to: vc)
-        vc.view.setNeedsLayout()
-        vc.view.layoutIfNeeded()
-
-        let restoredSize = vc.preferredContentSize
-        XCTAssertEqual(restoredSize.width, 300, accuracy: 0.5)
-        XCTAssertEqual(restoredSize.height, 114, accuracy: 1.0)
+        let restored = try fitPopover(vc)
+        XCTAssertLessThan(restored.height, larger.height)
+        XCTAssertEqual(try XCTUnwrap(vc.setButton.titleLabel).font.pointSize, standardButtonFontSize, accuracy: 0.5)
         XCTAssertEqual(vc.targetTempField.text, "55")
         XCTAssertTrue(vc.setButton.isEnabled)
+    }
+
+    func testTemperatureSeguesUseTheCorrectHeaterAndTitle() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PrinterSubpanelViewController.self))
+        let panel = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "PrinterSubpanelViewController") as? PrinterSubpanelViewController)
+        host(panel, size: CGSize(width: 375, height: 667))
+        let targets: [(String, SetTargetTempViewController.TargetScope, UILabel?)] = [
+            ("bed", .bed, panel.bedTextLabel),
+            ("chamber", .chamber, panel.chamberTitleLabel),
+            ("tool0", .tool0, panel.tool0TitleLabel),
+            ("tool1", .tool1, panel.tool1TitleLabel),
+            ("tool2", .tool2, panel.tool2TitleLabel),
+            ("tool3", .tool3, panel.tool3TitleLabel),
+            ("tool4", .tool4, panel.tool4TitleLabel)
+        ]
+        for (identifier, scope, label) in targets {
+            let vc = try makeTemperaturePopover(scope: scope)
+            let segue = UIStoryboardSegue(identifier: "set_target_temp_" + identifier, source: panel, destination: vc)
+            panel.prepare(for: segue, sender: nil)
+            XCTAssertEqual(vc.targetTempScope, scope)
+            XCTAssertEqual(vc.temperatureTitle, label?.text)
+        }
     }
 
     func testValidationAndPresetsPreservedAcrossScopes() throws {
         // Bed scope: valid range 0..<150.
         let bedVC = try makeTemperaturePopover(scope: .bed)
-        host(bedVC, size: CGSize(width: 300, height: 115))
+        host(bedVC, size: CGSize(width: 320, height: 290))
         XCTAssertFalse(bedVC.setButton.isEnabled)
 
         bedVC.targetTempField.text = "0"
@@ -274,7 +269,7 @@ final class SetTargetTempLayoutTests: XCTestCase {
 
         // Tool0 scope: valid range 0..<500.
         let toolVC = try makeTemperaturePopover(scope: .tool0)
-        host(toolVC, size: CGSize(width: 300, height: 115))
+        host(toolVC, size: CGSize(width: 320, height: 290))
 
         toolVC.targetTempField.text = "210"
         toolVC.tempChanged(toolVC.targetTempField!)
@@ -290,29 +285,138 @@ final class SetTargetTempLayoutTests: XCTestCase {
 
         // Chamber scope: presets are 50 and 70.
         let chamberVC = try makeTemperaturePopover(scope: .chamber)
-        host(chamberVC, size: CGSize(width: 300, height: 115))
-        XCTAssertEqual(chamberVC.button1.title(for: .normal), "50")
-        XCTAssertEqual(chamberVC.button2.title(for: .normal), "70")
+        host(chamberVC, size: CGSize(width: 320, height: 290))
+        XCTAssertTrue(chamberVC.button1.configuration?.title?.contains("50 °C") == true)
+        XCTAssertTrue(chamberVC.button2.configuration?.title?.contains("70 °C") == true)
+    }
+
+    func testCustomSinglePresetAndLockAtAccessibilitySize() throws {
+        let printerID = try insertPrinter(defaultPrinter: true, hostname: "http://printer.local")
+        let printer = try XCTUnwrap(printerManager.getDefaultPrinter())
+        XCTAssertEqual(printer.objectID, printerID)
+        printer.bedTemps = [67]
+        try persistentContainer.viewContext.save()
+        let vc = try makeTemperaturePopover(scope: .bed)
+        vc.printerManager = printerManager
+        host(vc, size: CGSize(width: 375, height: 700))
+        applyContentSizeCategory(.accessibilityMedium, to: vc)
+        try fitPopover(vc)
+
+        XCTAssertTrue(vc.button1.configuration?.title?.contains("67 °C") == true)
+        XCTAssertFalse(vc.button1.isHidden)
+        XCTAssertTrue(vc.button2.isHidden)
+        XCTAssertEqual(vc.button2.bounds.height, 0, accuracy: 0.5)
+
+        let lockKey = "APP_CONFIGURATION_LOCKED"
+        let previous = UserDefaults.standard.object(forKey: lockKey)
+        defer { UserDefaults.standard.set(previous, forKey: lockKey) }
+        UserDefaults.standard.set(true, forKey: lockKey)
+        vc.viewWillAppear(false)
+        vc.targetTempField.text = "60"
+        vc.targetTempField.sendActions(for: .editingChanged)
+        XCTAssertFalse(vc.offButton.isEnabled)
+        XCTAssertFalse(vc.setButton.isEnabled)
+        XCTAssertFalse(vc.button1.isEnabled)
+    }
+
+    func testTemperaturePopoverUnwindsToTheCorrectPrinterCommand() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PanelViewController.self))
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
+        let panel = try XCTUnwrap(navigation.viewControllers.first as? PanelViewController)
+        let configuration = AppConfiguration()
+        let client = TemperatureClient(printerManager: printerManager, appConfiguration: configuration)
+        defer { configuration.remove(appConfigurationDelegate: client) }
+        panel.printerManager = printerManager
+        panel.octoprintClient = client
+        panel.appConfiguration = configuration
+        panel.pluginUpdatesManager = PluginUpdatesManager(printerManager: printerManager, octoprintClient: client, appConfiguration: configuration)
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        defer {
+            tabs.dismiss(animated: false)
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+
+        panel.loadViewIfNeeded()
+        let subpanels = try XCTUnwrap(panel.subpanelsViewController)
+        subpanels.loadViewIfNeeded()
+        waitUntil { subpanels.currentSubpanelViewController() is PrinterSubpanelViewController }
+        let subpanel = try XCTUnwrap(subpanels.currentSubpanelViewController() as? PrinterSubpanelViewController)
+        func presentedController() -> UIViewController? {
+            subpanel.presentedViewController ?? panel.presentedViewController ?? navigation.presentedViewController ?? tabs.presentedViewController
+        }
+        func open(_ heater: String) throws -> SetTargetTempViewController {
+            subpanel.performSegue(withIdentifier: "set_target_temp_" + heater, sender: nil)
+            let vc = try XCTUnwrap(presentedController() as? SetTargetTempViewController)
+            waitUntil { vc.viewIfLoaded?.window != nil && !vc.isBeingPresented }
+            return vc
+        }
+
+        let bed = try open("bed")
+        XCTAssertTrue(bed.popoverPresentationController?.permittedArrowDirections.contains(.right) == true)
+        applyContentSizeCategory(.large, to: bed)
+        bed.targetTempField.text = "63"
+        bed.targetTempField.sendActions(for: .editingChanged)
+        applyContentSizeCategory(.accessibilityMedium, to: bed)
+        XCTAssertTrue(bed.targetTempField.becomeFirstResponder())
+        bed.view.layoutIfNeeded()
+        XCTAssertTrue(bed.setButton.isEnabled)
+        let setRect = bed.setButton.convert(bed.setButton.bounds, to: bed.scrollView)
+        if bed.footer?.superview === bed.content {
+            bed.scrollView.scrollRectToVisible(setRect, animated: false)
+            XCTAssertTrue(bed.scrollView.bounds.insetBy(dx: -0.5, dy: -0.5).contains(setRect))
+        } else {
+            XCTAssertTrue(bed.view.bounds.contains(bed.setButton.convert(bed.setButton.bounds, to: bed.view)))
+        }
+        bed.setButton.sendActions(for: .touchUpInside)
+        waitUntil { presentedController() == nil }
+        XCTAssertEqual(client.commands, [.bed(63)])
+
+        let extruder = try open("tool0")
+        XCTAssertTrue(extruder.popoverPresentationController?.permittedArrowDirections.contains(.left) == true)
+        extruder.button1.sendActions(for: .touchUpInside)
+        waitUntil { presentedController() == nil }
+        XCTAssertEqual(client.commands.last, .tool(0, 210))
+
+        let additionalExtruder = try open("tool4")
+        additionalExtruder.button2.sendActions(for: .touchUpInside)
+        waitUntil { presentedController() == nil }
+        XCTAssertEqual(client.commands.last, .tool(4, 235))
+
+        let chamber = try open("chamber")
+        chamber.offButton.sendActions(for: .touchUpInside)
+        waitUntil { presentedController() == nil }
+        XCTAssertEqual(client.commands, [.bed(63), .tool(0, 210), .tool(4, 235), .chamber(0)])
     }
 
     // MARK: - Helpers
 
     private func makeTemperaturePopover(scope: SetTargetTempViewController.TargetScope) throws -> SetTargetTempViewController {
-        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PrinterSubpanelViewController.self))
-        let panel = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "PrinterSubpanelViewController") as? PrinterSubpanelViewController)
-        host(panel, size: CGSize(width: 375, height: 667))
-
-        let segueID: String
-        switch scope {
-        case .bed: segueID = "set_target_temp_bed"
-        case .chamber: segueID = "set_target_temp_chamber"
-        default: segueID = "set_target_temp_tool0"
-        }
-        panel.performSegue(withIdentifier: segueID, sender: nil)
-        let vc = try XCTUnwrap((panel.presentedViewController ?? panel.parent?.presentedViewController) as? SetTargetTempViewController)
-        (panel.parent ?? panel).dismiss(animated: false)
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: SetTargetTempViewController.self))
+        let vc = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "SetTargetTempViewController") as? SetTargetTempViewController)
         vc.targetTempScope = scope
         return vc
+    }
+
+    @discardableResult
+    private func fitPopover(_ vc: SetTargetTempViewController) throws -> CGSize {
+        let presenter = try XCTUnwrap(vc.parent)
+        vc.prepareToPresent(from: presenter)
+        let size = vc.preferredContentSize
+        vc.view.frame = CGRect(origin: CGPoint(x: 0, y: presenter.view.safeAreaInsets.top), size: size)
+        vc.view.layoutIfNeeded()
+        return size
+    }
+
+    private func waitUntil(_ condition: @escaping () -> Bool) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        wait(for: [ready], timeout: 5)
     }
 
     private func applyContentSizeCategory(_ category: UIContentSizeCategory, to viewController: UIViewController) {
@@ -347,12 +451,4 @@ final class SetTargetTempLayoutTests: XCTestCase {
         hostedWindows.append(window)
     }
 
-    private func resizeHost(of viewController: UIViewController, to size: CGSize) {
-        guard let window = viewController.view.window, let root = window.rootViewController else { return }
-        window.frame = CGRect(origin: .zero, size: size)
-        root.view.frame = window.bounds
-        viewController.view.frame = root.view.bounds
-        root.view.setNeedsLayout()
-        root.view.layoutIfNeeded()
-    }
 }

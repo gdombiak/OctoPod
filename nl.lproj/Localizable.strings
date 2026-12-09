@@ -810,3 +810,12 @@
 /* (No Comment) */
 "Yes" = "Ja";
 
+
+/* Printer list */
+"No Printers" = "Geen printers";
+"Add Printer" = "Printer toevoegen";
+"Reorder Printers" = "Printers herschikken";
+"Done" = "Gereed";
+
+"Notify at Layer" = "Melden bij laag";
+"Add Layer" = "Laag toevoegen";

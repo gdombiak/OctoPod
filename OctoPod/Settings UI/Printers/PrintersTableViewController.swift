@@ -10,13 +10,20 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
     let watchSessionManager: WatchSessionManager = { return (UIApplication.shared.delegate as! AppDelegate).watchSessionManager }()
 
     @IBOutlet weak var tableView: UITableView!
-    @IBOutlet weak var reorderButton: UIButton!
+    @IBOutlet private var addPrinterButton: UIBarButtonItem!
     
     private var lockedAddButton: UIBarButtonItem!
+    private lazy var reorderButton: UIBarButtonItem = {
+        let button = UIBarButtonItem(image: UIImage(systemName: "arrow.up.arrow.down"), style: .plain,
+                                     target: self, action: #selector(reorderClicked(_:)))
+        button.accessibilityLabel = NSLocalizedString("Reorder Printers", comment: "")
+        return button
+    }()
+    private lazy var doneReorderingButton = UIBarButtonItem(title: NSLocalizedString("Done", comment: ""),
+                                                           style: .plain, target: self,
+                                                           action: #selector(reorderClicked(_:)))
 
-    var printers: [Printer]!
-
-    private var myReorderImage: UIImage? = nil
+    var printers: [Printer] = []
     
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -31,31 +38,17 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
 
-        if currentTheme != Theme.currentTheme() {
-            // Theme changed so repaint table now (to prevent quick flash in the UI with the old theme)
-            tableView.reloadData()
-            currentTheme = Theme.currentTheme()
-        }
-        // Paint UI based on theme
+        currentTheme = Theme.currentTheme()
+        ThemeUIUtils.applyInterfaceStyle(to: self)
         ThemeUIUtils.applyTheme(table: tableView, staticCells: false)
-        // Set background color to the view
         view.backgroundColor = currentTheme.backgroundColor()
-
-        // Get list of printers
-        printers = printerManager.getPrinters()
 
         // Listen to events when printers get updated from iCloud information
         cloudKitPrinterManager.delegates.append(self)
 
         // Disable editing mode so that printers cannot be reordered
         tableView.isEditing = false
-        
-        reorderButton.isEnabled = !appConfiguration.appLocked()
-
-        if appConfiguration.appLocked() {
-            // Cannot save printer info if app is locked(read-only mode)
-            navigationItem.rightBarButtonItem = lockedAddButton
-        }
+        reloadPrinters()
     }
     
     override func viewWillDisappear(_ animated: Bool) {
@@ -91,30 +84,6 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
     
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
         ThemeUIUtils.themeCell(cell: cell)
-        
-        // Check if we need to change the color of the 3 bars to reorder printers
-        if tableView.isEditing {
-            let theme = Theme.currentTheme()
-            if theme == Theme.ThemeChoice.Dark || theme == Theme.ThemeChoice.Orange {
-                for subViewA in cell.subviews {
-                    if (subViewA.classForCoder.description() == "UITableViewCellReorderControl") {
-                        for subViewB in subViewA.subviews {
-                            if (subViewB.isKind(of: UIImageView.classForCoder())) {
-                                let imageView = subViewB as! UIImageView;
-                                if (myReorderImage == nil) {
-                                    let myImage = imageView.image;
-                                    myReorderImage = myImage?.withRenderingMode(UIImage.RenderingMode.alwaysTemplate);
-                                }
-                                imageView.image = myReorderImage;
-                                imageView.tintColor = UIColor.white;
-                                break;
-                            }
-                        }
-                        break;
-                    }
-                }
-            }
-        }
     }
 
     // Delete is only available if app is not in read-only mode
@@ -141,6 +110,7 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
 
             // Refresh UI table
             tableView.reloadData()
+            updatePrinterControls()
         }
     }
     
@@ -188,11 +158,79 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
 
     // MARK: - Buttons
 
-    @IBAction func reorderClicked(_ sender: Any) {
+    @objc private func reorderClicked(_ sender: Any) {
         // Enable or disable editing mode so that printers can be reordered
         tableView.isEditing = !tableView.isEditing
-        
         tableView.reloadData()
+        updatePrinterControls()
+    }
+
+    @IBAction private func addPrinterClicked(_ sender: Any) {
+        performSegue(withIdentifier: "selectConnectivityType", sender: sender)
+    }
+
+    private func reloadPrinters() {
+        printers = printerManager.getPrinters()
+        tableView.reloadData()
+        updatePrinterControls()
+    }
+
+    private func updatePrinterControls() {
+        let locked = appConfiguration.appLocked()
+        let canReorder = !locked && printers.count > 1
+        if !canReorder {
+            tableView.isEditing = false
+        }
+        var actions = [locked ? lockedAddButton! : addPrinterButton!]
+        if canReorder {
+            actions.append(tableView.isEditing ? doneReorderingButton : reorderButton)
+        }
+        navigationItem.rightBarButtonItems = actions
+        if let bar = navigationController?.navigationBar {
+            ThemeUIUtils.styleNavigationButtons(on: bar, tint: bar.tintColor)
+        }
+        tableView.backgroundView = printers.isEmpty ? emptyPrinterList(locked: locked) : nil
+    }
+
+    private func emptyPrinterList(locked: Bool) -> UIView {
+        let background = UIView()
+        background.backgroundColor = currentTheme.backgroundColor()
+
+        let title = UILabel()
+        title.text = NSLocalizedString("No Printers", comment: "")
+        title.textColor = currentTheme.primaryContentColor()
+        title.font = .preferredFont(forTextStyle: .title2)
+        title.adjustsFontForContentSizeCategory = true
+        title.textAlignment = .center
+        title.numberOfLines = 0
+        title.accessibilityTraits.insert(.header)
+
+        let stack = UIStackView(arrangedSubviews: [title])
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 12
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        if !locked {
+            var configuration = UIButton.Configuration.tinted()
+            configuration.title = NSLocalizedString("Add Printer", comment: "")
+            configuration.image = UIImage(systemName: "plus")
+            configuration.imagePadding = 8
+            configuration.baseForegroundColor = currentTheme.primaryContentColor()
+            configuration.baseBackgroundColor = currentTheme.tintColor()
+            let button = UIButton(configuration: configuration)
+            button.addTarget(self, action: #selector(addPrinterClicked(_:)), for: .primaryActionTriggered)
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            stack.addArrangedSubview(button)
+        }
+
+        background.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: background.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: background.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: background.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: background.trailingAnchor, constant: -20)
+        ])
+        return background
     }
     
     // MARK: - Navigation
@@ -223,9 +261,13 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
             if let printerDetailsController = segue.destination as? AddTSDPrinterViewController {
                 printerDetailsController.newPrinterPosition = Int16(printers.count)
             }
-        } else if segue.identifier == "selectConnectivityType" {
-            if let controller = segue.destination as? PrinterConnectionTypeTableViewController {
-                controller.popoverPresentationController!.delegate = self
+        } else if segue.identifier == "selectConnectivityType",
+                  let popover = segue.destination.popoverPresentationController {
+            popover.delegate = self
+            if let button = sender as? UIButton {
+                popover.barButtonItem = nil
+                popover.sourceView = button
+                popover.sourceRect = button.bounds
             }
         }
     }
@@ -233,8 +275,7 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
     // MARK: - Unwind operations
 
     @IBAction func unwindPrintersUpdated(_ sender: UIStoryboardSegue) {
-        printers = printerManager.getPrinters()
-        tableView.reloadData()
+        reloadPrinters()
     }
     
     @IBAction func addNewPrinterGlobalAPI(_ sender: UIStoryboardSegue) {
@@ -276,10 +317,7 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
     
     func printersUpdated() {
         DispatchQueue.main.async {
-            // Get new printers
-            self.printers = self.printerManager.getPrinters()
-            // Refresh table of printers
-            self.tableView.reloadData()
+            self.reloadPrinters()
         }
     }    
 }

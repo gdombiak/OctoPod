@@ -187,6 +187,7 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     // MARK: - UITableViewDelegate
 
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        if section == 0 { return connectionHeaderHeight(in: tableView) }
         if traitCollection.preferredContentSizeCategory.isAccessibilityCategory,
            let height = SettingsDynamicTypeLayout.height(
                for: self.tableView(tableView, titleForHeaderInSection: section),
@@ -197,7 +198,10 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     }
 
     override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
-        if let header = view as? UITableViewHeaderFooterView {
+        super.tableView(tableView, willDisplayHeaderView: view, forSection: section)
+        if section == 0 {
+            wrapConnectionHeader(view)
+        } else if let header = view as? UITableViewHeaderFooterView {
             header.textLabel?.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 0 : 1
         }
         // Remove old button from re-used header
@@ -340,7 +344,7 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
         // Theme labels
         let theme = Theme.currentTheme()
         let tintColor = theme.tintColor()
-        let textColor = theme.textColor()
+        let textColor = theme.primaryContentColor()
         let backgroundColor = theme.backgroundColor()
         let placeHolderAttributes: [ NSAttributedString.Key : Any ] = [.foregroundColor: theme.placeholderColor()]
         scanAPIKeyButton.tintColor = tintColor

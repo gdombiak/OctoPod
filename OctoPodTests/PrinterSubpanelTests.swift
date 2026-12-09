@@ -1,0 +1,436 @@
+import CoreData
+import UIKit
+import XCTest
+@testable import OctoPod
+
+final class PrinterSubpanelTests: PrinterManagerTestCase {
+    private let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PanelViewController.self))
+    private let commonPages: Set<String> = [
+        "PrinterSubpanelViewController", "TempHistoryViewController", "CustomControlsViewController",
+        "SystemCommandsViewController"
+    ]
+    private let pluginPages: Set<String> = [
+        "PSUControlViewController", "CancelObjectViewController", "OctorelayViewController",
+        "Palette2ViewController", "EnclosureViewController", "FilamentManagerViewController",
+        "SpoolManagerViewController", Plugins.TP_LINK_SMARTPLUG, Plugins.WEMO_SWITCH,
+        Plugins.DOMOTICZ, Plugins.TASMOTA
+    ]
+
+    func testAllPrinterAndPluginSubpanelsOpenInPortraitAndLandscape() throws {
+        let id = try insertPrinter(defaultPrinter: true, hostname: "http://fixture.local")
+        let printer = try XCTUnwrap(printerManager.getDefaultPrinter())
+        printer.octopodPluginInstalled = true
+        printer.psuControlInstalled = true
+        printer.cancelObjectInstalled = true
+        printer.octorelayInstalled = true
+        printer.palette2Installed = true
+        printer.filamentManagerInstalled = true
+        printer.spoolManagerInstalled = true
+        printer.setTPLinkSmartplugs(plugs: [.init(ip: "plug.test", label: "TP-Link case fan")])
+        printer.setWemoPlugs(plugs: [.init(ip: "wemo.test", label: "Wemo case fan")])
+        printer.setDomoticzPlugs(plugs: [.init(ip: "domoticz.test", label: "Domoticz case fan", idx: "1")])
+        printer.setTasmotaPlugs(plugs: [.init(ip: "tasmota.test", label: "Tasmota case fan", idx: "1")])
+        for (index, kind) in ["regular", "pwm", "temp_hum_control"].enumerated() {
+            let output = NSEntityDescription.insertNewObject(forEntityName: "EnclosureOutput", into: persistentContainer.viewContext) as! EnclosureOutput
+            output.type = kind
+            output.index_id = Int16(index)
+            output.label = kind
+            output.printer = printer
+        }
+        try persistentContainer.viewContext.save()
+
+        let configuration = AppConfiguration()
+        let fixture = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
+        defer { configuration.remove(appConfigurationDelegate: fixture) }
+        fixture.tempHistory.addTemp(temp: .init(tempTime: Int(Date().timeIntervalSince1970), bedTempActual: 48, tool0TempActual: 205))
+
+        for geometry in [CGSize(width: 375, height: 667), CGSize(width: 667, height: 375)] {
+            let subpanels = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "SubpanelsViewController") as? SubpanelsViewController)
+            subpanels.printerManager = printerManager
+            subpanels.octoprintClient = fixture
+            if geometry.width > geometry.height {
+                subpanels.additionalSafeAreaInsets = .init(top: 0, left: 47, bottom: 0, right: 31)
+            }
+            subpanels.loadViewIfNeeded()
+            defer { fixture.remove(octoPrintSettingsDelegate: subpanels) }
+            let pager = try XCTUnwrap(subpanels.children.compactMap { $0 as? UIPageViewController }.first)
+            let firstPage = try XCTUnwrap(pager.viewControllers?.first)
+            var pages = [firstPage]
+            for _ in 1..<subpanels.pageControl.numberOfPages {
+                pages.append(try XCTUnwrap(subpanels.pageViewController(pager, viewControllerAfter: try XCTUnwrap(pages.last))))
+            }
+            XCTAssertEqual(Set(pages.map(pageName)), commonPages.union(pluginPages))
+            XCTAssertEqual(pages.count, commonPages.count + pluginPages.count)
+            XCTAssertTrue(subpanels.pageViewController(pager, viewControllerBefore: firstPage) === pages.last)
+            XCTAssertTrue(subpanels.pageViewController(pager, viewControllerAfter: try XCTUnwrap(pages.last)) === firstPage)
+            for page in pages { inject(fixture, into: page) }
+
+            let window = UIWindow(frame: CGRect(origin: .zero, size: geometry))
+            window.rootViewController = subpanels
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            for (index, page) in pages.enumerated() {
+                subpanels.pageControl.currentPage = index
+                subpanels.pageControl.sendActions(for: .valueChanged)
+                XCTAssertTrue(pager.viewControllers?.first === page, pageName(page))
+                XCTAssertTrue(subpanels.currentSubpanelViewController() as? UIViewController === page)
+                waitForMainQueue()
+                window.layoutIfNeeded()
+                page.view.layoutIfNeeded()
+                XCTAssertGreaterThan(page.view.bounds.width, 1, pageName(page))
+                XCTAssertGreaterThan(page.view.bounds.height, 1, pageName(page))
+                try verifyPage(page, printerID: id)
+                try verifyCardLayout(of: page, context: pageName(page))
+                if #available(iOS 17, *) {
+                    try verifyDynamicTypeLayout(of: page)
+                }
+                if let controls = page as? CustomControlsViewController {
+                    fixture.hasCustomControls = false
+                    controls.refreshControls(try XCTUnwrap(controls.refreshControl))
+                    waitForMainQueue()
+                    if #available(iOS 17, *) {
+                        for size in [UIContentSizeCategory.large, .accessibilityLarge] {
+                            controls.traitOverrides.preferredContentSizeCategory = size
+                            controls.updateTraitsIfNeeded()
+                            try verifyCustomControlsHelp(controls)
+                        }
+                        controls.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
+                    } else {
+                        try verifyCustomControlsHelp(controls)
+                    }
+                    fixture.hasCustomControls = true
+                }
+            }
+        }
+    }
+
+    func testNotifyAtLayerOpensFromThePrintingPanelAndSendsAddAndDelete() throws {
+        let printerID = try insertPrinter(defaultPrinter: true, hostname: "http://fixture.local")
+        let printer = try XCTUnwrap(printerManager.getDefaultPrinter())
+        printer.octopodPluginInstalled = true
+        try persistentContainer.viewContext.save()
+
+        let configuration = AppConfiguration()
+        let client = LayerNotificationFixture(printerManager: printerManager, appConfiguration: configuration)
+        defer { configuration.remove(appConfigurationDelegate: client) }
+
+        let remindersKey = "PANEL_REMINDERS_SHOWN_3_2"
+        let previous = UserDefaults.standard.object(forKey: remindersKey)
+        UserDefaults.standard.set(true, forKey: remindersKey)
+        defer { UserDefaults.standard.set(previous, forKey: remindersKey) }
+
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
+        let panel = try XCTUnwrap(navigation.viewControllers.first as? PanelViewController)
+        panel.printerManager = printerManager
+        panel.octoprintClient = client
+        panel.appConfiguration = configuration
+        panel.pluginUpdatesManager = PluginUpdatesManager(printerManager: printerManager, octoprintClient: client, appConfiguration: configuration)
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        defer {
+            tabs.dismiss(animated: false)
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+        panel.loadViewIfNeeded()
+        let subpanels = try XCTUnwrap(panel.subpanelsViewController)
+        subpanels.loadViewIfNeeded()
+        if #available(iOS 26.0, *) {
+            window.layoutIfNeeded()
+            let control = try XCTUnwrap(subpanels.pageControl)
+            let original = try XCTUnwrap(tabs.view.constraints.first {
+                $0.firstItem === control && $0.secondItem === tabs.contentLayoutGuide
+            })
+            // UIKit can remove the shared constraint when the Panel leaves the tab hierarchy.
+            tabs.selectedIndex = 4
+            original.isActive = false
+            tabs.selectedIndex = 0
+            window.layoutIfNeeded()
+            XCTAssertTrue(tabs.view.constraints.contains {
+                $0.isActive && $0.firstItem === control && $0.secondItem === tabs.contentLayoutGuide
+            })
+            let controlFrame = control.convert(control.bounds, to: tabs.view)
+            XCTAssertLessThanOrEqual(controlFrame.maxY, tabs.contentLayoutGuide.layoutFrame.maxY - 4.5)
+        }
+        let main = try XCTUnwrap(subpanels.currentSubpanelViewController() as? PrinterSubpanelViewController)
+        main.printerManager = printerManager
+        main.octoprintClient = client
+        main.loadViewIfNeeded()
+
+        let state = CurrentStateEvent(printerURL: printerID.uriRepresentation().absoluteString)
+        state.printing = false
+        state.paused = false
+        state.pausing = false
+        main.currentStateUpdated(event: state)
+        waitForMainQueue()
+        XCTAssertFalse(main.layerNotificationsButton.isEnabled)
+
+        main.pluginMessage(plugin: Plugins.DISPLAY_LAYER_PROGRESS, data: [
+            "currentLayer": "3", "totalLayer": "50", "currentHeightFormatted": "0.6", "totalHeightFormatted": "10"
+        ])
+        state.printing = true
+        main.currentStateUpdated(event: state)
+        waitForMainQueue()
+        XCTAssertTrue(main.layerNotificationsButton.isEnabled)
+        XCTAssertEqual(main.layerLabel.text, "3 / 50")
+        main.layerNotificationsButton.sendActions(for: .touchUpInside)
+
+        func presented() -> LayerNotificationsViewController? {
+            (main.presentedViewController ?? panel.presentedViewController
+                ?? navigation.presentedViewController ?? tabs.presentedViewController) as? LayerNotificationsViewController
+        }
+        waitUntil { presented()?.layers == ["3", "18", "27"] }
+        let notification = try XCTUnwrap(presented())
+        XCTAssertTrue(notification.popoverPresentationController?.sourceView === main.layerNotificationsButton)
+        notification.view.layoutIfNeeded()
+        for control in [notification.addLayerTextField as UIView, notification.addLayerButton as UIView] {
+            let frame = control.convert(control.bounds, to: notification.scrollView)
+            XCTAssertGreaterThanOrEqual(frame.width, 44)
+            XCTAssertGreaterThanOrEqual(frame.height, 44)
+            XCTAssertTrue(notification.scrollView.bounds.insetBy(dx: -1, dy: -1).contains(frame))
+        }
+        XCTAssertFalse(notification.addLayerButton.isEnabled)
+        notification.addLayerTextField.text = "garbage"
+        notification.addLayerTextField.sendActions(for: .editingChanged)
+        XCTAssertFalse(notification.addLayerButton.isEnabled)
+        notification.addLayerTextField.text = "9"
+        notification.addLayerTextField.sendActions(for: .editingChanged)
+        XCTAssertTrue(notification.addLayerButton.isEnabled)
+        notification.addLayerButton.sendActions(for: .touchUpInside)
+        XCTAssertEqual(notification.layers, ["3", "9", "18", "27"])
+        XCTAssertFalse(notification.addLayerButton.isEnabled)
+        XCTAssertEqual(client.commands.first?.layer, "9")
+        XCTAssertEqual(client.commands.first?.add, true)
+
+        notification.tableView(notification.tableView, commit: .delete, forRowAt: IndexPath(row: 2, section: 0))
+        XCTAssertEqual(notification.layers, ["3", "9", "27"])
+        XCTAssertEqual(client.commands.last?.layer, "18")
+        XCTAssertEqual(client.commands.last?.add, false)
+
+        let done = try XCTUnwrap(notification.footer as? UIButton)
+        done.sendActions(for: .touchUpInside)
+        waitUntil { notification.presentingViewController == nil }
+    }
+
+    private func pageName(_ page: UIViewController) -> String {
+        (page as? IPPlugViewController)?.ipPlugPlugin ?? String(describing: type(of: page))
+    }
+
+    private func inject(_ client: SubpanelFixture, into page: UIViewController) {
+        switch page {
+        case let main as PrinterSubpanelViewController:
+            main.octoprintClient = client
+            main.printerManager = printerManager
+        case let history as TempHistoryViewController:
+            history.octoprintClient = client
+            history.printerManager = printerManager
+        case let controls as CustomControlsViewController: controls.octoprintClient = client
+        case let commands as SystemCommandsViewController: commands.octoprintClient = client
+        case let power as PSUControlViewController: power.octoprintClient = client
+        case let cancel as CancelObjectViewController: cancel.octoprintClient = client
+        case let relays as OctorelayViewController: relays.octoprintClient = client
+        case let palette as Palette2ViewController: palette.octoprintClient = client
+        case let filament as FilamentManagerViewController: filament.octoprintClient = client
+        case let spools as SpoolManagerViewController: spools.octoprintClient = client
+        case let plugs as IPPlugViewController:
+            plugs.octoprintClient = client
+            plugs.printerManager = printerManager
+        case let enclosure as EnclosureViewController:
+            enclosure.octoprintClient = client
+            enclosure.printerManager = printerManager
+        default:
+            XCTFail("Uncovered subpanel: \(type(of: page))")
+        }
+    }
+
+    private func verifyPage(_ page: UIViewController, printerID: NSManagedObjectID) throws {
+        switch page {
+        case let main as PrinterSubpanelViewController:
+            let current = CurrentStateEvent(printerURL: printerID.uriRepresentation().absoluteString)
+            current.state = "Operational"
+            current.tool0TempActual = 205
+            current.bedTempActual = 48
+            main.currentStateUpdated(event: current)
+            waitForMainQueue()
+            XCTAssertTrue(main.tool0ActualLabel.text?.contains("205") == true)
+        case let history as TempHistoryViewController:
+            XCTAssertGreaterThan(history.lineChartView.data?.entryCount ?? 0, 0)
+            XCTAssertGreaterThan(history.lineChartView.bounds.height, 0)
+        case let power as PSUControlViewController:
+            XCTAssertTrue(power.isPSUOn)
+            XCTAssertTrue(power.tableView.isScrollEnabled)
+        case let palette as Palette2ViewController:
+            palette.pluginMessage(plugin: Plugins.PALETTE_2, data: ["command": "p2Connection", "data": true])
+            waitForMainQueue()
+            XCTAssertEqual(palette.connectionStatusValueLabel.text, NSLocalizedString("Connected", comment: ""))
+        case let enclosure as EnclosureViewController:
+            XCTAssertEqual(enclosure.tableView.numberOfRows(inSection: 0), 3)
+            for (index, cellType) in [EnclosurePWMViewCell.self, EnclosureGPIOViewCell.self, EnclosureTempControlViewCell.self].enumerated() {
+                let cell = enclosure.tableView.cellForRow(at: IndexPath(row: index, section: 0))
+                XCTAssertTrue(cell?.isKind(of: cellType) == true)
+            }
+        case let plugs as IPPlugViewController:
+            let plug = try XCTUnwrap(plugs.plugs.first, pageName(page))
+            plugs.pluginMessage(plugin: plugs.ipPlugPlugin, data: ["ip": plug.ip, "currentState": "on"])
+            waitForMainQueue()
+            let row = try XCTUnwrap(plugs.tableView.cellForRow(at: IndexPath(row: 0, section: 0)) as? IPPlugTableViewCell)
+            XCTAssertEqual(row.titleLabel.text, plug.label)
+            XCTAssertEqual(row.isPowerOn, true)
+        case let table as UITableViewController:
+            XCTAssertEqual(table.tableView.numberOfRows(inSection: 0), 1, pageName(page))
+            let row = try XCTUnwrap(table.tableView.cellForRow(at: IndexPath(row: 0, section: 0)), pageName(page))
+            XCTAssertGreaterThan(row.bounds.height, 0, pageName(page))
+        default:
+            XCTFail("Uncovered subpanel: \(type(of: page))")
+        }
+    }
+
+    private func waitForMainQueue() {
+        let nextTurn = expectation(description: "queued UI updates")
+        DispatchQueue.main.async { nextTurn.fulfill() }
+        wait(for: [nextTurn], timeout: 2)
+    }
+
+    private func verifyCustomControlsHelp(_ controls: CustomControlsViewController) throws {
+        controls.view.setNeedsLayout()
+        controls.view.layoutIfNeeded()
+        let footer = try XCTUnwrap(controls.tableView.tableFooterView)
+        footer.layoutIfNeeded()
+        let background = try XCTUnwrap(footer.subviews.first as? SectionCardRowBackground)
+        let surface = try XCTUnwrap(background.subviews.first)
+        let buttons = footer.subviews.compactMap { $0 as? UIButton }
+        let context = "Custom Controls help, \(controls.traitCollection.preferredContentSizeCategory.rawValue)"
+        assertCardMargins(surface, in: footer, context: context)
+        XCTAssertEqual(buttons.count, 2, context)
+        for button in buttons {
+            let cardFrame = surface.convert(surface.bounds, to: footer).insetBy(dx: -0.5, dy: -0.5)
+            XCTAssertTrue(cardFrame.contains(button.frame), context)
+            let label = try XCTUnwrap(button.titleLabel, context)
+            let requiredHeight = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height
+            XCTAssertGreaterThanOrEqual(label.bounds.height + 0.5, requiredHeight, context)
+        }
+    }
+
+    private func verifyCardLayout(of page: UIViewController, context: String) throws {
+        if let history = page as? TempHistoryViewController {
+            assertCardMargins(history.lineChartView, in: history.view, context: context)
+            XCTAssertEqual(history.lineChartView.layer.cornerRadius, SectionCardRowBackground.cornerRadius, context)
+            XCTAssertTrue(history.lineChartView.clipsToBounds, context)
+            return
+        }
+        let controller = try XCTUnwrap(page as? ThemedUITableViewController, context)
+        let table = try XCTUnwrap(controller.tableView, context)
+        XCTAssertEqual(table.separatorStyle, .none, context)
+        XCTAssertEqual(table.backgroundColor?.resolvedColor(with: table.traitCollection),
+                       Theme.currentTheme().backgroundColor().resolvedColor(with: table.traitCollection), context)
+        let cells = table.visibleCells.filter { cell in
+            guard let indexPath = table.indexPath(for: cell) else { return false }
+            return cell.bounds.height > 1 && controller.showsCardBackground(at: indexPath)
+        }
+        XCTAssertFalse(cells.isEmpty, context)
+        for cell in cells {
+            let background = try XCTUnwrap(cell.backgroundView as? SectionCardRowBackground, context)
+            cell.layoutIfNeeded()
+            background.layoutIfNeeded()
+            let surface = try XCTUnwrap(background.subviews.first, context)
+            assertCardMargins(surface, in: table, context: context)
+        }
+    }
+
+    private func assertCardMargins(_ surface: UIView, in container: UIView, context: String) {
+        let safeFrame = container.safeAreaLayoutGuide.layoutFrame
+        let frame = surface.convert(surface.bounds, to: container)
+        let margin = SectionCardRowBackground.horizontalMargin
+        XCTAssertEqual(frame.minX, safeFrame.minX + margin, accuracy: 0.5, context)
+        XCTAssertEqual(frame.maxX, safeFrame.maxX - margin, accuracy: 0.5, context)
+    }
+
+    @available(iOS 17, *)
+    private func verifyDynamicTypeLayout(of page: UIViewController) throws {
+        defer { page.traitOverrides.remove(UITraitPreferredContentSizeCategory.self) }
+        for size in PanelLayoutMatrixTests.textSizes {
+            page.traitOverrides.preferredContentSizeCategory = size
+            page.updateTraitsIfNeeded()
+            page.view.setNeedsLayout()
+            page.view.layoutIfNeeded()
+            let context = "\(pageName(page)), \(size.rawValue)"
+            XCTAssertEqual(page.traitCollection.preferredContentSizeCategory, size, context)
+            try verifyCardLayout(of: page, context: context)
+            if let controller = page as? UITableViewController {
+                XCTAssertGreaterThan(controller.tableView.bounds.width, 1, context)
+                XCTAssertGreaterThan(controller.tableView.bounds.height, 1, context)
+                XCTAssertTrue(controller.tableView.visibleCells.contains { $0.bounds.height > 1 }, context)
+            }
+        }
+    }
+
+    private func waitUntil(_ condition: @escaping () -> Bool) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        wait(for: [ready], timeout: 5)
+    }
+}
+
+private final class SubpanelFixture: OctoPrintClient {
+    private let ok = HTTPURLResponse(url: URL(string: "http://fixture.local")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+    var hasCustomControls = true
+
+    override func getPSUState(callback: @escaping (Bool?, Error?, HTTPURLResponse) -> Void) {
+        callback(true, nil, ok)
+    }
+
+    override func checkIPPlugStatus(plugin: String, plug: IPPlug, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        callback(true, nil, ok)
+    }
+
+    override func checkIPPlugStatus(plugin: String, plug: IPPlug, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
+        callback(["ip": plug.ip, "currentState": "on"] as NSDictionary, nil, ok)
+    }
+
+    override func getCancelObjects(callback: @escaping ([CancelObject]?, Error?, HTTPURLResponse) -> Void) {
+        let item = CancelObject.parse(json: ["id": 1, "object": "Calibration cube", "cancelled": false, "active": true, "ignore": false])
+        callback(item.map { [$0] }, nil, ok)
+    }
+
+    override func getOctorelays(callback: @escaping ([Octorelay]?, Error?, HTTPURLResponse) -> Void) {
+        let relay = Octorelay.parse(json: ["id": "1", "name": "Fixture relay", "status": true])
+        callback(relay.map { [$0] }, nil, ok)
+    }
+
+    override func palette2Status(callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        callback(true, nil, ok)
+    }
+
+    override func refreshEnclosureStatus(callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        callback(true, nil, ok)
+    }
+
+    override func filamentSelections(callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
+        let spool: [String: Any] = ["id": 1, "name": "Blue", "weight": 1000.0, "used": 50.0,
+                                   "profile": ["vendor": "Fixture", "material": "PLA"]]
+        callback(["selections": [["tool": 0, "spool": spool]]] as NSDictionary, nil, ok)
+    }
+
+    override func filamentSpools(callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
+        callback(["spools": []] as NSDictionary, nil, ok)
+    }
+
+    override func loadSpools(callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
+        let spool: [String: Any] = ["databaseId": 1, "displayName": "Blue", "material": "PLA", "vendor": "Fixture",
+                                   "totalWeight": "1000", "usedWeight": "50"]
+        callback(["selectedSpools": [spool], "allSpools": [spool]] as NSDictionary, nil, ok)
+    }
+
+    override func customControls(callback: @escaping ([Container]?, Error?, HTTPURLResponse) -> Void) {
+        let controls = hasCustomControls ? [Container(path: "/lights", name: "Fixture controls", children: [])] : []
+        callback(controls, nil, ok)
+    }
+
+    override func systemCommands(callback: @escaping ([SystemCommand]?, Error?, HTTPURLResponse) -> Void) {
+        callback([SystemCommand(name: "Fixture command", action: "mock", source: "custom")], nil, ok)
+    }
+}

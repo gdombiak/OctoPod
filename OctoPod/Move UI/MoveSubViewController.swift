@@ -73,8 +73,26 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
     var selectExtruderCellHeight = CGFloat(0)  // By default hide this cell
     var blTouchCellHeight = CGFloat(0)  // By default hide this cell
 
+    override var showsSectionCards: Bool { true }
+
+    override func showsCardBackground(at indexPath: IndexPath) -> Bool {
+        tableView(tableView, heightForRowAt: indexPath) != 0
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        let directions: [(UIButton, String)] = [
+            (leftButton, "arrow.left.circle"), (rightButton, "arrow.right.circle"),
+            (backButton, "arrow.up.circle"), (frontButton, "arrow.down.circle"),
+            (upButton, "arrow.up"), (downButton, "arrow.down")
+        ]
+        let symbol = UIImage.SymbolConfiguration(pointSize: 26, weight: .medium)
+        for (button, name) in directions {
+            if let image = UIImage(systemName: name, withConfiguration: symbol) {
+                button.setImage(image, for: .normal)
+            }
+        }
         
         // Add a 'Cancel' and 'Apply' button on the keyboard
         // When pressed executed the specified selector
@@ -859,8 +877,8 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
 
     fileprivate func themeLabels() {
         let theme = Theme.currentTheme()
-        let textLabelColor = theme.labelColor()
-        let textColor = theme.textColor()
+        let textLabelColor = theme.secondaryContentColor()
+        let textColor = theme.primaryContentColor()
         let tintColor = theme.tintColor()
         
         flowRateTextLabel.textColor = textLabelColor
@@ -880,15 +898,15 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
         feedRateField.textColor = textColor
         feedRateLabel.textColor = textColor
         
-        xyStepSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: tintColor], for: .selected)
+        xyStepSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: textColor], for: .selected)
         xyStepSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: textColor], for: .normal)
-        zStepSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: tintColor], for: .selected)
+        zStepSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: textColor], for: .selected)
         zStepSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: textColor], for: .normal)
-        eStepSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: tintColor], for: .selected)
+        eStepSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: textColor], for: .selected)
         eStepSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: textColor], for: .normal)
         
         selectExtruderLabel.textColor = textLabelColor
-        selectExtruderSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: tintColor], for: .selected)
+        selectExtruderSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: textColor], for: .selected)
         selectExtruderSegmentedControl.setTitleTextAttributes([NSAttributedString.Key.foregroundColor: textColor], for: .normal)
 
         retractButton.tintColor = tintColor
@@ -902,6 +920,14 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
         yMotorButton.tintColor = tintColor
         zMotorButton.tintColor = tintColor
         eMotorButton.tintColor = tintColor
+        for button in [leftButton, rightButton, backButton, frontButton, upButton, downButton] {
+            button?.tintColor = tintColor
+        }
+        for field in [flowRateField, fanSpeedField, feedRateField] {
+            field?.layer.cornerRadius = 7
+            field?.layer.cornerCurve = .continuous
+            field?.clipsToBounds = true
+        }
     }
     
     fileprivate func addKeyboardButtons(field: UITextField, slider: UISlider, cancelSelector: Selector, applySelector: Selector) {

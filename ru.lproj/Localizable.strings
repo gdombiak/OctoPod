@@ -810,3 +810,12 @@
 /* (No Comment) */
 "Yes" = "Да";
 
+
+/* Printer list */
+"No Printers" = "Нет принтеров";
+"Add Printer" = "Добавить принтер";
+"Reorder Printers" = "Изменить порядок принтеров";
+"Done" = "Готово";
+
+"Notify at Layer" = "Уведомить на слое";
+"Add Layer" = "Добавить слой";

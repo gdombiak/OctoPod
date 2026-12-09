@@ -434,7 +434,7 @@
 "Job" = "Impression";
 
 /* No comment provided by engineer. */
-"Layer" = "Layer";
+"Layer" = "Couche";
 
 /* No comment provided by engineer. */
 "Learn More" = "En savoir plus";
@@ -810,3 +810,12 @@
 /* (No Comment) */
 "Yes" = "Oui";
 
+
+/* Printer list */
+"No Printers" = "Aucune imprimante";
+"Add Printer" = "Ajouter une imprimante";
+"Reorder Printers" = "Réorganiser les imprimantes";
+"Done" = "Terminé";
+
+"Notify at Layer" = "Notifier à la couche";
+"Add Layer" = "Ajouter une couche";

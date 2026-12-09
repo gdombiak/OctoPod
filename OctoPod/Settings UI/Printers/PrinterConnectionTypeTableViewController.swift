@@ -14,14 +14,14 @@ class PrinterConnectionTypeTableViewController: ThemedStaticUITableViewControlle
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         let theme = Theme.currentTheme()
-        appKeyLabel.textColor = theme.textColor()
-        appKeyDetailsLabel.textColor = theme.textColor()
-        globalKeyLabel.textColor = theme.textColor()
-        globalKeyDetailsLabel.textColor = theme.textColor()
-        octoeverywhereLabel.textColor = theme.textColor()
-        octoeverywhereDetailsLabel.textColor = theme.textColor()
-        tsdLabel.textColor = theme.textColor()
-        tsdDetailsLabel.textColor = theme.textColor()
+        appKeyLabel.textColor = theme.primaryContentColor()
+        appKeyDetailsLabel.textColor = theme.secondaryContentColor()
+        globalKeyLabel.textColor = theme.primaryContentColor()
+        globalKeyDetailsLabel.textColor = theme.secondaryContentColor()
+        octoeverywhereLabel.textColor = theme.primaryContentColor()
+        octoeverywhereDetailsLabel.textColor = theme.secondaryContentColor()
+        tsdLabel.textColor = theme.primaryContentColor()
+        tsdDetailsLabel.textColor = theme.secondaryContentColor()
     }
     
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {

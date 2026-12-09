@@ -1039,8 +1039,8 @@
 /* Class = "UILabel"; text = "Require passcode to unlock"; ObjectID = "uqf-BP-Wtn"; */
 "uqf-BP-Wtn.text" = "Richiedi codice per sbloccare";
 
-/* Class = "UITableViewSection"; headerTitle = "Connection error details"; ObjectID = "uR6-pA-Rdj"; */
-"uR6-pA-Rdj.headerTitle" = "Dettagli errore connessione";
+/* Class = "UILabel"; text = "Connection error details"; ObjectID = "uR6-pA-Rdj"; */
+"uR6-pA-Rdj.text" = "Dettagli errore connessione";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "uRd-RD-eAS"; */
 "uRd-RD-eAS.headerTitle" = "Connessione stampante (OBBLIGATORIA)";
