@@ -45,8 +45,8 @@ class FileDetailsViewController: ThemedStaticUITableViewController {
         printButton.isEnabled = printFile != nil && printFile!.canBePrinted() && !appConfiguration.appLocked()
         deleteButton.isEnabled = printFile != nil && printFile!.canBeDeleted() && !appConfiguration.appLocked()
         
-        if let thumbnailURL = printFile?.thumbnail {
-            octoprintClient.getThumbnailImage(path: thumbnailURL) { (data: Data?, error: Error?, response: HTTPURLResponse) in
+        if let thumbnail = printFile?.thumbnail {
+            octoprintClient.getThumbnailImage(thumbnail) { (data: Data?, error: Error?, response: HTTPURLResponse) in
                 if let data = data, let image = UIImage(data: data) {
                     DispatchQueue.main.async {
                         self.thumbnailImageView.image = image

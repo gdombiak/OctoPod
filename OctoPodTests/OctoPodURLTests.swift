@@ -255,6 +255,55 @@ final class OctoPodURLTests: XCTestCase {
         XCTAssertEqual(absoluteURL?.path, "/plugin/prusaslicerthumbnails/thumbnail/CE5_cube >(1).gcode")
         XCTAssertEqual(absoluteURL?.query, "20210812220714")
     }
+
+    func testPrintFileAcceptsNativeAndPluginThumbnails() {
+        let file = PrintFile()
+        let reference = "http://octopi.local/downloads/thumbs/local/a%20b.gcode?_cb=123"
+        file.parse(json: ["refs": ["thumbnail": reference]])
+        XCTAssertEqual(file.thumbnail, .printerReference(reference))
+
+        let pluginPath = "/plugin/prusaslicerthumbnails/thumbnail/a%20b.png"
+        file.parse(json: ["thumbnail": pluginPath, "refs": ["thumbnail": reference]])
+        XCTAssertEqual(file.thumbnail, .pluginPath("/plugin/prusaslicerthumbnails/thumbnail/a b.png"))
+
+        file.parse(json: ["refs": ["download": "http://octopi.local/downloads/files/local/a.gcode"]])
+        XCTAssertNil(file.thumbnail)
+    }
+
+    func testPrinterReferencesPreserveEncodingAndStayOnThePrinterOrigin() {
+        let client = HTTPClient(serverURL: "https://octopi.local/octoprint", apiKey: "test", username: nil, password: nil, headers: nil)
+        let relative = "downloads/thumbs/local/a%20%3F%23%25.gcode?size=32x32&_cb=123"
+        let resolved = "https://octopi.local/octoprint/" + relative
+        XCTAssertEqual(client.printerReferenceURL(relative)?.absoluteString, resolved)
+        XCTAssertEqual(client.printerReferenceURL(resolved)?.absoluteString, resolved)
+        XCTAssertEqual(client.printerReferenceURL("/octoprint/" + relative)?.absoluteString, resolved)
+        XCTAssertNotNil(client.printerReferenceURL("https://OCTOPI.local:443/octoprint/" + relative))
+        XCTAssertNil(client.printerReferenceURL("https://another-printer.local/" + relative))
+        XCTAssertNil(client.printerReferenceURL("//another-printer.local/" + relative))
+        XCTAssertNil(client.printerReferenceURL("http://octopi.local/" + relative))
+        XCTAssertNil(client.printerReferenceURL("https://octopi.local:8443/" + relative))
+    }
+
+    func testNestedFileKeepsItsEncodedNativeThumbnailReference() throws {
+        let reference = "http://octopi.local/downloads/thumbs/local/test%20sub_folder/a%20%23b.gcode?_cb=123"
+        let folder = PrintFile()
+        folder.parse(json: [
+            "name": "test sub_folder",
+            "type": "folder",
+            "children": [[
+                "name": "a #b.gcode",
+                "type": "machinecode",
+                "path": "test sub_folder/a #b.gcode",
+                "refs": ["thumbnail": reference]
+            ]]
+        ])
+
+        let file = try XCTUnwrap(folder.children?.first)
+        XCTAssertEqual(file.path, "test sub_folder/a #b.gcode")
+        XCTAssertEqual(file.thumbnail, .printerReference(reference))
+        let client = HTTPClient(serverURL: "http://octopi.local", apiKey: "test", username: nil, password: nil, headers: nil)
+        XCTAssertEqual(client.printerReferenceURL(reference)?.absoluteString, reference)
+    }
 }
 
 // MARK: - #765: WebSocket Safe Endpoint Construction & Malformed Default Printer Recovery

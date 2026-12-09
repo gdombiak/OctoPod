@@ -8,7 +8,7 @@ class PrintFile: NSObject {
         case alphabetical = 1
         case lastPrintDate = 2
     }
-    
+
     var display: String!
     var name: String?
     var path: String?  // The path to the file or folder within the location. E.g. “folder/subfolder/file.gco” for a file “file.gco” located within “folder” and “subfolder” relative to the root of the location
@@ -25,7 +25,7 @@ class PrintFile: NSObject {
 
     var children: Array<PrintFile>?  // This is used by folders to track files in the folder and subfolders
     
-    var thumbnail: String? // relative URL to the thumbnail of this gcode. Requires PrusaSlicerThumbnails plugin
+    var thumbnail: FileThumbnail?
     
     var lastSuccessfulPrint: Bool? // True if last print was successful, False if cancelled or error or nil if not printed
     
@@ -324,8 +324,13 @@ class PrintFile: NSObject {
         if let newSize = json["size"] as? Int {
             size = newSize
         }
-        if let newThumbnail = json["thumbnail"] as? String {
-            thumbnail = newThumbnail.removingPercentEncoding
+        if let pluginPath = (json["thumbnail"] as? String)?.removingPercentEncoding, !pluginPath.isEmpty {
+            thumbnail = .pluginPath(pluginPath)
+        } else if let refs = json["refs"] as? NSDictionary,
+                  let reference = refs["thumbnail"] as? String, !reference.isEmpty {
+            thumbnail = .printerReference(reference)
+        } else {
+            thumbnail = nil
         }
         if let gcodeAnalysis = json["gcodeAnalysis"] as? NSDictionary {
             if let newPrintTime = gcodeAnalysis["estimatedPrintTime"] as? Double {
