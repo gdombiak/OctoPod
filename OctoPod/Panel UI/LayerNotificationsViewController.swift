@@ -91,7 +91,7 @@ class LayerNotificationsViewController: UIViewController, UITableViewDataSource,
     // MARK: Button actions
 
     @IBAction func addLayerClicked(_ sender: Any) {
-        if let newLayer = addLayerTextField.text {
+        if let newLayer = addLayerTextField.text, Int(newLayer) != nil {
             // Assume operation was successful
             layers.append(newLayer)
             layers = sortedLayers(input: layers)
@@ -141,9 +141,9 @@ class LayerNotificationsViewController: UIViewController, UITableViewDataSource,
     }
     
     fileprivate func sortedLayers(input: [String]) -> [String] {
-        return input.sorted(by: { (left, right) -> Bool in
-            return Int(left)! < Int(right)!
-        })
+        input.sorted { left, right in
+            (Int(left) ?? Int.max) < (Int(right) ?? Int.max)
+        }
     }
     
     fileprivate func showAlert(_ title: String, message: String) {
@@ -151,6 +151,6 @@ class LayerNotificationsViewController: UIViewController, UITableViewDataSource,
     }
 
     fileprivate func enableOrDisableAddButton() {
-        self.addLayerButton.isEnabled = self.addLayerTextField.text != nil && !self.addLayerTextField.text!.isEmpty
+        addLayerButton.isEnabled = addLayerTextField.text.flatMap(Int.init) != nil
     }
 }
