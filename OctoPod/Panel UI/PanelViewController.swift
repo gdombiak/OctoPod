@@ -20,6 +20,13 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     private var coreDataAppearanceSetupActive = false
     private var coreDataDidAppearDeferred = false
     private var skipNextAppearanceConnectForPrinterID: NSManagedObjectID?
+    private var printerIDBeforeDashboard: NSManagedObjectID?
+    private var updateChecksInProgress: Set<NSManagedObjectID> = []
+    private var dashboardSuppressedUpdateChecks: Set<NSManagedObjectID> = []
+    private var pendingPluginUpdates: [NSManagedObjectID: [PluginUpdatesManager.UpdateAvailable]] = [:]
+    private var presentedUpdatePrinterID: NSManagedObjectID?
+    private var panelHasAppeared = false
+    private var updatePresentationRetryScheduled = false
 
     @IBOutlet weak var printerSelectButton: UIBarButtonItem!
     @IBOutlet weak var connectButton: UIBarButtonItem!
@@ -87,6 +94,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         // Listen to events when app goes to background and comes back from background
         NotificationCenter.default.addObserver(self, selector: #selector(appDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(appWillEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(presentPendingPluginUpdates), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(coreDataDidBecomeReady), name: AppDelegate.coreDataReadyNotification, object: nil)
         
         // Calculate constraint for subpanel
@@ -161,6 +169,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        panelHasAppeared = false
         coreDataAppearanceDeferred = false
         coreDataDidAppearDeferred = false
         guard (UIApplication.shared.delegate as! AppDelegate).isCoreDataReady else {
@@ -186,6 +195,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        panelHasAppeared = true
         guard (UIApplication.shared.delegate as! AppDelegate).isCoreDataReady else {
             coreDataDidAppearDeferred = true
             return
@@ -194,6 +204,13 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     }
 
     private func configureForCoreDataReadyDidAppear() {
+        if let previousPrinterID = printerIDBeforeDashboard {
+            printerIDBeforeDashboard = nil
+            if let printer = printerManager.getDefaultPrinter(), printer.objectID != previousPrinterID {
+                checkUpdatesFor(printer)
+            }
+        }
+
         // Only display reminders and tooltips if at least a printer was configured
         if let _ = printerManager.getDefaultPrinter() {
             let test = false
@@ -204,6 +221,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
             }
             checkDisplayPrintStatusOverCamera()
         }
+        presentPendingPluginUpdates()
     }
     
     override func didReceiveMemoryWarning() {
@@ -291,6 +309,15 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
             controller.popoverPresentationController!.delegate = self
             controller.panelViewController = self
         } else if segue.identifier == "printers_dashboard", let controller = segue.destination as? PrintersDashboardViewController {
+            if (UIApplication.shared.delegate as! AppDelegate).isCoreDataReady {
+                printerIDBeforeDashboard = printerManager.getDefaultPrinter()?.objectID
+                if let printerID = printerIDBeforeDashboard {
+                    pendingPluginUpdates.removeValue(forKey: printerID)
+                    if updateChecksInProgress.contains(printerID) {
+                        dashboardSuppressedUpdateChecks.insert(printerID)
+                    }
+                }
+            }
             controller.panelViewController = self
         } else if segue.identifier == "connection_error_details", let controller = segue.destination as? NotRefreshingReasonViewController {
             controller.popoverPresentationController!.delegate = self
@@ -311,6 +338,9 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         } else if segue.identifier == "updates_available", let controller = segue.destination as? PluginUpdatesViewController {
             controller.popoverPresentationController!.delegate = self
             controller.availableUpdates = updatesAvailable
+            controller.printerID = presentedUpdatePrinterID
+            controller.printerManager = printerManager
+            controller.pluginUpdatesManager = pluginUpdatesManager
             if let titleView = navigationController?.view, let height = tabBarController?.tabBar.frame.size.height {
                 // Center the popover at the navigation bar height
                 controller.popoverPresentationController!.sourceRect = CGRect(x: titleView.bounds.midX, y: height,width: 0,height: 0)
@@ -762,10 +792,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     
     @objc fileprivate func navigationBarSwipedDown(_ gesture: UIGestureRecognizer) {
         if let printer = printerManager.getDefaultPrinter() {
-            // Ignore last time we checked for updates. Force a new check again
-            printer.pluginsUpdateNextCheck = nil
-            // Check for updates of plugins or OctoPrint itself
-            checkUpdatesFor(printer)
+            checkUpdatesFor(printer, ignoreSchedule: true)
         }
     }
     
@@ -793,27 +820,64 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     }
     
     /// Check for plugin updates for specified printer. Printer#pluginsUpdateNextCheck defines when next check is going to happen
-    fileprivate func checkUpdatesFor(_ printer: Printer) {
-        updatesAvailable = nil
-        pluginUpdatesManager.checkUpdatesFor(printer: printer) { (error: Error?, response: HTTPURLResponse, updatesAvailable: Array<PluginUpdatesManager.UpdateAvailable>?) in
-            if let updates = updatesAvailable {
-                if updates.isEmpty {
-                    // No updates found
-                    return
-                }
-                self.updatesAvailable = updates
-                // Redirect user to new popover that shows available updates
-                DispatchQueue.main.async {
-                    self.performSegue(withIdentifier: "updates_available", sender: self)
-                }
-            } else if response.statusCode == 200 {
-                NSLog("User elected to ignore available plugin updates")
-            } else if response.statusCode == 304 {
-                NSLog("Skipped checking for plugin updates")
-            } else {
-                NSLog("Unkown case checking for plugin updates. Response: \(response)")
+    fileprivate func checkUpdatesFor(_ printer: Printer, ignoreSchedule: Bool = false) {
+        let printerID = printer.objectID
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let selectedPrinter = self.printerManager.getDefaultPrinter(),
+                      selectedPrinter.objectID == printerID else { return }
+                self.checkUpdatesFor(selectedPrinter, ignoreSchedule: ignoreSchedule)
+            }
+            return
+        }
+        // A dashboard return checks only after selecting a different printer and showing its panel.
+        guard printerIDBeforeDashboard == nil,
+              pendingPluginUpdates[printerID] == nil else { return }
+        if ignoreSchedule {
+            // An explicit swipe after Back can use a response that is still on its way.
+            dashboardSuppressedUpdateChecks.remove(printerID)
+        }
+        guard updateChecksInProgress.insert(printerID).inserted else { return }
+        pluginUpdatesManager.checkUpdatesFor(printer: printer, ignoreSchedule: ignoreSchedule) { [weak self] _, _, updates in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.updateChecksInProgress.remove(printerID)
+                // A response from before the dashboard opened must not interrupt Back.
+                let suppressedByDashboard = self.dashboardSuppressedUpdateChecks.remove(printerID) != nil
+                guard !suppressedByDashboard, let updates, !updates.isEmpty else { return }
+                self.pendingPluginUpdates[printerID] = updates
+                self.presentPendingPluginUpdates()
             }
         }
+    }
+
+    @objc private func presentPendingPluginUpdates() {
+        guard panelHasAppeared, coreDataAppearanceSetupActive, printerIDBeforeDashboard == nil,
+              let window = viewIfLoaded?.window, let navigation = navigationController,
+              navigation.navigationBar.window === window, navigation.topViewController === self,
+              tabBarController?.selectedViewController === navigation,
+              UIApplication.shared.applicationState != .background,
+              let printerID = printerManager.getDefaultPrinter()?.objectID,
+              let updates = pendingPluginUpdates[printerID] else { return }
+
+        guard presentedViewController == nil, navigation.presentedViewController == nil,
+              tabBarController?.presentedViewController == nil,
+              window.rootViewController?.presentedViewController == nil else {
+            // Popovers can dismiss programmatically without calling a presentation delegate.
+            if !updatePresentationRetryScheduled {
+                updatePresentationRetryScheduled = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                    self?.updatePresentationRetryScheduled = false
+                    self?.presentPendingPluginUpdates()
+                }
+            }
+            return
+        }
+
+        pendingPluginUpdates.removeValue(forKey: printerID)
+        presentedUpdatePrinterID = printerID
+        updatesAvailable = updates
+        performSegue(withIdentifier: "updates_available", sender: self)
     }
     
     fileprivate func showDefaultPrinter(connect: Bool = true) {
@@ -919,6 +983,9 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         // Update subviews (now that we are connected to new printer)
         self.subpanelsViewController?.printerSelectedChanged()
         self.camerasViewController?.printerSelectedChanged()
+        DispatchQueue.main.async { [weak self] in
+            self?.presentPendingPluginUpdates()
+        }
     }
 
     fileprivate func updateConnectButton(printerConnected: Bool, assumption: Bool) {

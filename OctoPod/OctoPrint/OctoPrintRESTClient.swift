@@ -666,14 +666,18 @@ class OctoPrintRESTClient {
          - response: HTTP Response
      */
     func checkPluginUpdates(callback: @escaping (_ json: NSObject?, _ error: Error?, _ response: HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.get("/plugin/softwareupdate/check") { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
-                // Check if there was an error
-                if let _ = error {
-                    NSLog("Error checking plugin updates. Error: \(error!.localizedDescription)")
-                }
-                callback(result, error, response)
+        guard let client = httpClient else {
+            let error = URLError(.notConnectedToInternet)
+            let response = HTTPURLResponse(url: URL(fileURLWithPath: "/plugin/softwareupdate/check"),
+                                           statusCode: 503, httpVersion: nil, headerFields: nil)!
+            callback(nil, error, response)
+            return
+        }
+        client.get("/plugin/softwareupdate/check") { result, error, response in
+            if let error {
+                NSLog("Error checking plugin updates. Error: \(error.localizedDescription)")
             }
+            callback(result, error, response)
         }
     }
 
