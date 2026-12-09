@@ -1,11 +1,13 @@
 import UIKit
+import CoreData
 
 class PluginUpdatesViewController: UIViewController, UITableViewDataSource {
     
-    let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
-    let pluginUpdatesManager: PluginUpdatesManager = { return (UIApplication.shared.delegate as! AppDelegate).pluginUpdatesManager }()
+    lazy var printerManager: PrinterManager = (UIApplication.shared.delegate as! AppDelegate).printerManager!
+    lazy var pluginUpdatesManager: PluginUpdatesManager = (UIApplication.shared.delegate as! AppDelegate).pluginUpdatesManager
 
     var availableUpdates: Array<PluginUpdatesManager.UpdateAvailable>?
+    var printerID: NSManagedObjectID?
 
     @IBOutlet weak var tableView: UITableView!
 
@@ -44,7 +46,9 @@ class PluginUpdatesViewController: UIViewController, UITableViewDataSource {
     
     @IBAction func ignoreClicked(_ sender: Any) {
         // Snooze alerts for this specific update and printer
-        if let printer = printerManager.getDefaultPrinter(), let updates = availableUpdates {
+        if let printerID, let updates = availableUpdates,
+           let printer = try? printerManager.managedObjectContext.existingObject(with: printerID) as? Printer,
+           !printer.isDeleted {
             pluginUpdatesManager.snoozeUpdatesFor(printer: printer, updatesAvailable: updates)
         }
         // Close window

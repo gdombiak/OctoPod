@@ -32,7 +32,7 @@ class PluginUpdatesManager {
         return nextCheck.timeIntervalSinceReferenceDate <= now.timeIntervalSinceReferenceDate
     }
 
-    func checkUpdatesFor(printer: Printer, callback: @escaping (_ error: Error?, _ response: HTTPURLResponse, _ updatesAvailable: Array<UpdateAvailable>?) -> Void) {
+    func checkUpdatesFor(printer: Printer, ignoreSchedule: Bool = false, callback: @escaping (_ error: Error?, _ response: HTTPURLResponse, _ updatesAvailable: Array<UpdateAvailable>?) -> Void) {
         var pluginsUpdateNextCheck: Date?, pluginsUpdateSnooze: String?, hostname: String!
         let newObjectContext = printerManager.safePrivateContext()
         newObjectContext.performAndWait {
@@ -41,7 +41,7 @@ class PluginUpdatesManager {
             pluginsUpdateSnooze = printerToRead.pluginsUpdateSnooze
             hostname = printerToRead.hostname
         }
-        if Self.shouldCheckForUpdates(nextCheck: pluginsUpdateNextCheck) {
+        if ignoreSchedule || Self.shouldCheckForUpdates(nextCheck: pluginsUpdateNextCheck) {
             octoprintClient.checkPluginUpdates { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
                 if response.statusCode == 200 {
                     // Update next time we should check again for plugin updates
@@ -66,6 +66,8 @@ class PluginUpdatesManager {
                         }
                         // Notify user that plugin updates are available
                         callback(nil, response, updatesAvailable)
+                    } else {
+                        callback(error ?? URLError(.cannotParseResponse), response, nil)
                     }
                 } else {
                     NSLog("Error checking for plugin updates. Response: \(response)")
@@ -134,9 +136,10 @@ class PluginUpdatesManager {
     
     fileprivate func returnNothingChanged(hostname: String, callback: @escaping (_ error: Error?, _ response: HTTPURLResponse, _ updatesAvailable: Array<UpdateAvailable>?) -> Void) {
         // Simulate that we made the request and nothing changed
-        if let url = URL(string: hostname + "/plugin/softwareupdate/check"), let response = HTTPURLResponse(url: url, statusCode: 304, httpVersion: nil, headerFields: nil) {
-            callback(nil, response, nil)
-        }
+        let path = "/plugin/softwareupdate/check"
+        let url = URL(string: hostname + path) ?? URL(fileURLWithPath: path)
+        let response = HTTPURLResponse(url: url, statusCode: 304, httpVersion: nil, headerFields: nil)!
+        callback(nil, response, nil)
     }
 }
 
