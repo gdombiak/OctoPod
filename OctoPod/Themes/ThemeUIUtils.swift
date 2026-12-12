@@ -172,7 +172,9 @@ class ThemeUIUtils {
     /// Status-bar icons need to contrast with the navigation bar. OctoPrint page content
     /// stays light, while several printer colors paint a dark bar with a white title.
     class func preferredStatusBarStyle(octoPrintColor: String?, traits: UITraitCollection) -> UIStatusBarStyle {
-        let barColor = Theme.currentTheme().navigationTopColor(octoPrintColor: octoPrintColor)
+        let theme = Theme.currentTheme()
+        if theme == .Orange { return .darkContent }
+        let barColor = theme.navigationTopColor(octoPrintColor: octoPrintColor)
         return isLightBar(barColor, traits: traits) ? .darkContent : .lightContent
     }
 
@@ -338,6 +340,7 @@ class ThemeUIUtils {
     private class func styleContentButton(_ button: UIButton, tint: UIColor) {
         // Colored artwork, camera scrims, and explicit title colors (Delete, Cancel) stay as designed.
         let hasOpaqueBackground = opaqueBackground(button.backgroundColor, traits: button.traitCollection)
+            || opaqueBackground(button.configuration?.baseBackgroundColor, traits: button.traitCollection)
         let hasBackgroundImage = button.backgroundImage(for: .normal) != nil
         let hasExplicitTitleColor = !isInheritedTitleColor(button.titleColor(for: .normal), tint: button.tintColor)
         let title = button.title(for: .normal) ?? button.currentTitle
@@ -503,7 +506,8 @@ class ThemeUIUtils {
             return pow((value + 0.055) / 1.055, 2.4)
         }
         let luminance = (0.2126 * linear(red)) + (0.7152 * linear(green)) + (0.0722 * linear(blue))
-        return luminance >= 0.5
+        // At higher luminance, black has more contrast than white.
+        return luminance >= 0.179
     }
 
     class func applyTheme(tabBar: UITabBar) {
@@ -539,11 +543,9 @@ class ThemeUIUtils {
     
     class func themeCell(cell: UITableViewCell) {
         let theme = Theme.currentTheme()
-        let textColor = theme.textColor()
-        
         cell.backgroundColor = theme.cellBackgroundColor()
-        cell.textLabel?.textColor = textColor
-        cell.detailTextLabel?.textColor = textColor
+        cell.textLabel?.textColor = theme.primaryContentColor()
+        cell.detailTextLabel?.textColor = theme.secondaryContentColor()
         styleContentButtons(in: cell)
     }
     

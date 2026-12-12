@@ -630,7 +630,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         pages.view.layoutIfNeeded()
         history.view.layoutIfNeeded()
         XCTAssertGreaterThan(history.lineChartView.bounds.height, 0)
-        XCTAssertEqual(history.lineChartView.frame.maxY, history.view.safeAreaLayoutGuide.layoutFrame.maxY, accuracy: 0.5)
+        XCTAssertEqual(history.view.safeAreaLayoutGuide.layoutFrame.maxY - history.lineChartView.frame.maxY, 4, accuracy: 0.5)
         let chartInPanel = history.lineChartView.convert(history.lineChartView.bounds, to: subpanels.view)
         XCTAssertLessThan(chartInPanel.maxY, subpanels.pageControl.frame.minY)
     }

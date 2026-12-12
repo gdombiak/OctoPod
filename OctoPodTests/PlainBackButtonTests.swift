@@ -62,11 +62,11 @@ final class PlainBackButtonTests: XCTestCase {
         XCTAssertEqual(button.configuration?.baseForegroundColor?.resolvedColor(with: dark), system.resolvedColor(with: dark))
     }
 
-    func testExistingControlFollowsSystemPrinterColorInBothDirections() throws {
+    func testExistingControlKeepsContrastOnGreenInBothAppearances() throws {
         guard #available(iOS 26.0, *) else {
             throw XCTSkip("The plain back control exists on iOS 26 and later")
         }
-        // Green keeps the palette rule: dark OS uses the white title color, light OS uses black.
+        // The green navigation bar stays bright in both appearances.
         let system = Theme.ThemeChoice.System.navigationTintColor(octoPrintColor: "green")
         let dark = UITraitCollection(userInterfaceStyle: .dark)
         let light = UITraitCollection(userInterfaceStyle: .light)
@@ -74,10 +74,26 @@ final class PlainBackButtonTests: XCTestCase {
         assertChevron(button, isBlack: true)
 
         NavigationController.updatePlainBackControl(button, title: "Settings", tint: system, traits: dark)
-        assertChevron(button, isWhite: true)
+        assertChevron(button, isBlack: true)
 
         NavigationController.updatePlainBackControl(button, title: "Settings", tint: system, traits: light)
         assertChevron(button, isBlack: true)
+    }
+
+    func testOrangeAndTransparentPrinterBarsUseReadableForegrounds() {
+        let previous = Theme.currentTheme()
+        defer { Theme.switchTheme(choice: previous) }
+        for theme in [Theme.ThemeChoice.System, .OctoPrint] {
+            Theme.switchTheme(choice: theme)
+            for color in ["orange", "transparent", "unknown"] {
+                for style in [UIUserInterfaceStyle.light, .dark] {
+                    let traits = UITraitCollection(userInterfaceStyle: style)
+                    XCTAssertTrue(ThemeUIUtils.sameColor(theme.navigationTitleColor(octoPrintColor: color).resolvedColor(with: traits), .black))
+                    XCTAssertTrue(ThemeUIUtils.sameColor(theme.navigationTintColor(octoPrintColor: color).resolvedColor(with: traits), .black))
+                    XCTAssertEqual(ThemeUIUtils.preferredStatusBarStyle(octoPrintColor: color, traits: traits), .darkContent)
+                }
+            }
+        }
     }
 
     /// The same installed control, inside a navigation bar, through both OS appearance
@@ -376,6 +392,23 @@ final class ContentTintTrackingTests: XCTestCase {
 
     private let lightTraits = UITraitCollection(userInterfaceStyle: .light)
     private let darkTraits = UITraitCollection(userInterfaceStyle: .dark)
+
+    func testContentStylingPreservesAnExplicitTintedButtonFill() {
+        let theme = Theme.currentTheme()
+        var configuration = UIButton.Configuration.tinted()
+        configuration.title = "Add Printer"
+        configuration.baseForegroundColor = theme.primaryContentColor()
+        configuration.baseBackgroundColor = theme.tintColor()
+        let button = UIButton(configuration: configuration)
+        let container = UIView()
+        container.addSubview(button)
+
+        ThemeUIUtils.styleContentButtons(in: container)
+        ThemeUIUtils.styleContentButtons(in: container)
+
+        XCTAssertTrue(ThemeUIUtils.colorTracksAppearance(button.configuration?.baseBackgroundColor, like: theme.tintColor()))
+        XCTAssertTrue(ThemeUIUtils.colorTracksAppearance(button.configuration?.baseForegroundColor, like: theme.primaryContentColor()))
+    }
 
     func testPrintButtonFollowsSystemAfterLightThemeWhileAppearanceIsLight() {
         let previous = Theme.currentTheme()

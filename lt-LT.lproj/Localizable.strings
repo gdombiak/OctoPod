@@ -810,3 +810,12 @@
 /* (No Comment) */
 "Yes" = "Taip";
 
+
+/* Printer list */
+"No Printers" = "Nėra spausdintuvų";
+"Add Printer" = "Pridėti spausdintuvą";
+"Reorder Printers" = "Keisti spausdintuvų tvarką";
+"Done" = "Atlikta";
+
+"Notify at Layer" = "Pranešti pasiekus sluoksnį";
+"Add Layer" = "Pridėti sluoksnį";

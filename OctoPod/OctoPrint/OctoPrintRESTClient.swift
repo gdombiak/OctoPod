@@ -8,6 +8,11 @@ enum axis {
     case ALL
 }
 
+enum FileThumbnail: Equatable {
+    case pluginPath(String)
+    case printerReference(String)
+}
+
 class OctoPrintRESTClient {
 
     var httpClient: HTTPClient?
@@ -661,14 +666,18 @@ class OctoPrintRESTClient {
          - response: HTTP Response
      */
     func checkPluginUpdates(callback: @escaping (_ json: NSObject?, _ error: Error?, _ response: HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.get("/plugin/softwareupdate/check") { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
-                // Check if there was an error
-                if let _ = error {
-                    NSLog("Error checking plugin updates. Error: \(error!.localizedDescription)")
-                }
-                callback(result, error, response)
+        guard let client = httpClient else {
+            let error = URLError(.notConnectedToInternet)
+            let response = HTTPURLResponse(url: URL(fileURLWithPath: "/plugin/softwareupdate/check"),
+                                           statusCode: 503, httpVersion: nil, headerFields: nil)!
+            callback(nil, error, response)
+            return
+        }
+        client.get("/plugin/softwareupdate/check") { result, error, response in
+            if let error {
+                NSLog("Error checking plugin updates. Error: \(error.localizedDescription)")
             }
+            callback(result, error, response)
         }
     }
 
@@ -1190,14 +1199,15 @@ class OctoPrintRESTClient {
         }
     }
     
-    // MARK: - PrusaSlicer Thumbnails & Ultimaker Format Package Plugins
+    // MARK: - File thumbnails
 
-    /// Returns content of thumbnail image. This informatin is only available when PrusaSlicer was configured properly
-    /// and PrusaSlicer Thumbnails plugin is installed
-    func getThumbnailImage(path: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            let correctedPath = path.starts(with: "/") ? path : "/\(path)"  // Old versions of plugins started with / 
-            client.getData(correctedPath, callback: callback)
+    func getThumbnailImage(_ thumbnail: FileThumbnail, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+        guard let client = httpClient else { return }
+        switch thumbnail {
+        case .pluginPath(let path):
+            client.getData(path.hasPrefix("/") ? path : "/\(path)", callback: callback)
+        case .printerReference(let reference):
+            client.getData(fromPrinterReference: reference, callback: callback)
         }
     }
 

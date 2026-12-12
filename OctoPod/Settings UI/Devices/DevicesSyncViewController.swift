@@ -30,7 +30,7 @@ class DevicesSyncViewController: DynamicTypeStaticUITableViewController {
         // Theme labels
         let theme = Theme.currentTheme()
         let tintColor = theme.tintColor()
-        syncEnabledLabel.textColor = theme.textColor()
+        syncEnabledLabel.textColor = theme.primaryContentColor()
         resetFromiCloudButton.tintColor = tintColor
         resetFromLocalButton.tintColor = tintColor
         viewActivityLogButton.tintColor = tintColor

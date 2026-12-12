@@ -2,7 +2,7 @@ import UIKit
 import CoreData
 import Starscream
 
-class PanelViewController: UIViewController, UIPopoverPresentationControllerDelegate, OctoPrintClientDelegate, OctoPrintSettingsDelegate, AppConfigurationDelegate, CameraViewDelegate, DefaultPrinterManagerDelegate, UITabBarControllerDelegate, SubpanelsVCDelegate {
+class PanelViewController: UIViewController, UIPopoverPresentationControllerDelegate, OctoPrintClientDelegate, OctoPrintSettingsDelegate, AppConfigurationDelegate, CameraViewDelegate, DefaultPrinterManagerDelegate, SubpanelsVCDelegate {
     
     private static let CONNECT_CONFIRMATION = "PANEL_CONNECT_CONFIRMATION"
     private static let REMINDERS_SHOWN = "PANEL_REMINDERS_SHOWN_3_2"  // Key that stores if we should show reminders about important new things to users. Key might change per version
@@ -20,6 +20,13 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     private var coreDataAppearanceSetupActive = false
     private var coreDataDidAppearDeferred = false
     private var skipNextAppearanceConnectForPrinterID: NSManagedObjectID?
+    private var printerIDBeforeDashboard: NSManagedObjectID?
+    private var updateChecksInProgress: Set<NSManagedObjectID> = []
+    private var dashboardSuppressedUpdateChecks: Set<NSManagedObjectID> = []
+    private var pendingPluginUpdates: [NSManagedObjectID: [PluginUpdatesManager.UpdateAvailable]] = [:]
+    private var presentedUpdatePrinterID: NSManagedObjectID?
+    private var panelHasAppeared = false
+    private var updatePresentationRetryScheduled = false
 
     @IBOutlet weak var printerSelectButton: UIBarButtonItem!
     @IBOutlet weak var connectButton: UIBarButtonItem!
@@ -87,6 +94,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         // Listen to events when app goes to background and comes back from background
         NotificationCenter.default.addObserver(self, selector: #selector(appDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(appWillEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(presentPendingPluginUpdates), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(coreDataDidBecomeReady), name: AppDelegate.coreDataReadyNotification, object: nil)
         
         // Calculate constraint for subpanel
@@ -134,10 +142,6 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
             appConfiguration.delegates.append(self)
             // Listen to changes to default printer
             defaultPrinterManager.delegates.append(self)
-            // Listen to tab controller events
-            if let tabController = self.tabBarController {
-                tabController.delegate = self  // Not ideal solution since we might be overriding other delegates. Good for now
-            }
             // Add gestures to capture swipes and taps on navigation bar
             addNavBarGestures()
             coreDataAppearanceSetupActive = true
@@ -161,6 +165,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        panelHasAppeared = false
         coreDataAppearanceDeferred = false
         coreDataDidAppearDeferred = false
         guard (UIApplication.shared.delegate as! AppDelegate).isCoreDataReady else {
@@ -175,10 +180,6 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         appConfiguration.remove(appConfigurationDelegate: self)
         // Stop listening to changes to default printer
         defaultPrinterManager.remove(defaultPrinterManagerDelegate: self)
-        // Stop listening to tab controller events
-        if let tabController = self.tabBarController {
-            tabController.delegate = nil
-        }
         // Remove gestures that capture swipes and taps on navigation bar
         removeNavBarGestures()
         coreDataAppearanceSetupActive = false
@@ -186,6 +187,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        panelHasAppeared = true
         guard (UIApplication.shared.delegate as! AppDelegate).isCoreDataReady else {
             coreDataDidAppearDeferred = true
             return
@@ -194,16 +196,23 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     }
 
     private func configureForCoreDataReadyDidAppear() {
+        if let previousPrinterID = printerIDBeforeDashboard {
+            printerIDBeforeDashboard = nil
+            if let printer = printerManager.getDefaultPrinter(), printer.objectID != previousPrinterID {
+                checkUpdatesFor(printer)
+            }
+        }
+
         // Only display reminders and tooltips if at least a printer was configured
-        if let _ = printerManager.getDefaultPrinter() {
-            let test = false
-            if test || !UserDefaults.standard.bool(forKey: PanelViewController.REMINDERS_SHOWN) {
+        if printerManager.getDefaultPrinter() != nil {
+            if !UserDefaults.standard.bool(forKey: PanelViewController.REMINDERS_SHOWN) {
                 self.performSegue(withIdentifier: "show_reminders", sender: self)
-            } else {
+            } else if printerManager.getPrinters().count > 1 {
                 presentToolTip(tooltipKey: PanelViewController.TOOLTIP_SWIPE_PRINTERS, segueIdentifier: "swipe_printers_tooltip")
             }
             checkDisplayPrintStatusOverCamera()
         }
+        presentPendingPluginUpdates()
     }
     
     override func didReceiveMemoryWarning() {
@@ -290,37 +299,55 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         if segue.identifier == "select_camera_popover", let controller = segue.destination as? SelectDefaultPrinterViewController {
             controller.popoverPresentationController!.delegate = self
             controller.panelViewController = self
+            if let bar = navigationController?.navigationBar {
+                bar.layoutIfNeeded()
+                controller.popoverPresentationController?.sourceView = bar
+                controller.popoverPresentationController?.sourceRect = printerSelectPopoverAnchorRect(in: bar)
+            }
+            controller.prepareToPresent(from: self)
         } else if segue.identifier == "printers_dashboard", let controller = segue.destination as? PrintersDashboardViewController {
+            if (UIApplication.shared.delegate as! AppDelegate).isCoreDataReady {
+                printerIDBeforeDashboard = printerManager.getDefaultPrinter()?.objectID
+                if let printerID = printerIDBeforeDashboard {
+                    pendingPluginUpdates.removeValue(forKey: printerID)
+                    if updateChecksInProgress.contains(printerID) {
+                        dashboardSuppressedUpdateChecks.insert(printerID)
+                    }
+                }
+            }
             controller.panelViewController = self
         } else if segue.identifier == "connection_error_details", let controller = segue.destination as? NotRefreshingReasonViewController {
-            controller.popoverPresentationController!.delegate = self
-            // Make the popover appear at the middle of the button
-            segue.destination.popoverPresentationController!.sourceRect = CGRect(x: notRefreshingButton.frame.size.width/2, y: 0 , width: 0, height: 0)
-            if let reason = notRefreshingReason {
-                controller.reason = reason
-            } else {
-                controller.reason = NSLocalizedString("Unknown", comment: "")
-            }
-        } else if segue.identifier == "show_reminders" {
-            segue.destination.popoverPresentationController!.delegate = self
-            let width = UIDevice.current.userInterfaceIdiom == .phone ? 320 : 375
-            let height = 350
-            segue.destination.preferredContentSize = CGSize(width: width, height: height)
+            controller.reason = notRefreshingReason ?? NSLocalizedString("Unknown", comment: "")
+            controller.popoverPresentationController?.delegate = self
+            controller.popoverPresentationController?.sourceRect = CGRect(
+                x: notRefreshingButton.bounds.midX, y: notRefreshingButton.bounds.minY, width: 1, height: 1
+            )
+            controller.prepareToPresent(from: self)
+        } else if segue.identifier == "show_reminders", let controller = segue.destination as? RemindersViewController {
+            controller.popoverPresentationController?.delegate = self
+            controller.prepareToPresent(from: self)
             // Center the popover
             segue.destination.popoverPresentationController!.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY,width: 0,height: 0)
         } else if segue.identifier == "updates_available", let controller = segue.destination as? PluginUpdatesViewController {
-            controller.popoverPresentationController!.delegate = self
             controller.availableUpdates = updatesAvailable
-            if let titleView = navigationController?.view, let height = tabBarController?.tabBar.frame.size.height {
-                // Center the popover at the navigation bar height
-                controller.popoverPresentationController!.sourceRect = CGRect(x: titleView.bounds.midX, y: height,width: 0,height: 0)
+            controller.printerID = presentedUpdatePrinterID
+            controller.printerManager = printerManager
+            controller.pluginUpdatesManager = pluginUpdatesManager
+            controller.popoverPresentationController?.delegate = self
+            if let bar = navigationController?.navigationBar {
+                controller.popoverPresentationController?.sourceView = bar
+                controller.popoverPresentationController?.sourceRect = CGRect(x: bar.bounds.midX, y: bar.bounds.maxY - 1, width: 1, height: 1)
             }
-        } else if segue.identifier == "swipe_printers_tooltip" {
-            segue.destination.popoverPresentationController!.delegate = self
-            // Center the popover at the navigation bar height
-            if let titleView = navigationController?.view, let height = tabBarController?.tabBar.frame.size.height {
-                // Center the popover at the navigation bar height
-                segue.destination.popoverPresentationController!.sourceRect = CGRect(x: titleView.bounds.midX, y: height,width: 0,height: 0)
+            controller.prepareToPresent(from: self)
+        } else if segue.identifier == "swipe_printers_tooltip", let controller = segue.destination as? PanelTipViewController {
+            controller.popoverPresentationController?.delegate = self
+            controller.symbol = "arrow.left.arrow.right"
+            controller.prepareToPresent(from: self)
+            if let navigationBar = navigationController?.navigationBar {
+                controller.popoverPresentationController?.sourceView = navigationBar
+                controller.popoverPresentationController?.sourceRect = CGRect(
+                    x: navigationBar.bounds.midX, y: navigationBar.bounds.maxY, width: 1, height: 1
+                )
             }
         }
     }
@@ -468,6 +495,52 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     // We need to add this so it works on iPhone plus in landscape mode
     func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle {
         return UIModalPresentationStyle.none
+    }
+
+    func popoverPresentationController(_ popoverPresentationController: UIPopoverPresentationController,
+                                       willRepositionPopoverTo rect: UnsafeMutablePointer<CGRect>,
+                                       in view: AutoreleasingUnsafeMutablePointer<UIView>) {
+        guard let bar = navigationController?.navigationBar else { return }
+        bar.layoutIfNeeded()
+        if popoverPresentationController.presentedViewController is SelectDefaultPrinterViewController {
+            view.pointee = bar
+            rect.pointee = printerSelectPopoverAnchorRect(in: bar)
+        } else if popoverPresentationController.presentedViewController is PluginUpdatesViewController {
+            view.pointee = bar
+            rect.pointee = CGRect(x: bar.bounds.midX, y: bar.bounds.maxY - 1, width: 1, height: 1)
+        }
+    }
+
+    func printerSelectPopoverAnchorRect(in bar: UINavigationBar) -> CGRect {
+        let title = printerSelectButton?.title
+        if let title, !title.isEmpty, let buttonFrame = findBarButtonFrame(titled: title, in: bar, withinControl: false, relativeTo: bar) {
+            return CGRect(x: buttonFrame.midX, y: bar.bounds.maxY - 1, width: 1, height: 1)
+        }
+        let safeFrame = bar.safeAreaLayoutGuide.layoutFrame.width > 1 ? bar.safeAreaLayoutGuide.layoutFrame : bar.bounds
+        let titleWidth = ((title ?? "") as NSString).size(
+            withAttributes: [.font: UIFont.preferredFont(forTextStyle: .body, compatibleWith: bar.traitCollection)]
+        ).width
+        let offset = 16 + max(22, titleWidth / 2)
+        let isRTL = bar.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let anchorX = isRTL ? safeFrame.maxX - offset : safeFrame.minX + offset
+        return CGRect(x: anchorX, y: bar.bounds.maxY - 1, width: 1, height: 1)
+    }
+
+    private func findBarButtonFrame(titled title: String, in view: UIView, withinControl: Bool, relativeTo bar: UINavigationBar) -> CGRect? {
+        for subview in view.subviews where !subview.isHidden && subview.alpha > 0.01 && subview.bounds.width > 0 && subview.bounds.height > 0 {
+            let isControl = withinControl || (subview is UIControl)
+            if let button = subview as? UIButton,
+               button.currentTitle == title || button.title(for: .normal) == title || button.configuration?.title == title {
+                return button.convert(button.bounds, to: bar)
+            }
+            if isControl, let label = subview as? UILabel, label.text == title {
+                return label.convert(label.bounds, to: bar)
+            }
+            if let nested = findBarButtonFrame(titled: title, in: subview, withinControl: isControl, relativeTo: bar) {
+                return nested
+            }
+        }
+        return nil
     }
     
     // MARK: - OctoPrintClientDelegate
@@ -686,14 +759,12 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         self.refreshNewSelectedPrinter(connect: false)
     }
     
-    // MARK: - UITabBarControllerDelegate
+    // MARK: - Tab selection
     
-    func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
-        // If selected panel is this window then render first subpanel
-        if tabBarController.selectedIndex == 0 {
-            subpanelsViewController?.renderFirstVC()
-            checkDisplayPrintStatusOverCamera()
-        }
+    func panelTabReselected() {
+        guard coreDataAppearanceSetupActive else { return }
+        subpanelsViewController?.renderFirstVC()
+        checkDisplayPrintStatusOverCamera()
     }
     
     // MARK: - Private - Navigation Bar Gestures
@@ -762,10 +833,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     
     @objc fileprivate func navigationBarSwipedDown(_ gesture: UIGestureRecognizer) {
         if let printer = printerManager.getDefaultPrinter() {
-            // Ignore last time we checked for updates. Force a new check again
-            printer.pluginsUpdateNextCheck = nil
-            // Check for updates of plugins or OctoPrint itself
-            checkUpdatesFor(printer)
+            checkUpdatesFor(printer, ignoreSchedule: true)
         }
     }
     
@@ -793,27 +861,64 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     }
     
     /// Check for plugin updates for specified printer. Printer#pluginsUpdateNextCheck defines when next check is going to happen
-    fileprivate func checkUpdatesFor(_ printer: Printer) {
-        updatesAvailable = nil
-        pluginUpdatesManager.checkUpdatesFor(printer: printer) { (error: Error?, response: HTTPURLResponse, updatesAvailable: Array<PluginUpdatesManager.UpdateAvailable>?) in
-            if let updates = updatesAvailable {
-                if updates.isEmpty {
-                    // No updates found
-                    return
-                }
-                self.updatesAvailable = updates
-                // Redirect user to new popover that shows available updates
-                DispatchQueue.main.async {
-                    self.performSegue(withIdentifier: "updates_available", sender: self)
-                }
-            } else if response.statusCode == 200 {
-                NSLog("User elected to ignore available plugin updates")
-            } else if response.statusCode == 304 {
-                NSLog("Skipped checking for plugin updates")
-            } else {
-                NSLog("Unkown case checking for plugin updates. Response: \(response)")
+    fileprivate func checkUpdatesFor(_ printer: Printer, ignoreSchedule: Bool = false) {
+        let printerID = printer.objectID
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let selectedPrinter = self.printerManager.getDefaultPrinter(),
+                      selectedPrinter.objectID == printerID else { return }
+                self.checkUpdatesFor(selectedPrinter, ignoreSchedule: ignoreSchedule)
+            }
+            return
+        }
+        // A dashboard return checks only after selecting a different printer and showing its panel.
+        guard printerIDBeforeDashboard == nil,
+              pendingPluginUpdates[printerID] == nil else { return }
+        if ignoreSchedule {
+            // An explicit swipe after Back can use a response that is still on its way.
+            dashboardSuppressedUpdateChecks.remove(printerID)
+        }
+        guard updateChecksInProgress.insert(printerID).inserted else { return }
+        pluginUpdatesManager.checkUpdatesFor(printer: printer, ignoreSchedule: ignoreSchedule) { [weak self] _, _, updates in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.updateChecksInProgress.remove(printerID)
+                // A response from before the dashboard opened must not interrupt Back.
+                let suppressedByDashboard = self.dashboardSuppressedUpdateChecks.remove(printerID) != nil
+                guard !suppressedByDashboard, let updates, !updates.isEmpty else { return }
+                self.pendingPluginUpdates[printerID] = updates
+                self.presentPendingPluginUpdates()
             }
         }
+    }
+
+    @objc private func presentPendingPluginUpdates() {
+        guard panelHasAppeared, coreDataAppearanceSetupActive, printerIDBeforeDashboard == nil,
+              let window = viewIfLoaded?.window, let navigation = navigationController,
+              navigation.navigationBar.window === window, navigation.topViewController === self,
+              tabBarController?.selectedViewController === navigation,
+              UIApplication.shared.applicationState != .background,
+              let printerID = printerManager.getDefaultPrinter()?.objectID,
+              let updates = pendingPluginUpdates[printerID] else { return }
+
+        guard presentedViewController == nil, navigation.presentedViewController == nil,
+              tabBarController?.presentedViewController == nil,
+              window.rootViewController?.presentedViewController == nil else {
+            // Popovers can dismiss programmatically without calling a presentation delegate.
+            if !updatePresentationRetryScheduled {
+                updatePresentationRetryScheduled = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                    self?.updatePresentationRetryScheduled = false
+                    self?.presentPendingPluginUpdates()
+                }
+            }
+            return
+        }
+
+        pendingPluginUpdates.removeValue(forKey: printerID)
+        presentedUpdatePrinterID = printerID
+        updatesAvailable = updates
+        performSegue(withIdentifier: "updates_available", sender: self)
     }
     
     fileprivate func showDefaultPrinter(connect: Bool = true) {
@@ -919,6 +1024,9 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         // Update subviews (now that we are connected to new printer)
         self.subpanelsViewController?.printerSelectedChanged()
         self.camerasViewController?.printerSelectedChanged()
+        DispatchQueue.main.async { [weak self] in
+            self?.presentPendingPluginUpdates()
+        }
     }
 
     fileprivate func updateConnectButton(printerConnected: Bool, assumption: Bool) {

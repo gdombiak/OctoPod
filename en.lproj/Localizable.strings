@@ -182,3 +182,12 @@
 "Extruder" = "Extruder";
 
 "Headers" = "Headers (e.g. CF-Access-Client-Id: b.access, CF-Access-Client-Secret: 234)";
+
+/* Printer list */
+"No Printers" = "No Printers";
+"Add Printer" = "Add Printer";
+"Reorder Printers" = "Reorder Printers";
+"Done" = "Done";
+
+"Notify at Layer" = "Notify at Layer";
+"Add Layer" = "Add Layer";

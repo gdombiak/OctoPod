@@ -3,8 +3,8 @@ import Charts
 
 class TempHistoryViewController: UIViewController, SubpanelViewController, OctoPrintPluginsDelegate {
 
-    let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
-    let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
+    lazy var printerManager: PrinterManager = (UIApplication.shared.delegate as! AppDelegate).printerManager!
+    lazy var octoprintClient: OctoPrintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
 
     @IBOutlet weak var lineChartView: LineChartView!
@@ -25,6 +25,9 @@ class TempHistoryViewController: UIViewController, SubpanelViewController, OctoP
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        lineChartView.layer.cornerCurve = .continuous
+        lineChartView.layer.cornerRadius = SectionCardRowBackground.cornerRadius
+        lineChartView.clipsToBounds = true
         lineChartView.noDataText = ""
         emptyHistoryLabel.text = NSLocalizedString("No temperature history", comment: "No temperature history")
         emptyHistoryLabel.font = .preferredFont(forTextStyle: .caption1)
@@ -45,7 +48,7 @@ class TempHistoryViewController: UIViewController, SubpanelViewController, OctoP
         let theme = Theme.currentTheme()
         let labelColor = theme.labelColor()
         view.backgroundColor = theme.backgroundColor()
-        lineChartView.backgroundColor = theme.backgroundColor()
+        lineChartView.backgroundColor = theme.cellBackgroundColor()
         lineChartView.xAxis.labelTextColor = labelColor
         lineChartView.leftAxis.labelTextColor = labelColor
         lineChartView.rightAxis.drawLabelsEnabled = false

@@ -1,15 +1,60 @@
 import UIKit
 
-class TabBarController: UITabBarController {
+class TabBarController: UITabBarController, UITabBarControllerDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        delegate = self
+        configureTabIcons()
 
         if #available(iOS 18.0, *) {
             mode = .tabBar
             if UIDevice.current.userInterfaceIdiom == .pad {
                 traitOverrides.horizontalSizeClass = .compact
             }
+        }
+    }
+
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
+        guard viewController === selectedViewController,
+              let navigation = viewController as? UINavigationController else { return true }
+        switch navigation.topViewController {
+        case let panel as PanelViewController:
+            panel.panelTabReselected()
+        case let settings as SettingsTabViewController:
+            settings.scrollToTop()
+        default:
+            break
+        }
+        return true
+    }
+
+    private func configureTabIcons() {
+        for case let navigation as UINavigationController in viewControllers ?? [] {
+            let icon: String
+            let selectedIcon: String
+            switch navigation.viewControllers.first {
+            case is PanelViewController:
+                icon = "speedometer"
+                selectedIcon = icon
+            case is MoveViewController:
+                icon = "move.3d"
+                selectedIcon = icon
+            case is TerminalViewController:
+                icon = "terminal"
+                selectedIcon = "terminal.fill"
+            case is FilesTreeViewController:
+                icon = "folder"
+                selectedIcon = "folder.fill"
+            case is SettingsTabViewController:
+                icon = "gearshape"
+                selectedIcon = "gearshape.fill"
+            default:
+                continue
+            }
+            let item = navigation.tabBarItem
+            item?.image = UIImage(systemName: icon) ?? item?.image
+            item?.selectedImage = UIImage(systemName: selectedIcon) ?? item?.image
         }
     }
 

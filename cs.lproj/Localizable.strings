@@ -810,3 +810,12 @@
 /* (No Comment) */
 "Yes" = "Ano";
 
+
+/* Printer list */
+"No Printers" = "Žádné tiskárny";
+"Add Printer" = "Přidat tiskárnu";
+"Reorder Printers" = "Změnit pořadí tiskáren";
+"Done" = "Hotovo";
+
+"Notify at Layer" = "Upozornit u vrstvy";
+"Add Layer" = "Přidat vrstvu";

@@ -75,7 +75,13 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
         return super.tableView(tableView, heightForRowAt: indexPath)
     }
     
+    override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        section == 0 ? connectionHeaderHeight(in: tableView) : UITableView.automaticDimension
+    }
+
     override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
+        super.tableView(tableView, willDisplayHeaderView: view, forSection: section)
+        if section == 0 { wrapConnectionHeader(view) }
         // Remove old button from re-used header
         if let lastView = view.subviews.last, lastView.isKind(of: UIButton.self) {
             lastView.removeFromSuperview()
@@ -361,23 +367,23 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
         let placeHolderAttributes: [ NSAttributedString.Key : Any ] = [.foregroundColor: theme.placeholderColor()]
         scanInstallationsButton.tintColor = tintColor
         requestKeyButton.tintColor = tintColor
-        includeDashboardLabel.textColor = theme.textColor()
-        showCameraLabel.textColor = theme.textColor()
+        includeDashboardLabel.textColor = theme.primaryContentColor()
+        showCameraLabel.textColor = theme.primaryContentColor()
         printerNameField.backgroundColor = theme.backgroundColor()
         printerNameField.attributedPlaceholder = NSAttributedString(string: NSLocalizedString("Printer Name (e.g. MK3)", comment: ""), attributes: placeHolderAttributes)
-        printerNameField.textColor = theme.textColor()
+        printerNameField.textColor = theme.primaryContentColor()
         hostnameField.backgroundColor = theme.backgroundColor()
         hostnameField.attributedPlaceholder = NSAttributedString(string: NSLocalizedString("Hostname (e.g. http://octopi.local)", comment: ""), attributes: placeHolderAttributes)
-        hostnameField.textColor = theme.textColor()
+        hostnameField.textColor = theme.primaryContentColor()
         usernameField.backgroundColor = theme.backgroundColor()
         usernameField.attributedPlaceholder = NSAttributedString(string: NSLocalizedString("Username", comment: ""), attributes: placeHolderAttributes)
-        usernameField.textColor = theme.textColor()
+        usernameField.textColor = theme.primaryContentColor()
         passwordField.backgroundColor = theme.backgroundColor()
         passwordField.attributedPlaceholder = NSAttributedString(string: NSLocalizedString("Password", comment: ""), attributes: placeHolderAttributes)
-        passwordField.textColor = theme.textColor()
+        passwordField.textColor = theme.primaryContentColor()
         headersField.backgroundColor = theme.backgroundColor()
         headersField.attributedPlaceholder = NSAttributedString(string: NSLocalizedString("Headers", comment: ""), attributes: placeHolderAttributes)
-        headersField.textColor = theme.textColor()
+        headersField.textColor = theme.primaryContentColor()
     }
     
     fileprivate func displayRequestProgress(message: String, action: (() -> Void)?) {

@@ -1,5 +1,29 @@
 import UIKit
 
+/// A thumbnail request belongs to one configuration of a reused file-list row.
+final class FileThumbnailImageView: UIImageView {
+    private var requestID: UUID?
+
+    func configure(for file: PrintFile, client: OctoPrintClient, tint: UIColor) {
+        tintColor = tint
+        image = UIImage(systemName: file.isModel() ? "cube" : "doc.text")
+            ?? UIImage(named: file.isModel() ? "Model_48" : "GCode_48")
+        requestID = nil
+        guard let thumbnail = file.thumbnail else { return }
+
+        let currentRequest = UUID()
+        requestID = currentRequest
+        client.getThumbnailImage(thumbnail) { [weak self] data, _, _ in
+            guard let data, let thumbnailImage = UIImage(data: data) else { return }
+            DispatchQueue.main.async {
+                guard let self, self.requestID == currentRequest,
+                      let resized = thumbnailImage.resizeWithWidth(width: 48) else { return }
+                self.image = resized.withRenderingMode(.alwaysOriginal)
+            }
+        }
+    }
+}
+
 class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UIPopoverPresentationControllerDelegate, DefaultPrinterManagerDelegate, UISearchBarDelegate {
     
     private var currentTheme: Theme.ThemeChoice!
@@ -21,6 +45,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     var swipeRightGestureRecognizer : UISwipeGestureRecognizer!
     private var coreDataAppearanceDeferred = false
     private var coreDataAppearanceSetupActive = false
+    private var sortControlsTabBarConstraint: NSLayoutConstraint?
 
     var files: Array<PrintFile> = Array()
     var searching: Bool = false
@@ -36,6 +61,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         refreshControl = UIRefreshControl()
         tableView.addSubview(refreshControl!)
         tableView.alwaysBounceVertical = true
+        tableView.separatorStyle = .none
         self.refreshControl?.addTarget(self, action: #selector(refreshFiles), for: UIControl.Event.valueChanged)
         
         // Listen to search bar events
@@ -75,6 +101,27 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
             return
         }
         configureForCoreDataReadyAppearance()
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        if #available(iOS 26.0, *), let tabs = tabBarController,
+           sortControlsTabBarConstraint?.isActive != true, view.isDescendant(of: tabs.view) {
+            let constraint = sortByControl.bottomAnchor.constraint(
+                lessThanOrEqualTo: tabs.contentLayoutGuide.bottomAnchor, constant: -5
+            )
+            constraint.isActive = true
+            sortControlsTabBarConstraint = constraint
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        for cell in tableView.visibleCells {
+            if let indexPath = tableView.indexPath(for: cell) {
+                styleFileCard(for: cell, at: indexPath)
+            }
+        }
     }
 
     @objc private func coreDataDidBecomeReady() {
@@ -149,7 +196,11 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
             let cell = tableView.dequeueReusableCell(withIdentifier: "folder_cell", for: indexPath)
             if let fileLabel = cell.viewWithTag(100) as? UILabel {
                 fileLabel.text = file.display
-                fileLabel.textColor = textColor
+                fileLabel.textColor = theme.primaryContentColor()
+            }
+            if let icon = cell.viewWithTag(50) as? UIImageView {
+                icon.image = UIImage(systemName: "folder") ?? UIImage(named: "Folder_48")
+                icon.tintColor = theme.tintColor()
             }
             
             return cell
@@ -162,7 +213,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
                 fileLabel.textColor = success ? UIColor(red: 70/255, green: 136/255, blue: 71/255, alpha: 1.0) : UIColor(red: 185/255, green: 74/255, blue: 72/255, alpha: 1.0)
             } else {
                 // Use theme color since there is no info about last successful print
-                fileLabel.textColor = textColor
+                fileLabel.textColor = theme.primaryContentColor()
             }
         }
         if let originLabel = cell.viewWithTag(200) as? UILabel {
@@ -182,21 +233,10 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
             sizeLabel.text = displaySize
             sizeLabel.textColor = textColor
         }
-        if let imageView = cell.viewWithTag(50) as? UIImageView {
-            imageView.image = UIImage(named: file.isModel() ? "Model_48" : "GCode_48")
-            if let thumbnailURL = file.thumbnail {
-                octoprintClient.getThumbnailImage(path: thumbnailURL) { (data: Data?, error: Error?, response: HTTPURLResponse) in
-                    if let data = data, let image = UIImage(data: data) {
-                        DispatchQueue.main.async {
-                            if let resizedImaged = image.resizeWithWidth(width: 48) {
-                                imageView.image = resizedImaged
-                            }
-                        }
-                    }
-                }
-            }
+        if let imageView = cell.viewWithTag(50) as? FileThumbnailImageView {
+            imageView.configure(for: file, client: octoprintClient, tint: textColor)
         }
-        
+
         return cell
     }
     
@@ -220,6 +260,12 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
         ThemeUIUtils.themeCell(cell: cell)
+        styleFileCard(for: cell, at: indexPath)
+    }
+
+    private func styleFileCard(for cell: UITableViewCell, at indexPath: IndexPath) {
+        SectionCardRowBackground.apply(to: cell, in: tableView, firstRow: indexPath.row == 0,
+                                       lastRow: indexPath.row == tableView.numberOfRows(inSection: indexPath.section) - 1)
     }
     
     // MARK: - Unwind operations
@@ -402,10 +448,10 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         let theme = Theme.currentTheme()
         let textLabelColor = theme.labelColor()
         let tintColor = theme.tintColor()
-        let textColor = theme.textColor()
 
         // Set background color to the view
         view.backgroundColor = theme.backgroundColor()
+        tableView.backgroundColor = theme.backgroundColor()
         // Set background color to the refresh SD button
         refreshSDButton.setTitleColor(tintColor, for: .normal)
         // Set color (and text) to refresh control
@@ -419,7 +465,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         searchBar.barTintColor = theme.backgroundColor()
         ThemeUIUtils.styleSearchBarButtons()
         let searchTextField = self.searchBar.searchTextField
-        searchTextField.textColor = textColor
+        searchTextField.textColor = theme.primaryContentColor()
         if let iconView = searchTextField.leftView {
             iconView.tintColor = textLabelColor
         }

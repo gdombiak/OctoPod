@@ -27,10 +27,10 @@ class SecurityViewController: DynamicTypeStaticUITableViewController, AppConfigu
 
         // Theme labels
         let theme = Theme.currentTheme()
-        appLockBiometricsLabel.textColor = theme.textColor()
-        appLockLabel.textColor = theme.textColor()
-        appAutoLockLabel.textColor = theme.textColor()
-        certificateValidationLabel.textColor = theme.textColor()
+        appLockBiometricsLabel.textColor = theme.primaryContentColor()
+        appLockLabel.textColor = theme.primaryContentColor()
+        appAutoLockLabel.textColor = theme.primaryContentColor()
+        certificateValidationLabel.textColor = theme.primaryContentColor()
 
         // Configure state of switches
         appLockBiometricsSwitch.isOn = appConfiguration.appLockedRequiresAuthentication()

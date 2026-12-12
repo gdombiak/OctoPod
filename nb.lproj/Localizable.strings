@@ -810,3 +810,12 @@
 /* (No Comment) */
 "Yes" = "Ja";
 
+
+/* Printer list */
+"No Printers" = "Ingen skrivere";
+"Add Printer" = "Legg til skriver";
+"Reorder Printers" = "Endre rekkefølge på skrivere";
+"Done" = "Ferdig";
+
+"Notify at Layer" = "Varsle ved lag";
+"Add Layer" = "Legg til lag";

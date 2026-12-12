@@ -21,7 +21,8 @@ class AppleWatchSettingsViewController: DynamicTypeStaticUITableViewController {
         
         // Theme labels
         let theme = Theme.currentTheme()
-        let textColor = theme.textColor()
+        let textColor = theme.primaryContentColor()
+        tableView.tintColor = theme.tintColor()
         defaultTextLabel.textColor = textColor
         lastPingLabel.textColor = textColor
         lastVarianceLabel.textColor = textColor
