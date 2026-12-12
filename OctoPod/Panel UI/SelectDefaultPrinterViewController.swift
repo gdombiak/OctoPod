@@ -9,6 +9,32 @@ final class SelectDefaultPrinterViewController: PanelGuidanceViewController {
     override var maximumWidth: CGFloat { 320 }
     override var footer: UIView? { dashboardButton }
 
+    override func maximumHeight(in availableSize: CGSize) -> CGFloat {
+        let defaultLimit = super.maximumHeight(in: availableSize)
+        guard let panelView = panelViewController?.viewIfLoaded else {
+            return defaultLimit
+        }
+        // Keep the popover below the navigation bar while using the full available height
+        // in compact landscape so short lists (e.g. 2 printers + Dashboard) fit without scrolling.
+        let arrowAndMargin: CGFloat = 28
+        if let window = panelView.window,
+           let bar = panelViewController?.navigationController?.navigationBar {
+            let barBottom = bar.convert(bar.bounds, to: window).maxY
+            let windowSafeBottom = window.safeAreaLayoutGuide.layoutFrame.maxY
+            let belowBarToWindow = max(1, windowSafeBottom - barBottom - arrowAndMargin)
+            let isLandscape = availableSize.width > availableSize.height
+            if isLandscape {
+                return min(defaultLimit, belowBarToWindow)
+            }
+            let safeHeight = panelView.safeAreaLayoutGuide.layoutFrame.height
+            let belowBarToTabBar = safeHeight > 1 ? max(1, safeHeight - arrowAndMargin) : belowBarToWindow
+            return min(defaultLimit, belowBarToTabBar)
+        }
+        let safeHeight = panelView.safeAreaLayoutGuide.layoutFrame.height
+        let belowNavigationBar = safeHeight > 1 ? max(1, safeHeight - arrowAndMargin) : defaultLimit
+        return min(defaultLimit, belowNavigationBar)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -57,7 +83,8 @@ final class SelectDefaultPrinterViewController: PanelGuidanceViewController {
         let name = makeLabel(printer.name, style: .body)
         let address = makeLabel(printer.hostname, style: .subheadline)
         address.textColor = theme.primaryContentColor().withAlphaComponent(0.78)
-        address.lineBreakMode = .byCharWrapping
+        address.numberOfLines = 1
+        address.lineBreakMode = .byTruncatingMiddle
         let labels = UIStackView(arrangedSubviews: [name, address])
         labels.axis = .vertical
         labels.spacing = 2

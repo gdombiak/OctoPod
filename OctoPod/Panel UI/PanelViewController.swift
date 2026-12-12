@@ -299,6 +299,11 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         if segue.identifier == "select_camera_popover", let controller = segue.destination as? SelectDefaultPrinterViewController {
             controller.popoverPresentationController!.delegate = self
             controller.panelViewController = self
+            if let bar = navigationController?.navigationBar {
+                bar.layoutIfNeeded()
+                controller.popoverPresentationController?.sourceView = bar
+                controller.popoverPresentationController?.sourceRect = printerSelectPopoverAnchorRect(in: bar)
+            }
             controller.prepareToPresent(from: self)
         } else if segue.identifier == "printers_dashboard", let controller = segue.destination as? PrintersDashboardViewController {
             if (UIApplication.shared.delegate as! AppDelegate).isCoreDataReady {
@@ -490,6 +495,52 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     // We need to add this so it works on iPhone plus in landscape mode
     func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle {
         return UIModalPresentationStyle.none
+    }
+
+    func popoverPresentationController(_ popoverPresentationController: UIPopoverPresentationController,
+                                       willRepositionPopoverTo rect: UnsafeMutablePointer<CGRect>,
+                                       in view: AutoreleasingUnsafeMutablePointer<UIView>) {
+        guard let bar = navigationController?.navigationBar else { return }
+        bar.layoutIfNeeded()
+        if popoverPresentationController.presentedViewController is SelectDefaultPrinterViewController {
+            view.pointee = bar
+            rect.pointee = printerSelectPopoverAnchorRect(in: bar)
+        } else if popoverPresentationController.presentedViewController is PluginUpdatesViewController {
+            view.pointee = bar
+            rect.pointee = CGRect(x: bar.bounds.midX, y: bar.bounds.maxY - 1, width: 1, height: 1)
+        }
+    }
+
+    func printerSelectPopoverAnchorRect(in bar: UINavigationBar) -> CGRect {
+        let title = printerSelectButton?.title
+        if let title, !title.isEmpty, let buttonFrame = findBarButtonFrame(titled: title, in: bar, withinControl: false, relativeTo: bar) {
+            return CGRect(x: buttonFrame.midX, y: bar.bounds.maxY - 1, width: 1, height: 1)
+        }
+        let safeFrame = bar.safeAreaLayoutGuide.layoutFrame.width > 1 ? bar.safeAreaLayoutGuide.layoutFrame : bar.bounds
+        let titleWidth = ((title ?? "") as NSString).size(
+            withAttributes: [.font: UIFont.preferredFont(forTextStyle: .body, compatibleWith: bar.traitCollection)]
+        ).width
+        let offset = 16 + max(22, titleWidth / 2)
+        let isRTL = bar.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let anchorX = isRTL ? safeFrame.maxX - offset : safeFrame.minX + offset
+        return CGRect(x: anchorX, y: bar.bounds.maxY - 1, width: 1, height: 1)
+    }
+
+    private func findBarButtonFrame(titled title: String, in view: UIView, withinControl: Bool, relativeTo bar: UINavigationBar) -> CGRect? {
+        for subview in view.subviews where !subview.isHidden && subview.alpha > 0.01 && subview.bounds.width > 0 && subview.bounds.height > 0 {
+            let isControl = withinControl || (subview is UIControl)
+            if let button = subview as? UIButton,
+               button.currentTitle == title || button.title(for: .normal) == title || button.configuration?.title == title {
+                return button.convert(button.bounds, to: bar)
+            }
+            if isControl, let label = subview as? UILabel, label.text == title {
+                return label.convert(label.bounds, to: bar)
+            }
+            if let nested = findBarButtonFrame(titled: title, in: subview, withinControl: isControl, relativeTo: bar) {
+                return nested
+            }
+        }
+        return nil
     }
     
     // MARK: - OctoPrintClientDelegate

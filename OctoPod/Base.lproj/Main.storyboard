@@ -80,7 +80,7 @@
                     <navigationItem key="navigationItem" id="6LA-ce-uva">
                         <barButtonItem key="leftBarButtonItem" enabled="NO" title="Printers" id="PyK-FO-APL">
                             <connections>
-                                <segue destination="fex-9I-rwu" kind="popoverPresentation" identifier="select_camera_popover" popoverAnchorBarButtonItem="PyK-FO-APL" id="Y60-Ck-0RU">
+                                <segue destination="fex-9I-rwu" kind="popoverPresentation" identifier="select_camera_popover" popoverAnchorView="qbu-bG-uS0" id="Y60-Ck-0RU">
                                     <popoverArrowDirection key="popoverArrowDirection" up="YES"/>
                                 </segue>
                             </connections>
