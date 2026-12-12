@@ -9,6 +9,10 @@ class PanelGuidanceViewController: UIViewController {
     var surfaceColor: UIColor { theme.cellBackgroundColor() }
     var minimumPinnedBodyHeight: CGFloat { 36 }
 
+    func maximumHeight(in availableSize: CGSize) -> CGFloat {
+        max(1, availableSize.height - 48)
+    }
+
     let scrollView = UIScrollView()
     private let insets = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
     private let footerSpacing: CGFloat = 12
@@ -124,7 +128,7 @@ class PanelGuidanceViewController: UIViewController {
         ).height
         let footerSpace = footer?.superview === view ? footerHeight(fitting: fittingSize) + footerSpacing : 0
         let height = ceil(contentHeight + insets.top + insets.bottom + footerSpace)
-        let size = CGSize(width: width, height: min(height, max(1, availableSize.height - 48)))
+        let size = CGSize(width: width, height: min(height, maximumHeight(in: availableSize)))
         if preferredContentSize != size {
             preferredContentSize = size
         }

@@ -376,6 +376,154 @@ final class PluginUpdatesManagerTests: PrinterManagerTestCase {
         }
     }
 
+    func testPrinterPickerShowsTwoPrintersAndDashboardWithoutScrollingInLandscape() throws {
+        let activeID = try insertPrinter(defaultPrinter: true, hostname: "http://ender.example.invalid")
+        let alternateID = try insertPrinter(defaultPrinter: false, hostname: "http://192.0.2.10:5150")
+        let active = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: activeID) as? Printer)
+        let alternate = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: alternateID) as? Printer)
+        active.name = "Ender 3"
+        alternate.name = "MBP 16"
+        active.pluginsUpdateNextCheck = Date.distantFuture
+        alternate.pluginsUpdateNextCheck = Date.distantFuture
+        try persistentContainer.viewContext.save()
+
+        try withUpdatePanel { panel, navigation, tabs, _ in
+            waitUntil { panel.viewIfLoaded?.window != nil && panel.printerSelectButton?.isEnabled == true }
+            let window = try XCTUnwrap(panel.view.window)
+            let originalFrame = window.frame
+            let rotatedScene: Bool
+            if #available(iOS 16.0, *), UIDevice.current.userInterfaceIdiom == .phone, let scene = window.windowScene {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeLeft))
+                waitUntil { window.bounds.width > window.bounds.height }
+                rotatedScene = true
+            } else {
+                window.frame = CGRect(
+                    x: 0, y: 0,
+                    width: max(originalFrame.width, originalFrame.height),
+                    height: min(originalFrame.width, originalFrame.height)
+                )
+                rotatedScene = false
+            }
+            defer {
+                if rotatedScene, #available(iOS 16.0, *), let scene = window.windowScene {
+                    scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+                    waitUntil { window.bounds.height > window.bounds.width }
+                } else {
+                    window.frame = originalFrame
+                    window.layoutIfNeeded()
+                }
+            }
+            window.layoutIfNeeded()
+            navigation.navigationBar.layoutIfNeeded()
+
+            panel.performSegue(withIdentifier: "select_camera_popover", sender: panel.printerSelectButton)
+            let picker = try XCTUnwrap(
+                (panel.presentedViewController ?? navigation.presentedViewController ?? tabs.presentedViewController)
+                as? SelectDefaultPrinterViewController
+            )
+            waitUntil { picker.viewIfLoaded?.window != nil && !picker.isBeingPresented }
+            picker.view.layoutIfNeeded()
+
+            let navBarInWindow = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: window)
+            let pickerInWindow = picker.view.convert(picker.view.bounds, to: window)
+            let popover = try XCTUnwrap(picker.popoverPresentationController)
+            XCTAssertEqual(popover.arrowDirection, .up)
+            XCTAssertGreaterThanOrEqual(pickerInWindow.minY, navBarInWindow.maxY - 1,
+                                        "Landscape popover must stay below the navigation bar")
+            XCTAssertLessThan(pickerInWindow.minX, window.bounds.midX,
+                              "Landscape popover must stay anchored on the leading side under Printers")
+
+            let rows = picker.content.arrangedSubviews.compactMap { $0 as? UIButton }
+            XCTAssertEqual(rows.count, 2)
+            for row in rows {
+                let rowInScroll = row.convert(row.bounds, to: picker.scrollView)
+                XCTAssertTrue(picker.scrollView.bounds.insetBy(dx: -1, dy: -1).contains(rowInScroll),
+                              "Both printer rows must be fully visible without scrolling in landscape")
+            }
+            XCTAssertLessThanOrEqual(picker.scrollView.contentSize.height, picker.scrollView.bounds.height + 1,
+                                     "Two-printer picker should fit without scrolling in landscape")
+
+            let dashboard = try XCTUnwrap(picker.footer as? UIButton)
+            XCTAssertGreaterThanOrEqual(dashboard.bounds.height, 44)
+            XCTAssertTrue(picker.view.bounds.contains(dashboard.convert(dashboard.bounds, to: picker.view)))
+        }
+    }
+
+    func testLongPrinterListStaysBelowNavigationBarAndTruncatesLongURLs() throws {
+        let printers: [(String, String, Bool)] = [
+            ("Printer 1", "https://printer-one.example.invalid:5577", false),
+            ("Local Printer", "http://printer-local.example.invalid", false),
+            ("Workshop MK3", "https://workshop-mk3.example.invalid:5567", false),
+            ("Lab Pi", "http://lab-pi.example.invalid", false),
+            ("Virtual Printer", "http://192.0.2.10:5150", true),
+            ("Tunnel Printer A", "https://0123456789abcdef.tunnels.example.invalid", false),
+            ("Tunnel Printer B", "https://app-example-0123456789abcdef0123456789abcdef.example.invalid", false),
+        ] + (8...20).map { index in
+            ("Bench Printer \(index)", "https://bench-\(index).example.invalid", false)
+        }
+        for (name, hostname, isDefault) in printers {
+            let id = try insertPrinter(defaultPrinter: isDefault, hostname: hostname)
+            let printer = try XCTUnwrap(persistentContainer.viewContext.object(with: id) as? Printer)
+            printer.name = name
+            printer.pluginsUpdateNextCheck = Date.distantFuture
+        }
+        try persistentContainer.viewContext.save()
+
+        try withUpdatePanel { panel, navigation, tabs, _ in
+            waitUntil { panel.printerSelectButton?.isEnabled == true }
+            panel.performSegue(withIdentifier: "select_camera_popover", sender: panel.printerSelectButton)
+            let picker = try XCTUnwrap(
+                (panel.presentedViewController ?? navigation.presentedViewController ?? tabs.presentedViewController)
+                as? SelectDefaultPrinterViewController
+            )
+            waitUntil { picker.viewIfLoaded?.window != nil && !picker.isBeingPresented }
+            picker.view.layoutIfNeeded()
+
+            let window = try XCTUnwrap(picker.view.window)
+            let navBarInWindow = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: window)
+            let pickerInWindow = picker.view.convert(picker.view.bounds, to: window)
+            let popover = try XCTUnwrap(picker.popoverPresentationController)
+            XCTAssertEqual(popover.arrowDirection, .up)
+            XCTAssertGreaterThanOrEqual(pickerInWindow.minY, navBarInWindow.maxY - 1,
+                                        "Long printer popover must stay below the navigation bar")
+
+            // Verify dynamic anchor tracks localized title widths and respects horizontal safe-area insets.
+            let bar = navigation.navigationBar
+            let originalTitle = panel.printerSelectButton.title
+            defer {
+                panel.printerSelectButton.title = originalTitle
+                bar.layoutIfNeeded()
+            }
+            panel.printerSelectButton.title = "打印机"
+            bar.layoutIfNeeded()
+            let shortAnchor = panel.printerSelectPopoverAnchorRect(in: bar)
+            panel.printerSelectButton.title = "Spausdintuvai"
+            bar.layoutIfNeeded()
+            let longAnchor = panel.printerSelectPopoverAnchorRect(in: bar)
+            XCTAssertGreaterThan(longAnchor.midX, shortAnchor.midX,
+                                 "Anchor X should shift with longer localized button titles")
+            XCTAssertGreaterThanOrEqual(shortAnchor.midX, bar.safeAreaLayoutGuide.layoutFrame.minX)
+
+            XCTAssertGreaterThan(picker.scrollView.contentSize.height, picker.scrollView.bounds.height,
+                                 "20-printer popover should scroll cleanly inside its capped height on both iPhone and iPad")
+
+            let dashboard = try XCTUnwrap(picker.footer as? UIButton)
+            XCTAssertGreaterThanOrEqual(dashboard.bounds.height, 44)
+            XCTAssertTrue(picker.view.bounds.contains(dashboard.convert(dashboard.bounds, to: picker.view)))
+
+            let rows = picker.content.arrangedSubviews.compactMap { $0 as? UIButton }
+            XCTAssertEqual(rows.count, printers.count)
+            for row in rows {
+                let container = try XCTUnwrap(row.subviews.compactMap { $0 as? UIStackView }.last)
+                let labels = try XCTUnwrap(container.arrangedSubviews.first as? UIStackView)
+                let address = try XCTUnwrap(labels.arrangedSubviews.last as? UILabel)
+                XCTAssertEqual(address.numberOfLines, 1)
+                XCTAssertEqual(address.lineBreakMode, .byTruncatingMiddle)
+                XCTAssertLessThanOrEqual(address.bounds.height, address.font.lineHeight * 1.35)
+            }
+        }
+    }
+
     private func withUpdatePanel(
         holdInitialResponse: Bool = false,
         _ test: (PanelViewController, UINavigationController, UITabBarController, SpyPluginUpdatesOctoPrintClient) throws -> Void
