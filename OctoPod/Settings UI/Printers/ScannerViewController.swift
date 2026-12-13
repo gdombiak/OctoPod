@@ -51,8 +51,11 @@ class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDel
     }
     
     func failed() {
-        let ac = UIAlertController(title: "Scanning not supported", message: "Your device does not support scanning a code from an item. Please use a device with a camera.", preferredStyle: .alert)
-        ac.addAction(UIAlertAction(title: "OK", style: .default))
+        let title = NSLocalizedString("Scanning not supported", comment: "QR scanner unavailable alert title")
+        let message = NSLocalizedString("Your device does not support scanning a code from an item. Please use a device with a camera.",
+                                        comment: "QR scanner unavailable alert message")
+        let ac = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: NSLocalizedString("OK", comment: "Acknowledge the scanner alert"), style: .default))
         present(ac, animated: true)
         captureSession = nil
     }

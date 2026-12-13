@@ -434,7 +434,7 @@
 "Job" = "工作";
 
 /* No comment provided by engineer. */
-"Layer" = "层数";
+"Layer" = "层";
 
 /* No comment provided by engineer. */
 "Learn More" = "了解更多";
@@ -476,7 +476,7 @@
 "Next" = "下一页";
 
 /* (No Comment) */
-"No" = "没有";
+"No" = "否";
 
 /* No camera was found */
 "No camera" = "没有摄像头";
@@ -827,5 +827,34 @@
 "Default" = "默认";
 "Custom" = "自定义";
 "Proceed" = "继续";
-"Upload to OctoPrint" = "上传至OctoPrint";
-"Upload to SD Card (root)" = "上传至SD卡（Root）";
+"Upload to OctoPrint" = "上传到 OctoPrint";
+"Upload to SD Card (root)" = "上传到 SD 卡根目录";
+
+/* Printer setup */
+"Enter a printer name before saving." = "请先输入打印机名称，再保存。";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before saving." = "打印机 URL 无效。请先输入有效的 HTTP 或 HTTPS 地址，再保存。";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint." = "打印机 URL 无效。请先输入有效的 HTTP 或 HTTPS 地址，再打开 OctoPrint。";
+"Invalid printer URL. Update the printer address in Settings." = "打印机 URL 无效。请在设置中更新打印机地址。";
+
+/* Printer request diagnostics */
+"The request was redirected to a different HTTP method, so its outcome is unknown." = "请求被重定向，HTTP 方法随之更改。无法确认请求结果。";
+"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "OctoPrint 未返回 OctoLight 的状态，无法确认照明状态是否已更改。";
+"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "照明指令被重定向，HTTP 方法随之更改。无法确认照明状态是否已更改。请使用打印机重定向后的 URL。";
+
+/* Saved data recovery */
+"OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings." = "OctoPod 无法打开已保存的数据。数据未被删除。请重新启动应用，或检查设备的存储空间和访问权限。";
+
+/* Printer sync reset */
+"Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?" = "应用中保存的打印机将被删除，并替换为 iCloud 中保存的打印机。要继续吗？";
+"Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?" = "iCloud 中保存的打印机将被删除，并替换为应用中保存的打印机。要继续吗？";
+"Reset" = "重置";
+"Operation finished" = "操作已完成";
+"Operation found errors. Go to activity log for more information" = "操作中出现错误。请查看活动日志了解详情。";
+
+/* QR scanner */
+"Scanning not supported" = "不支持扫描";
+"Your device does not support scanning a code from an item. Please use a device with a camera." = "此设备无法扫描二维码。请使用配备摄像头的设备。";
+"OK" = "确定";
+
+/* VoiceOver action for the printer light on Apple TV */
+"Toggle light" = "开关照明";

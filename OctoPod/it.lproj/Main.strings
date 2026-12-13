@@ -677,7 +677,7 @@
 "NDf-j6-3Gw.normalTitle" = "Cambia porta";
 
 /* Class = "UILabel"; text = "Layer"; ObjectID = "Ndq-Hl-4qe"; */
-"Ndq-Hl-4qe.text" = "Layer";
+"Ndq-Hl-4qe.text" = "Strato";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "NjN-EQ-atg"; */
 "NjN-EQ-atg.text" = "Label";
@@ -1001,7 +1001,7 @@
 "Uc6-ok-eNN.placeholder" = "Layer";
 
 /* Class = "UILabel"; text = "Layer"; ObjectID = "UcJ-hU-xU2"; */
-"UcJ-hU-xU2.text" = "Layer";
+"UcJ-hU-xU2.text" = "Strato";
 
 /* Class = "UILabel"; text = "Title"; ObjectID = "ug1-TR-XyB"; */
 "ug1-TR-XyB.text" = "Title";
