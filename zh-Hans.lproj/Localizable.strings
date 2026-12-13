@@ -470,7 +470,7 @@
 "Move" = "移动";
 
 /* No comment provided by engineer. */
-"New Apple TV app is now available" = "新的苹果电视应用程序现已推出";
+"OctoPod is also available on Apple TV." = "Apple TV 上也可以使用 OctoPod。";
 
 /* No comment provided by engineer. */
 "Next" = "下一页";
@@ -819,3 +819,13 @@
 
 "Notify at Layer" = "到达指定层时通知";
 "Add Layer" = "添加层";
+
+"No timelapses yet" = "暂无延时摄影录像";
+"Upload File" = "上传文件";
+"Speed" = "速度";
+"Speed value" = "速度值";
+"Default" = "默认";
+"Custom" = "自定义";
+"Proceed" = "继续";
+"Upload to OctoPrint" = "上传至OctoPrint";
+"Upload to SD Card (root)" = "上传至SD卡（Root）";

@@ -1,85 +1,98 @@
 import UIKit
 import UniformTypeIdentifiers
 
-// Ask user if they want to upload file to SD card of current folder
-class FileUploadViewController: ThemedStaticUITableViewController, UIDocumentPickerDelegate {
-    
-    let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
-    let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
-    let cloudFilesManager: CloudFilesManager = { return (UIApplication.shared.delegate as! AppDelegate).cloudFilesManager }()
+final class FileUploadViewController: PanelGuidanceViewController, UIDocumentPickerDelegate {
 
-    @IBOutlet weak var uploadOctoPrintLabel: UILabel!
-    
-    @IBOutlet weak var sdCardCell: UITableViewCell!
-    @IBOutlet weak var sdCardLabel: UILabel!
-    
-    @IBOutlet weak var uploadingOctoPrintImage: UIImageView!
-    @IBOutlet weak var uploadingSDCardImage: UIImageView!
-    
-    var currentFolder: PrintFile? // Folder that user is browsing. If nil then this is root folder. This folder is used only when uploading to OctoPrint (not SD Card)
-    var selectedLocation: CloudFilesManager.Location? // Track where user selected to upload file (OctoPrint or SD Card)
-    var uploaded: Bool = false  // Track if file was successfully uploaded (to OctoPrint or SD Card)
+    private lazy var printerManager = (UIApplication.shared.delegate as! AppDelegate).printerManager
+    private lazy var octoprintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
+    private lazy var cloudFilesManager = (UIApplication.shared.delegate as! AppDelegate).cloudFilesManager
+
+    private(set) var currentFolder: PrintFile?
+    private(set) var selectedLocation: CloudFilesManager.Location?
+    private(set) var uploaded = false
+
+    let octoPrintButton = UIButton(type: .system)
+    let sdCardButton = UIButton(type: .system)
+    private var isUploading = false
+
+    override var surfaceColor: UIColor { theme.backgroundColor() }
+
+    func prepareToPresent(from presenter: UIViewController, in folder: PrintFile?) {
+        currentFolder = folder
+        if #available(iOS 26.0, *),
+           let bar = presenter.navigationController?.navigationBar,
+           let popover = popoverPresentationController {
+            popover.sourceItem = nil
+            popover.sourceView = bar
+            popover.sourceRect = Self.anchorRect(in: bar)
+            popover.permittedArrowDirections = .up
+        }
+        prepareToPresent(from: presenter)
+    }
+
+    static func anchorRect(in bar: UINavigationBar) -> CGRect {
+        bar.layoutIfNeeded()
+        let layoutFrame = bar.safeAreaLayoutGuide.layoutFrame
+        let safeFrame = layoutFrame.width > 1 ? layoutFrame : bar.bounds
+        let offset = min(36, safeFrame.width / 2)
+        let x = bar.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            ? safeFrame.minX + offset : safeFrame.maxX - offset
+        return CGRect(x: x, y: bar.bounds.maxY - 1, width: 1, height: 1)
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        let heading = makeLabel(NSLocalizedString("Upload File", comment: "Upload destination popover title"), style: .headline)
+        heading.accessibilityTraits.insert(.header)
+        let header = UIStackView(arrangedSubviews: [iconBadge("square.and.arrow.up"), heading])
+        header.alignment = .center
+        header.spacing = 10
+        content.addArrangedSubview(header)
+
+        for button in [octoPrintButton, sdCardButton] {
+            button.contentHorizontalAlignment = .leading
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            content.addArrangedSubview(button)
+        }
+        octoPrintButton.addAction(UIAction { [weak self] _ in self?.chooseLocation(.OctoPrint) }, for: .touchUpInside)
+        sdCardButton.addAction(UIAction { [weak self] _ in self?.chooseLocation(.SDCard) }, for: .touchUpInside)
+        configureButtons()
+        updateButtons()
     }
 
-    override func didReceiveMemoryWarning() {
-        super.didReceiveMemoryWarning()
-        // Dispose of any resources that can be recreated.
-    }
-    
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        // Hide uploading labels
-        uploadingOctoPrintImage.isHidden = true
-        uploadingSDCardImage.isHidden = true
-
-        // Theme color of labels
-        let theme = Theme.currentTheme()
-        uploadOctoPrintLabel.textColor = theme.labelColor()
-        sdCardLabel.textColor = theme.labelColor()
-        // Set background color of popover and its arrow
-        self.popoverPresentationController?.backgroundColor = theme.backgroundColor()
-
-        // Clean up any previous selection
         uploaded = false
-        
-        // Disable upload to SD Card by default
-        sdCardLabel.isEnabled = false
-        sdCardCell.selectionStyle = .none
-        if let printer = printerManager.getDefaultPrinter(), let printeState = octoprintClient.lastKnownState {
-            // Enable SD Card option only if printer has SD Card and is not printing
-            let sdUsable = printer.sdSupport && printeState.printing != true && printeState.closedOrError == false
-            sdCardLabel.isEnabled = sdUsable
-            sdCardCell.selectionStyle = sdUsable ? .default : .none
-        }
-    }
-    
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        // Adjust popover size to table size
-        self.preferredContentSize.height = tableView.contentSize.height
-    }
-    
-    override func tableView(_ tableView: UITableView, willSelectRowAt indexPath: IndexPath) -> IndexPath? {
-        if let cell = tableView.cellForRow(at: indexPath) {
-            if cell.selectionStyle != .none {
-                return indexPath
-            }
-        }
-        return nil
+        updateButtons()
     }
 
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        if indexPath.row == 0 {
-            // User selected to upload to current folder
-            selectedLocation = CloudFilesManager.Location.OctoPrint
-        } else {
-            // User selected to upload to SD Card
-            selectedLocation = CloudFilesManager.Location.SDCard
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if isViewLoaded, previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            configureButtons()
+            updateButtons()
         }
-        // Present window with iCloud files so user can select
+    }
+
+    private func configureButtons() {
+        configureActionButton(octoPrintButton, title: NSLocalizedString("Upload to OctoPrint", comment: ""),
+                              image: UIImage(systemName: "folder"))
+        configureActionButton(sdCardButton, title: NSLocalizedString("Upload to SD Card (root)", comment: ""),
+                              image: UIImage(systemName: "sdcard"))
+    }
+
+    private func updateButtons() {
+        octoPrintButton.isEnabled = !isUploading
+        let supportsSD = printerManager?.getDefaultPrinter()?.sdSupport == true
+        let state = octoprintClient.lastKnownState
+        sdCardButton.isEnabled = !isUploading && supportsSD && state?.printing != true && state?.closedOrError == false
+        octoPrintButton.configuration?.showsActivityIndicator = isUploading && selectedLocation == .OctoPrint
+        sdCardButton.configuration?.showsActivityIndicator = isUploading && selectedLocation == .SDCard
+    }
+
+    private func chooseLocation(_ location: CloudFilesManager.Location) {
+        selectedLocation = location
         selectFileToUpload()
     }
 
@@ -98,64 +111,58 @@ class FileUploadViewController: ThemedStaticUITableViewController, UIDocumentPic
     // MARK: - Private functions
     
     fileprivate func processFile(url: URL) {
+        guard let selectedLocation, !isUploading else { return }
         let isSecured = url.startAccessingSecurityScopedResource() == true
-        guard let fileData = try? Data(contentsOf: url) else {
+        let fileData = try? Data(contentsOf: url)
+        if isSecured {
+            url.stopAccessingSecurityScopedResource()
+        }
+        guard let fileData else {
             showAlert(NSLocalizedString("Warning", comment: ""), message: NSLocalizedString("Failed to read file from iCloud", comment: ""), done: nil)
             return
         }
         
-        if isSecured {
-            url.stopAccessingSecurityScopedResource()
-        }
-        
+        isUploading = true
+        updateButtons()
         let callback = { (uploaded: Bool, error: Error?, response: HTTPURLResponse) in
-            // Update whether file was successfully uploaded or not
-            self.uploaded = uploaded
-            if uploaded {
-                // Go back to previous screen
-                DispatchQueue.main.async {
-                    self.uploadingOctoPrintImage.layer.removeAllAnimations()
-                    self.uploadingSDCardImage.layer.removeAllAnimations()
+            DispatchQueue.main.async {
+                self.isUploading = false
+                self.uploaded = uploaded
+                self.updateButtons()
+                if uploaded {
                     self.performSegue(withIdentifier: "backFromUploadFile", sender: self)
+                    return
                 }
-            } else if response.statusCode == 400 {
-                self.showAlert(NSLocalizedString("Upload failed", comment: ""), message: NSLocalizedString("Invalid file type", comment: ""), done: {
-                    self.dismiss(animated: false, completion: nil)
-                })
-            } else if response.statusCode == 404 {
-                self.showAlert(NSLocalizedString("Upload failed", comment: ""), message: NSLocalizedString("Location no longer valid. Refresh files", comment: ""), done: {
-                    self.dismiss(animated: false, completion: nil)
-                })
-            } else if response.statusCode == 409 {
-                self.showAlert(NSLocalizedString("Upload failed", comment: ""), message: NSLocalizedString("Cannot replace file that is being printed or printer is busy", comment: ""), done: {
-                    self.dismiss(animated: false, completion: nil)
-                })
-            } else if let e = error {
-                self.showAlert(NSLocalizedString("Upload failed", comment: ""), message: e.localizedDescription, done: {
-                    self.dismiss(animated: false, completion: nil)
-                })
-            } else {
-                self.showAlert(NSLocalizedString("Upload failed", comment: ""), message: NSLocalizedString("Failed to upload file", comment: ""), done: {
+
+                let message: String
+                switch response.statusCode {
+                case 400:
+                    message = NSLocalizedString("Invalid file type", comment: "")
+                case 404:
+                    message = NSLocalizedString("Location no longer valid. Refresh files", comment: "")
+                case 409:
+                    message = NSLocalizedString("Cannot replace file that is being printed or printer is busy", comment: "")
+                default:
+                    message = error?.localizedDescription ?? NSLocalizedString("Failed to upload file", comment: "")
+                }
+                self.showAlert(NSLocalizedString("Upload failed", comment: ""), message: message, done: {
                     self.dismiss(animated: false, completion: nil)
                 })
             }
         }
-        
-        if selectedLocation == CloudFilesManager.Location.OctoPrint {
-            DispatchQueue.main.async {
-                self.animateUploading(image: self.uploadingOctoPrintImage)
-            }
-            octoprintClient.uploadFileToOctoPrint(folder: currentFolder, filename: url.lastPathComponent, fileContent: fileData, callback: callback)
-        } else {
-            DispatchQueue.main.async {
-                self.animateUploading(image: self.uploadingSDCardImage)
-            }
-            octoprintClient.uploadFileToSDCard(filename: url.lastPathComponent, fileContent: fileData, callback: callback)
+
+        switch selectedLocation {
+        case .OctoPrint:
+            octoprintClient.uploadFileToOctoPrint(folder: currentFolder, filename: url.lastPathComponent,
+                                                 fileContent: fileData, callback: callback)
+        case .SDCard:
+            octoprintClient.uploadFileToSDCard(filename: url.lastPathComponent,
+                                               fileContent: fileData, callback: callback)
         }
     }
-    
+
     fileprivate func selectFileToUpload() {
-        if let _ = cloudFilesManager.containerUrl {
+        if cloudFilesManager.containerUrl != nil {
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: false)
             picker.delegate = self
             picker.modalPresentationStyle = .fullScreen
@@ -163,15 +170,6 @@ class FileUploadViewController: ThemedStaticUITableViewController, UIDocumentPic
         } else {
             showAlert(NSLocalizedString("Warning", comment: ""), message: NSLocalizedString("Enable iCloud under iOS Settings to use this feature", comment: ""), done: nil)
         }
-    }
-    
-    fileprivate func animateUploading(image: UIImageView) {
-        // Make label visible
-        image.isHidden = false
-        // Start animating the label
-        UIView.animate(withDuration: 0.7, delay: 0.5, options: [.repeat, .autoreverse], animations: {
-            image.alpha = 0
-        }, completion: nil)
     }
     
     fileprivate func showAlert(_ title: String, message: String, done: (() -> Void)?) {

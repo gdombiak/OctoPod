@@ -22,14 +22,14 @@ final class NotRefreshingReasonViewController: PanelGuidanceViewController {
         content.addArrangedSubview(header)
         content.addArrangedSubview(makeLabel(reason, style: .body))
 
-        configureDismissButton(dismissButton, title: NSLocalizedString("Dismiss", comment: ""))
+        configureActionButton(dismissButton, title: NSLocalizedString("Dismiss", comment: ""))
         dismissButton.addTarget(self, action: #selector(dismissTapped), for: .primaryActionTriggered)
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         if isViewLoaded, previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
-            configureDismissButton(dismissButton, title: NSLocalizedString("Dismiss", comment: ""))
+            configureActionButton(dismissButton, title: NSLocalizedString("Dismiss", comment: ""))
         }
     }
 

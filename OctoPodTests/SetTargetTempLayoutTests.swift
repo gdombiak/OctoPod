@@ -164,6 +164,20 @@ final class SetTargetTempLayoutTests: PrinterManagerTestCase {
         XCTAssertEqual(vc.preferredContentSize.height, fullSize.height, accuracy: 1)
     }
 
+    func testCompactTemperaturePopoverPinsBothActionsWhenInputFits() throws {
+        let vc = try makeTemperaturePopover(scope: .tool0)
+        host(vc, size: CGSize(width: 375, height: 700))
+        applyContentSizeCategory(.large, to: vc)
+        let size = try fitPopover(vc)
+        vc.view.frame.size = CGSize(width: size.width, height: 160)
+        vc.view.layoutIfNeeded()
+
+        let footer = try XCTUnwrap(vc.footer)
+        XCTAssertTrue(footer.superview === vc.view)
+        XCTAssertTrue(vc.view.bounds.contains(footer.frame))
+        XCTAssertGreaterThanOrEqual(vc.scrollView.bounds.height, vc.targetTempField.bounds.height + 12)
+    }
+
     func testConstrainedHeightKeepsTemperatureEntryAndBothActionsReachable() throws {
         let vc = try makeTemperaturePopover(scope: .bed)
         host(vc, size: CGSize(width: 375, height: 700))
@@ -320,6 +334,12 @@ final class SetTargetTempLayoutTests: PrinterManagerTestCase {
     }
 
     func testTemperaturePopoverUnwindsToTheCorrectPrinterCommand() throws {
+        let appDelegate = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let previousPrinterManager = appDelegate.printerManager
+        // Storyboard popovers resolve their presets through the app delegate.
+        appDelegate.printerManager = printerManager
+        defer { appDelegate.printerManager = previousPrinterManager }
+
         let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PanelViewController.self))
         let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
         let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)

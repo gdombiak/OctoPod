@@ -120,9 +120,9 @@ final class SectionCardRowBackground: UIView {
     static func apply(to cell: UITableViewCell, in tableView: UITableView, firstRow: Bool, lastRow: Bool) {
         cell.backgroundColor = .clear
         let theme = Theme.currentTheme()
-        let safeFrame = cell.convert(tableView.safeAreaLayoutGuide.layoutFrame, from: tableView)
-        let insets = UIEdgeInsets(top: 0, left: max(0, safeFrame.minX - cell.bounds.minX),
-                                  bottom: 0, right: max(0, cell.bounds.maxX - safeFrame.maxX))
+        // UIKit can translate the cell while a swipe action is open.
+        let safeArea = tableView.safeAreaInsets
+        let insets = UIEdgeInsets(top: 0, left: safeArea.left, bottom: 0, right: safeArea.right)
         let background = cell.backgroundView as? SectionCardRowBackground ?? SectionCardRowBackground()
         background.configure(fill: theme.cellBackgroundColor(), separator: theme.separatorColor(),
                              firstRow: firstRow, lastRow: lastRow, insets: insets)

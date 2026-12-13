@@ -631,6 +631,8 @@ class OctoPrintRESTClient {
                 }
                 completion(data, error)
             }
+        } else {
+            completion(nil, URLError(.notConnectedToInternet))
         }
     }
 

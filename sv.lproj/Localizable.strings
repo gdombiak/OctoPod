@@ -470,7 +470,7 @@
 "Move" = "Flytta";
 
 /* No comment provided by engineer. */
-"New Apple TV app is now available" = "Ny Apple TV-app finns nu tillgänglig";
+"OctoPod is also available on Apple TV." = "OctoPod finns även på Apple TV.";
 
 /* No comment provided by engineer. */
 "Next" = "Nästa";
@@ -819,3 +819,13 @@
 
 "Notify at Layer" = "Meddela vid lager";
 "Add Layer" = "Lägg till lager";
+
+"No timelapses yet" = "Inga timelapse-inspelningar ännu";
+"Upload File" = "Ladda upp fil";
+"Speed" = "Hastighet";
+"Speed value" = "Hastighetsvärde";
+"Default" = "Standard";
+"Custom" = "Anpassad";
+"Proceed" = "Fortsätt";
+"Upload to OctoPrint" = "Ladda upp till OctoPrint";
+"Upload to SD Card (root)" = "Ladda upp till SD-kort (root)";

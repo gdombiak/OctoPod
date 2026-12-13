@@ -4,9 +4,6 @@
 /* Class = "UIViewController"; title = "Printers"; ObjectID = "0Ma-Ce-Fmq"; */
 "0Ma-Ce-Fmq.title" = "Imprimantes";
 
-/* Class = "UILabel"; text = "Title"; ObjectID = "0RF-vn-WtE"; */
-"0RF-vn-WtE.text" = "Title";
-
 /* Class = "UILabel"; text = "Include in Dashboard"; ObjectID = "1dd-tF-khE"; */
 "1dd-tF-khE.text" = "Ajouter au tableau de bord";
 
@@ -61,9 +58,6 @@
 /* Class = "UILabel"; text = "Label"; ObjectID = "3q7-q0-qYG"; */
 "3q7-q0-qYG.text" = "Label";
 
-/* Class = "UITableViewSection"; headerTitle = "Speed"; ObjectID = "3tm-V0-9Gl"; */
-"3tm-V0-9Gl.headerTitle" = "Vitesse";
-
 /* Class = "UISegmentedControl"; 4bm-la-U47.segmentTitles[0] = "ABC"; ObjectID = "4bm-la-U47"; */
 "4bm-la-U47.segmentTitles[0]" = "ABC";
 
@@ -78,9 +72,6 @@
 
 /* Class = "UILabel"; text = "Certificate validation"; ObjectID = "4Kd-tY-8l3"; */
 "4Kd-tY-8l3.text" = "Validation par certificat";
-
-/* Class = "UITextField"; placeholder = "Speed value"; ObjectID = "4Lh-Q8-wxW"; */
-"4Lh-Q8-wxW.placeholder" = "Vitesse";
 
 /* Class = "UITableViewSection"; headerTitle = "BLTouch"; ObjectID = "4LI-ea-uZQ"; */
 "4LI-ea-uZQ.headerTitle" = "BLTouch";
@@ -364,9 +355,6 @@
 /* Class = "UILabel"; text = "#"; ObjectID = "eLm-a6-WEc"; */
 "eLm-a6-WEc.text" = "#";
 
-/* Class = "UIButton"; normalTitle = "Proceed"; ObjectID = "erX-tJ-GVo"; */
-"erX-tJ-GVo.normalTitle" = "Valider";
-
 /* Class = "UILabel"; text = "Progress"; ObjectID = "ESw-zm-5bN"; */
 "ESw-zm-5bN.text" = "Progression";
 
@@ -385,8 +373,8 @@
 /* Class = "UITableViewSection"; headerTitle = "Lock Mode"; ObjectID = "eXf-GR-uL9"; */
 "eXf-GR-uL9.headerTitle" = "Verrouillage en lecture seule";
 
-/* Class = "UILabel"; text = "Pinch = Zoom in"; ObjectID = "F9k-aC-isg"; */
-"F9k-aC-isg.text" = "(Pincer pour zoomer)";
+/* Class = "UILabel"; text = "Pinch to zoom"; ObjectID = "F9k-aC-isg"; */
+"F9k-aC-isg.text" = "Pincez pour zoomer";
 
 /* Class = "UILabel"; text = "Detail"; ObjectID = "Fbe-op-Ixc"; */
 "Fbe-op-Ixc.text" = "Detail";
@@ -511,14 +499,11 @@
 /* Class = "UILabel"; text = "Palette 2 - Max Variation"; ObjectID = "HJ0-c2-UaT"; */
 "HJ0-c2-UaT.text" = "Palette 2 - Variation Max";
 
-/* Class = "UILabel"; text = "Upload to SD Card (root)"; ObjectID = "hrr-SZ-62l"; */
-"hrr-SZ-62l.text" = "Télécharger sur la carte SD";
-
 /* Class = "UILabel"; text = "Min"; ObjectID = "ht4-c2-fkC"; */
 "ht4-c2-fkC.text" = "Min";
 
-/* Class = "UILabel"; text = "Tip: Click to set temperature"; ObjectID = "HUF-Dw-M7F"; */
-"HUF-Dw-M7F.text" = "Astuce : Cliquer pour régler la température";
+/* Class = "UILabel"; text = "Tap the pencil to set a temperature."; ObjectID = "HUF-Dw-M7F"; */
+"HUF-Dw-M7F.text" = "Touchez le crayon pour régler la température.";
 
 /* Class = "UIButton"; normalTitle = "Ignore"; ObjectID = "hUL-Ws-ypB"; */
 "hUL-Ws-ypB.normalTitle" = "Ignorer";
@@ -613,9 +598,6 @@
 /* Class = "UILabel"; text = "Include in Dashboard"; ObjectID = "KC4-pP-rEh"; */
 "KC4-pP-rEh.text" = "Ajouter au tableau de bord";
 
-/* Class = "UILabel"; text = "Detail"; ObjectID = "kdJ-8e-1mO"; */
-"kdJ-8e-1mO.text" = "Detail";
-
 /* Class = "UILabel"; text = "0 C"; ObjectID = "kGY-Bn-Qcb"; */
 "kGY-Bn-Qcb.text" = "0 C";
 
@@ -655,8 +637,8 @@
 /* Class = "UIButton"; normalTitle = "Button"; ObjectID = "LXd-FZ-M0G"; */
 "LXd-FZ-M0G.normalTitle" = "Button";
 
-/* Class = "UILabel"; text = "Tip: Swipe to switch between printers"; ObjectID = "lyc-MY-uT5"; */
-"lyc-MY-uT5.text" = "Astuce : Glisser pour changer d’imprimante";
+/* Class = "UILabel"; text = "Swipe the printer name to switch printers."; ObjectID = "lyc-MY-uT5"; */
+"lyc-MY-uT5.text" = "Balayez le nom de l’imprimante pour changer d’imprimante.";
 
 /* Class = "UILabel"; text = "Light"; ObjectID = "MA6-Ay-j7Q"; */
 "MA6-Ay-j7Q.text" = "Clair";
@@ -673,8 +655,8 @@
 /* Class = "UILabel"; text = "Lock read-only mode"; ObjectID = "mqw-ve-Eec"; */
 "mqw-ve-Eec.text" = "Verrouiller";
 
-/* Class = "UILabel"; text = "Tap = Full Screen"; ObjectID = "MT2-fR-HJD"; */
-"MT2-fR-HJD.text" = "Tap = Plein écran";
+/* Class = "UILabel"; text = "Tap for full screen"; ObjectID = "MT2-fR-HJD"; */
+"MT2-fR-HJD.text" = "Touchez pour passer en plein écran";
 
 /* Class = "UINavigationItem"; title = "Printers"; ObjectID = "MtO-Hr-2b2"; */
 "MtO-Hr-2b2.title" = "Imprimantes";
@@ -766,8 +748,8 @@
 /* Class = "UITableViewSection"; headerTitle = "Print"; ObjectID = "Ow4-Mf-iWF"; */
 "Ow4-Mf-iWF.headerTitle" = "Imprimer";
 
-/* Class = "UILabel"; text = "Tap = Full Screen"; ObjectID = "owv-oi-R6e"; */
-"owv-oi-R6e.text" = "Tap = Plein écran";
+/* Class = "UILabel"; text = "Tap for full screen"; ObjectID = "owv-oi-R6e"; */
+"owv-oi-R6e.text" = "Touchez pour passer en plein écran";
 
 /* Class = "UIButton"; normalTitle = "Delete shortcuts"; ObjectID = "oZE-yh-Myr"; */
 "oZE-yh-Myr.normalTitle" = "Supprimer le raccourci";
@@ -811,8 +793,8 @@
 /* Class = "UIButton"; normalTitle = "Retract"; ObjectID = "Q2b-xf-a3O"; */
 "Q2b-xf-a3O.normalTitle" = "Retract.";
 
-/* Class = "UILabel"; text = "Pinch = Zoom in"; ObjectID = "q4H-Sg-7Zd"; */
-"q4H-Sg-7Zd.text" = "(Pincer pour zoomer)";
+/* Class = "UILabel"; text = "Pinch to zoom"; ObjectID = "q4H-Sg-7Zd"; */
+"q4H-Sg-7Zd.text" = "Pincez pour zoomer";
 
 /* Class = "UILabel"; text = "60.0 C"; ObjectID = "QaJ-LN-zeT"; */
 "QaJ-LN-zeT.text" = "60.0 C";
@@ -1093,12 +1075,6 @@
 /* Class = "UILabel"; text = "Label"; ObjectID = "W0K-Js-tt5"; */
 "W0K-Js-tt5.text" = "Label";
 
-/* Class = "UISegmentedControl"; W0X-ef-NWv.segmentTitles[0] = "Default"; ObjectID = "W0X-ef-NWv"; */
-"W0X-ef-NWv.segmentTitles[0]" = "Par défaut";
-
-/* Class = "UISegmentedControl"; W0X-ef-NWv.segmentTitles[1] = "Custom"; ObjectID = "W0X-ef-NWv"; */
-"W0X-ef-NWv.segmentTitles[1]" = "Personnalisée";
-
 /* Class = "UIButton"; normalTitle = "Button"; ObjectID = "w4s-Ud-7Zm"; */
 "w4s-Ud-7Zm.normalTitle" = "Bouton";
 
@@ -1186,8 +1162,8 @@
 /* Class = "UILabel"; text = "0 C"; ObjectID = "ywI-EB-V2L"; */
 "ywI-EB-V2L.text" = "0 C";
 
-/* Class = "UILabel"; text = "Tap = Full Screen"; ObjectID = "Z0q-nd-Sbc"; */
-"Z0q-nd-Sbc.text" = "Tap = Plein écran";
+/* Class = "UILabel"; text = "Tap for full screen"; ObjectID = "Z0q-nd-Sbc"; */
+"Z0q-nd-Sbc.text" = "Touchez pour passer en plein écran";
 
 /* Class = "UILabel"; text = "Extruder 4"; ObjectID = "z2y-Yi-bgx"; */
 "z2y-Yi-bgx.text" = "Extrudeur 4";
@@ -1225,17 +1201,14 @@
 /* Class = "UILabel"; text = "Prompt Extrude Speed"; ObjectID = "zH4-HC-We7"; */
 "zH4-HC-We7.text" = "Saisie vitesse d’extrusion";
 
-/* Class = "UILabel"; text = "Pinch = Zoom in"; ObjectID = "zhG-D6-Cgg"; */
-"zhG-D6-Cgg.text" = "(Pincer pour zoomer)";
+/* Class = "UILabel"; text = "Pinch to zoom"; ObjectID = "zhG-D6-Cgg"; */
+"zhG-D6-Cgg.text" = "Pincez pour zoomer";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "Zhk-cN-7C9"; */
 "Zhk-cN-7C9.text" = "Label";
 
 /* Class = "UILabel"; text = "/"; ObjectID = "zij-F2-lS7"; */
 "zij-F2-lS7.text" = "/";
-
-/* Class = "UILabel"; text = "Upload to OctoPrint"; ObjectID = "Ziq-bR-QIe"; */
-"Ziq-bR-QIe.text" = "Télécharger sur OctoPrint";
 
 /* Class = "UITabBarItem"; title = "Panel"; ObjectID = "zqn-zS-suB"; */
 "zqn-zS-suB.title" = "Impression";

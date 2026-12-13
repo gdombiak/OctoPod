@@ -1,85 +1,144 @@
 import UIKit
 
-class ExtrudeSpeedViewController: ThemedStaticUITableViewController {
+final class ExtrudeSpeedViewController: PanelGuidanceViewController {
 
-    @IBOutlet weak var speedChoiceControl: UISegmentedControl!
-    @IBOutlet weak var customSpeedField: UITextField!
-    @IBOutlet weak var proceedButton: UIButton!
-    
-    var onCompletion: ((Int?) -> Void)!
-    
+    let defaultButton = UIButton(type: .system)
+    let customButton = UIButton(type: .system)
+    let customSpeedField = UITextField()
+    let proceedButton = UIButton(type: .system)
+    var onCompletion: ((Int?) -> Void)?
+
+    private let speedChoices = UIStackView()
+    private var usesCustomSpeed = false
+
+    override var footer: UIView? { proceedButton }
+    override var minimumPinnedBodyHeight: CGFloat {
+        // The heading and speed choices can scroll while the number pad is open.
+        // Keep Proceed pinned whenever the scroll view can still show the input.
+        max(44, customSpeedField.font?.lineHeight ?? 0) + 12
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
-    }
-    
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
 
-        // Set background color of popover and its arrow based on current theme
-        let theme = Theme.currentTheme()
-        self.popoverPresentationController?.backgroundColor = theme.backgroundColor()
+        let heading = makeLabel(NSLocalizedString("Speed", comment: "Extrude or retract speed"), style: .headline)
+        heading.accessibilityTraits.insert(.header)
+        let header = UIStackView(arrangedSubviews: [iconBadge("speedometer"), heading])
+        header.alignment = .center
+        header.spacing = 10
+        content.addArrangedSubview(header)
+
+        speedChoices.distribution = .fillEqually
+        speedChoices.spacing = 8
+        for button in [defaultButton, customButton] {
+            speedChoices.addArrangedSubview(button)
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        }
+        content.addArrangedSubview(speedChoices)
+
+        let fieldLabel = makeLabel(NSLocalizedString("Speed value", comment: "Custom extrusion speed"), style: .subheadline)
+        fieldLabel.isAccessibilityElement = false
+        customSpeedField.accessibilityLabel = fieldLabel.text
+        customSpeedField.font = .preferredFont(forTextStyle: .title2)
+        customSpeedField.adjustsFontForContentSizeCategory = true
+        customSpeedField.textColor = theme.primaryContentColor()
+        customSpeedField.borderStyle = .none
+        customSpeedField.keyboardType = .numberPad
+        customSpeedField.autocorrectionType = .no
+        customSpeedField.spellCheckingType = .no
+        customSpeedField.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+
+        let fieldSurface = UIStackView(arrangedSubviews: [customSpeedField])
+        fieldSurface.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
+        fieldSurface.isLayoutMarginsRelativeArrangement = true
+        fieldSurface.backgroundColor = theme.cellBackgroundColor()
+        fieldSurface.layer.cornerRadius = 8
+        fieldSurface.layer.cornerCurve = .continuous
+
+        let fieldCard = UIStackView(arrangedSubviews: [fieldLabel, fieldSurface])
+        fieldCard.axis = .vertical
+        fieldCard.spacing = 6
+        fieldCard.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
+        fieldCard.isLayoutMarginsRelativeArrangement = true
+        fieldCard.backgroundColor = theme.backgroundColor()
+        fieldCard.layer.cornerRadius = 12
+        fieldCard.layer.cornerCurve = .continuous
+        content.addArrangedSubview(fieldCard)
+
+        defaultButton.addTarget(self, action: #selector(selectDefaultSpeed), for: .touchUpInside)
+        customButton.addTarget(self, action: #selector(selectCustomSpeed), for: .touchUpInside)
+        customSpeedField.addTarget(self, action: #selector(beginEditingCustomSpeed), for: .editingDidBegin)
+        customSpeedField.addTarget(self, action: #selector(customSpeedChanged), for: .editingChanged)
+        proceedButton.addTarget(self, action: #selector(proceed), for: .touchUpInside)
+        updateAppearance()
     }
 
-    @IBAction func speedChoiceChanged(_ sender: Any) {
-        if isCustomSpeed()  {
-            if let value = customSpeedField.text {
-                proceedButton.isEnabled = !value.isEmpty
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if isViewLoaded, previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            updateAppearance()
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        keepVisibleWhileEditing(customSpeedField, alongside: proceedButton)
+    }
+
+    private func updateAppearance() {
+        speedChoices.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+        configureActionButton(defaultButton, title: NSLocalizedString("Default", comment: "Default extrusion speed"), style: .plain())
+        configureActionButton(customButton, title: NSLocalizedString("Custom", comment: "Custom extrusion speed"), style: .plain())
+        configureActionButton(proceedButton, title: NSLocalizedString("Proceed", comment: "Confirm extrusion speed"))
+        updateSelection()
+    }
+
+    private func updateSelection() {
+        for (button, isSelected) in [(defaultButton, !usesCustomSpeed), (customButton, usesCustomSpeed)] {
+            guard var configuration = button.configuration else { continue }
+            configuration.background.backgroundColor = theme.backgroundColor()
+            configuration.background.strokeColor = theme.tintColor()
+            configuration.background.strokeWidth = isSelected ? 2 : 0
+            button.configuration = configuration
+            if isSelected {
+                button.accessibilityTraits.insert(.selected)
             } else {
-                proceedButton.isEnabled = false
+                button.accessibilityTraits.remove(.selected)
             }
-            // "Move cursor" to custom speed field
-            customSpeedField.becomeFirstResponder()
-        } else {
-            proceedButton.isEnabled = true
-            // Remove cursor from custom field
-            customSpeedField.resignFirstResponder()
         }
-    }
-    
-    @IBAction func customSpeedTouched(_ sender: Any) {
-        // Make sure that Custom is selected when user clicked on field to enter Speed value
-        speedChoiceControl.selectedSegmentIndex = 1
-        // Enable/Disable Proceed button based on value
-        enableProceedBasedOnCustomSpeed()
-    }
-    
-    @IBAction func customSpeedChanging(_ sender: Any) {
-        enableProceedBasedOnCustomSpeed()
-    }
-    
-    @IBAction func proceedClicked(_ sender: Any) {
-        if isCustomSpeed() {
-            onCompletion(Int(customSpeedField.text!))
-        } else {
-            onCompletion(nil)
-        }
-        self.dismiss(animated: true, completion: nil)
-    }
-    
-    // MARK: - Table view operations
-    
-    override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        return 36
+        proceedButton.isEnabled = !usesCustomSpeed || Int(customSpeedField.text ?? "") != nil
     }
 
-    // MARK: - Private functions
-
-    fileprivate func isCustomSpeed() -> Bool {
-        return speedChoiceControl.selectedSegmentIndex == 1
+    @objc private func selectDefaultSpeed() {
+        usesCustomSpeed = false
+        customSpeedField.resignFirstResponder()
+        updateSelection()
     }
-    
-    fileprivate func enableProceedBasedOnCustomSpeed() {
-        if let value = customSpeedField.text {
-            proceedButton.isEnabled = !value.isEmpty
-            if let speed = Int(value) {
-                if speed < 0 {
-                    customSpeedField.text = "0"
-                } else if speed > 3000 {
-                    customSpeedField.text = "3000"
-                }
+
+    @objc private func selectCustomSpeed() {
+        beginEditingCustomSpeed()
+        customSpeedField.becomeFirstResponder()
+    }
+
+    @objc private func beginEditingCustomSpeed() {
+        usesCustomSpeed = true
+        updateSelection()
+    }
+
+    @objc private func customSpeedChanged() {
+        if let text = customSpeedField.text, let speed = Int(text) {
+            let boundedSpeed = min(3000, max(0, speed))
+            if speed != boundedSpeed {
+                customSpeedField.text = String(boundedSpeed)
             }
-        } else {
-            proceedButton.isEnabled = false
         }
+        updateSelection()
+    }
+
+    @objc private func proceed() {
+        let speed = usesCustomSpeed ? Int(customSpeedField.text ?? "") : nil
+        guard !usesCustomSpeed || speed != nil else { return }
+        onCompletion?(speed)
+        dismiss(animated: true)
     }
 }

@@ -134,6 +134,36 @@ final class OctoPodURLTests: XCTestCase {
         )
     }
 
+    func testDownloadDeliversOneResultAfterURLSessionCompletes() throws {
+        let client = HTTPClient(serverURL: "http://test.local", apiKey: "", username: nil, password: nil, headers: nil)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let task = session.downloadTask(with: try XCTUnwrap(URL(string: "http://test.local/timelapse.mp4")))
+        let sample = Data([1, 2, 3])
+        let location = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try sample.write(to: location)
+        defer { try? FileManager.default.removeItem(at: location) }
+
+        var results: [Data?] = []
+        let delegate = WrappedDownloadTaskDelegate(httpClient: client, progress: { _, _ in }) { data, error in
+            XCTAssertNil(error)
+            results.append(data)
+        }
+        delegate.urlSession(session, downloadTask: task, didFinishDownloadingTo: location)
+        XCTAssertTrue(results.isEmpty)
+        delegate.urlSession(session, task: task, didCompleteWithError: nil)
+        XCTAssertEqual(results, [sample])
+
+        var errorCount = 0
+        let failingDelegate = WrappedDownloadTaskDelegate(httpClient: client, progress: { _, _ in }) { data, error in
+            XCTAssertNil(data)
+            XCTAssertEqual((error as? URLError)?.code, .networkConnectionLost)
+            errorCount += 1
+        }
+        failingDelegate.urlSession(session, task: task, didCompleteWithError: URLError(.networkConnectionLost))
+        XCTAssertEqual(errorCount, 1)
+    }
+
     func testTimelapseDeleteRecognizesUpdatedListAndNoContentResponses() {
         let client = OctoPrintRESTClient()
         let recording = Timelapse(name: "test.mp4", size: "1 MB", bytes: 1_000_000, date: "", url: "/downloads/timelapse/test.mp4")
