@@ -186,12 +186,64 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertFalse(upload.isModalInPresentation)
     }
 
+    func testImmediateUploadFailureAppearsAfterDocumentPickerDismisses() throws {
+        let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
+        let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.viewIfLoaded?.window != nil && !upload.isBeingPresented
+        }, object: nil)
+        wait(for: [appeared], timeout: 5)
+
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
+        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+        upload.octoprintClient = client
+        let responseURL = try XCTUnwrap(URL(string: "http://fixture.local/api/files/local"))
+        client.immediateFailure = try XCTUnwrap(HTTPURLResponse(url: responseURL, statusCode: 400, httpVersion: nil, headerFields: nil))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
+        try Data("; test file".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        upload.presentDocumentPicker(for: .OctoPrint)
+        let pickerAppeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let picker = upload.presentedViewController as? UIDocumentPickerViewController else { return false }
+            return picker.viewIfLoaded?.window != nil && !picker.isBeingPresented
+        }, object: nil)
+        wait(for: [pickerAppeared], timeout: 10)
+        let picker = try XCTUnwrap(upload.presentedViewController as? UIDocumentPickerViewController)
+        picker.delegate?.documentPicker?(picker, didPickDocumentsAt: [url])
+        let selectionDelivered = expectation(description: "The picker still covers the uploader after a main queue turn")
+        DispatchQueue.main.async {
+            XCTAssertNotNil(picker.presentingViewController)
+            XCTAssertNil(client.completion)
+            selectionDelivered.fulfill()
+        }
+        wait(for: [selectionDelivered], timeout: 5)
+
+        picker.dismiss(animated: true)
+        let alertShown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentedViewController is UIAlertController
+        }, object: nil)
+        wait(for: [alertShown], timeout: 5)
+        let alert = try XCTUnwrap(upload.presentedViewController as? UIAlertController)
+        XCTAssertEqual(alert.title, NSLocalizedString("Upload failed", comment: ""))
+        XCTAssertEqual(alert.message, NSLocalizedString("Invalid file type", comment: ""))
+        XCTAssertFalse(upload.isModalInPresentation)
+        XCTAssertTrue(upload.octoPrintButton.isEnabled)
+    }
+
     private final class PendingUploadClient: OctoPrintClient {
         var completion: ((Bool, Error?, HTTPURLResponse) -> Void)?
+        var immediateFailure: HTTPURLResponse?
 
         override func uploadFileToOctoPrint(folder: PrintFile?, filename: String, fileContent: Data,
                                            callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
             completion = callback
+            if let immediateFailure {
+                callback(false, nil, immediateFailure)
+            }
         }
     }
 
