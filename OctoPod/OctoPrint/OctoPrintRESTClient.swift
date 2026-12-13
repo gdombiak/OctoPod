@@ -609,8 +609,10 @@ class OctoPrintRESTClient {
     ///     - callback: callback to execute after HTTP request is done
     func deleteTimelapse(timelapse: Timelapse, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
         if let client = httpClient {
-            client.delete("/api/timelapse/\(timelapse.name)") { (requested: Bool, error: Error?, response: HTTPURLResponse) in
-                callback(requested, error, response)
+            client.delete("/api/timelapse/\(timelapse.name)") { _, error, response in
+                // OctoPrint returns 200 with the updated list of rendered timelapses.
+                let deleted = error == nil && (response.statusCode == 200 || response.statusCode == 204)
+                callback(deleted, error, response)
             }
         }
     }
