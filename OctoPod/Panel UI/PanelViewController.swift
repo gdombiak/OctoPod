@@ -325,9 +325,9 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
             controller.prepareToPresent(from: self)
         } else if segue.identifier == "show_reminders", let controller = segue.destination as? RemindersViewController {
             controller.popoverPresentationController?.delegate = self
+            controller.popoverPresentationController?.sourceView = view
+            controller.popoverPresentationController?.sourceRect = reminderAnchorRect
             controller.prepareToPresent(from: self)
-            // Center the popover
-            segue.destination.popoverPresentationController!.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY,width: 0,height: 0)
         } else if segue.identifier == "updates_available", let controller = segue.destination as? PluginUpdatesViewController {
             controller.availableUpdates = updatesAvailable
             controller.printerID = presentedUpdatePrinterID
@@ -336,19 +336,17 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
             controller.popoverPresentationController?.delegate = self
             if let bar = navigationController?.navigationBar {
                 controller.popoverPresentationController?.sourceView = bar
-                controller.popoverPresentationController?.sourceRect = CGRect(x: bar.bounds.midX, y: bar.bounds.maxY - 1, width: 1, height: 1)
+                controller.popoverPresentationController?.sourceRect = titleAnchorRect(in: bar)
             }
             controller.prepareToPresent(from: self)
         } else if segue.identifier == "swipe_printers_tooltip", let controller = segue.destination as? PanelTipViewController {
             controller.popoverPresentationController?.delegate = self
             controller.symbol = "arrow.left.arrow.right"
-            controller.prepareToPresent(from: self)
             if let navigationBar = navigationController?.navigationBar {
                 controller.popoverPresentationController?.sourceView = navigationBar
-                controller.popoverPresentationController?.sourceRect = CGRect(
-                    x: navigationBar.bounds.midX, y: navigationBar.bounds.maxY, width: 1, height: 1
-                )
+                controller.popoverPresentationController?.sourceRect = titleAnchorRect(in: navigationBar)
             }
+            controller.prepareToPresent(from: self)
         }
     }
     
@@ -483,6 +481,10 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     }
 
     @IBAction func backFromShowReminders(_ sender: UIStoryboardSegue) {
+        markRemindersShown()
+    }
+
+    private func markRemindersShown() {
         UserDefaults.standard.set(true, forKey: PanelViewController.REMINDERS_SHOWN)
     }
 
@@ -497,18 +499,38 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         return UIModalPresentationStyle.none
     }
 
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        if presentationController.presentedViewController is RemindersViewController {
+            markRemindersShown()
+        }
+    }
+
     func popoverPresentationController(_ popoverPresentationController: UIPopoverPresentationController,
                                        willRepositionPopoverTo rect: UnsafeMutablePointer<CGRect>,
                                        in view: AutoreleasingUnsafeMutablePointer<UIView>) {
+        let presented = popoverPresentationController.presentedViewController
+        if presented is RemindersViewController {
+            view.pointee = self.view
+            rect.pointee = reminderAnchorRect
+            return
+        }
         guard let bar = navigationController?.navigationBar else { return }
         bar.layoutIfNeeded()
-        if popoverPresentationController.presentedViewController is SelectDefaultPrinterViewController {
+        if presented is SelectDefaultPrinterViewController {
             view.pointee = bar
             rect.pointee = printerSelectPopoverAnchorRect(in: bar)
-        } else if popoverPresentationController.presentedViewController is PluginUpdatesViewController {
+        } else if presented is PluginUpdatesViewController || presented is PanelTipViewController {
             view.pointee = bar
-            rect.pointee = CGRect(x: bar.bounds.midX, y: bar.bounds.maxY - 1, width: 1, height: 1)
+            rect.pointee = titleAnchorRect(in: bar)
         }
+    }
+
+    private var reminderAnchorRect: CGRect {
+        CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+    }
+
+    private func titleAnchorRect(in bar: UINavigationBar) -> CGRect {
+        CGRect(x: bar.bounds.midX, y: bar.bounds.maxY - 1, width: 1, height: 1)
     }
 
     func printerSelectPopoverAnchorRect(in bar: UINavigationBar) -> CGRect {

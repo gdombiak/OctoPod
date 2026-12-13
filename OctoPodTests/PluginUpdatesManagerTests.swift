@@ -449,6 +449,44 @@ final class PluginUpdatesManagerTests: PrinterManagerTestCase {
         }
     }
 
+    func testPanelGuidanceUsesResizingAnchorsAndRecordsInteractiveReminderDismissal() throws {
+        try withUpdatePanel { panel, navigation, tabs, _ in
+            waitUntil { panel.viewIfLoaded?.window != nil && panel.transitionCoordinator == nil }
+            func presented() -> UIViewController? {
+                panel.presentedViewController ?? navigation.presentedViewController ?? tabs.presentedViewController
+            }
+
+            let reminderKey = "PANEL_REMINDERS_SHOWN_3_2"
+            UserDefaults.standard.set(false, forKey: reminderKey)
+            panel.performSegue(withIdentifier: "show_reminders", sender: nil)
+            let reminder = try XCTUnwrap(presented() as? RemindersViewController)
+            waitUntil { !reminder.isBeingPresented }
+            let reminderPopover = try XCTUnwrap(reminder.popoverPresentationController)
+            XCTAssertTrue(reminderPopover.sourceView === panel.view)
+            XCTAssertEqual(reminderPopover.sourceRect.midX, panel.view.bounds.midX)
+            XCTAssertEqual(reminderPopover.sourceRect.midY, panel.view.bounds.midY)
+            var sourceRect = CGRect.zero
+            var sourceView = UIView()
+            panel.popoverPresentationController(reminderPopover, willRepositionPopoverTo: &sourceRect, in: &sourceView)
+            XCTAssertTrue(sourceView === panel.view)
+            XCTAssertEqual(sourceRect, reminderPopover.sourceRect)
+            XCTAssertFalse(UserDefaults.standard.bool(forKey: reminderKey))
+            panel.presentationControllerDidDismiss(reminderPopover)
+            XCTAssertTrue(UserDefaults.standard.bool(forKey: reminderKey))
+            reminder.dismiss(animated: false)
+            waitUntil { presented() == nil }
+
+            panel.performSegue(withIdentifier: "swipe_printers_tooltip", sender: nil)
+            let tip = try XCTUnwrap(presented() as? PanelTipViewController)
+            let tipPopover = try XCTUnwrap(tip.popoverPresentationController)
+            XCTAssertTrue(tipPopover.sourceView === navigation.navigationBar)
+            XCTAssertEqual(tipPopover.permittedArrowDirections, .up)
+            panel.popoverPresentationController(tipPopover, willRepositionPopoverTo: &sourceRect, in: &sourceView)
+            XCTAssertTrue(sourceView === navigation.navigationBar)
+            XCTAssertEqual(sourceRect.midY, navigation.navigationBar.bounds.maxY - 0.5)
+        }
+    }
+
     func testLongPrinterListStaysBelowNavigationBarAndTruncatesLongURLs() throws {
         let printers: [(String, String, Bool)] = [
             ("Printer 1", "https://printer-one.example.invalid:5577", false),
