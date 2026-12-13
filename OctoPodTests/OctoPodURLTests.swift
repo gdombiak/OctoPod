@@ -185,6 +185,29 @@ final class OctoPodURLTests: XCTestCase {
         }
     }
 
+    func testTimelapseRequestsFinishWhenDisconnected() {
+        let client = OctoPrintRESTClient()
+        let recording = Timelapse(name: "test.mp4", size: "1 MB", bytes: 1_000_000, date: "", url: "/downloads/timelapse/test.mp4")
+
+        var listCount = 0
+        client.timelapses { recordings, error, response in
+            listCount += 1
+            XCTAssertNil(recordings)
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(response.statusCode, 503)
+        }
+        XCTAssertEqual(listCount, 1)
+
+        var deleteCount = 0
+        client.deleteTimelapse(timelapse: recording) { deleted, error, response in
+            deleteCount += 1
+            XCTAssertFalse(deleted)
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(response.statusCode, 503)
+        }
+        XCTAssertEqual(deleteCount, 1)
+    }
+
     private final class TimelapseDeleteHTTPClient: HTTPClient {
         let statusCode: Int
         let error: URLError?
