@@ -827,5 +827,5 @@
 "Default" = "Par défaut";
 "Custom" = "Personnalisée";
 "Proceed" = "Valider";
-"Upload to OctoPrint" = "Télécharger sur OctoPrint";
-"Upload to SD Card (root)" = "Télécharger sur la carte SD";
+"Upload to OctoPrint" = "Téléverser vers OctoPrint";
+"Upload to SD Card (root)" = "Téléverser vers la carte SD";
