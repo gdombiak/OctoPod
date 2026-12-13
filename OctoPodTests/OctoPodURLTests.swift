@@ -134,6 +134,44 @@ final class OctoPodURLTests: XCTestCase {
         )
     }
 
+    func testTimelapseDeleteRecognizesUpdatedListAndNoContentResponses() {
+        let client = OctoPrintRESTClient()
+        let recording = Timelapse(name: "test.mp4", size: "1 MB", bytes: 1_000_000, date: "", url: "/downloads/timelapse/test.mp4")
+        let cases: [(statusCode: Int, error: URLError?, deleted: Bool)] = [
+            (200, nil, true), (204, nil, true), (403, nil, false), (500, nil, false),
+            (200, URLError(.networkConnectionLost), false)
+        ]
+
+        for result in cases {
+            client.httpClient = TimelapseDeleteHTTPClient(statusCode: result.statusCode, error: result.error)
+            var callbackCount = 0
+            client.deleteTimelapse(timelapse: recording) { deleted, error, response in
+                callbackCount += 1
+                XCTAssertEqual(deleted, result.deleted)
+                XCTAssertEqual(response.statusCode, result.statusCode)
+                XCTAssertEqual((error as? URLError)?.code, result.error?.code)
+            }
+            XCTAssertEqual(callbackCount, 1)
+        }
+    }
+
+    private final class TimelapseDeleteHTTPClient: HTTPClient {
+        let statusCode: Int
+        let error: URLError?
+
+        init(statusCode: Int, error: URLError?) {
+            self.statusCode = statusCode
+            self.error = error
+            super.init(serverURL: "http://test.local", apiKey: "", username: nil, password: nil, headers: nil)
+        }
+
+        override func delete(_ service: String, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+            XCTAssertEqual(service, "/api/timelapse/test.mp4")
+            let response = HTTPURLResponse(url: buildURL(service)!, statusCode: statusCode, httpVersion: nil, headerFields: nil)!
+            callback(statusCode == 204, error, response)
+        }
+    }
+
     func testAllHTTPClientEntryPointsInvokeCallbackOnceForInvalidBaseURLs() {
         let payload = ["command": "test"] as NSDictionary
 
