@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 final class FileUploadViewController: PanelGuidanceViewController, UIDocumentPickerDelegate {
 
     private lazy var printerManager = (UIApplication.shared.delegate as! AppDelegate).printerManager
-    private lazy var octoprintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
+    lazy var octoprintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
     private lazy var cloudFilesManager = (UIApplication.shared.delegate as! AppDelegate).cloudFilesManager
 
     private(set) var currentFolder: PrintFile?
@@ -13,7 +13,12 @@ final class FileUploadViewController: PanelGuidanceViewController, UIDocumentPic
 
     let octoPrintButton = UIButton(type: .system)
     let sdCardButton = UIButton(type: .system)
-    private var isUploading = false
+    private var isUploading = false {
+        didSet {
+            isModalInPresentation = isUploading
+            updateButtons()
+        }
+    }
 
     override var surfaceColor: UIColor { theme.backgroundColor() }
 
@@ -99,19 +104,20 @@ final class FileUploadViewController: PanelGuidanceViewController, UIDocumentPic
     // MARK: - UIDocumentPickerDelegate
     
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard let selectedLocation else { return }
         for url in urls {
-            processFile(url: url)
+            uploadFile(at: url, to: selectedLocation)
         }
     }
     
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentAt url: URL) {
-        processFile(url: url)
+        documentPicker(controller, didPickDocumentsAt: [url])
     }
     
     // MARK: - Private functions
     
-    fileprivate func processFile(url: URL) {
-        guard let selectedLocation, !isUploading else { return }
+    func uploadFile(at url: URL, to location: CloudFilesManager.Location) {
+        guard !isUploading else { return }
         let isSecured = url.startAccessingSecurityScopedResource() == true
         let fileData = try? Data(contentsOf: url)
         if isSecured {
@@ -122,13 +128,12 @@ final class FileUploadViewController: PanelGuidanceViewController, UIDocumentPic
             return
         }
         
+        selectedLocation = location
         isUploading = true
-        updateButtons()
         let callback = { (uploaded: Bool, error: Error?, response: HTTPURLResponse) in
             DispatchQueue.main.async {
                 self.isUploading = false
                 self.uploaded = uploaded
-                self.updateButtons()
                 if uploaded {
                     self.performSegue(withIdentifier: "backFromUploadFile", sender: self)
                     return
@@ -151,7 +156,7 @@ final class FileUploadViewController: PanelGuidanceViewController, UIDocumentPic
             }
         }
 
-        switch selectedLocation {
+        switch location {
         case .OctoPrint:
             octoprintClient.uploadFileToOctoPrint(folder: currentFolder, filename: url.lastPathComponent,
                                                  fileContent: fileData, callback: callback)

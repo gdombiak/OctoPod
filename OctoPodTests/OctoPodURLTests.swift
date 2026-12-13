@@ -208,6 +208,23 @@ final class OctoPodURLTests: XCTestCase {
         XCTAssertEqual(deleteCount, 1)
     }
 
+    func testUploadsFinishWhenDisconnected() {
+        let client = OctoPrintRESTClient()
+        var responses: [String] = []
+        let callback: (Bool, Error?, HTTPURLResponse) -> Void = { uploaded, error, response in
+            XCTAssertFalse(uploaded)
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(response.statusCode, 503)
+            if let path = response.url?.path {
+                responses.append(path)
+            }
+        }
+
+        client.uploadFileToOctoPrint(path: "Folder", filename: "test.gcode", fileContent: Data(), callback: callback)
+        client.uploadFileToSDCard(filename: "test.gcode", fileContent: Data(), callback: callback)
+        XCTAssertEqual(responses, ["/api/files/local", "/api/files/sdcard"])
+    }
+
     private final class TimelapseDeleteHTTPClient: HTTPClient {
         let statusCode: Int
         let error: URLError?

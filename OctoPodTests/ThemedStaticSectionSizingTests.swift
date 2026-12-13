@@ -131,6 +131,70 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(upload.scrollView.contentSize.height + 1, upload.sdCardButton.frame.maxY)
     }
 
+    func testUploadPopoverBlocksOutsideDismissalOnlyWhileTransferIsPending() throws {
+        let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
+        let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.viewIfLoaded?.window != nil && !upload.isBeingPresented
+        }, object: nil)
+        wait(for: [appeared], timeout: 5)
+
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
+        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+        upload.octoprintClient = client
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
+        try Data("; test file".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        XCTAssertFalse(upload.isModalInPresentation)
+        upload.uploadFile(at: url, to: .OctoPrint)
+        XCTAssertTrue(upload.isModalInPresentation)
+        XCTAssertFalse(upload.octoPrintButton.isEnabled)
+        XCTAssertTrue(upload.octoPrintButton.configuration?.showsActivityIndicator == true)
+        XCTAssertFalse(upload.sdCardButton.isEnabled)
+
+        let complete = try XCTUnwrap(client.completion)
+        let response = try XCTUnwrap(HTTPURLResponse(url: URL(string: "http://fixture.local/api/files/local")!,
+                                                   statusCode: 409, httpVersion: nil, headerFields: nil))
+        complete(false, nil, response)
+        let alertShown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentedViewController is UIAlertController
+        }, object: nil)
+        wait(for: [alertShown], timeout: 5)
+        XCTAssertFalse(upload.isModalInPresentation)
+        XCTAssertTrue(upload.octoPrintButton.isEnabled)
+        XCTAssertFalse(upload.octoPrintButton.configuration?.showsActivityIndicator == true)
+        XCTAssertFalse(upload.uploaded)
+
+        upload.presentedViewController?.dismiss(animated: false)
+        let alertGone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentedViewController == nil
+        }, object: nil)
+        wait(for: [alertGone], timeout: 5)
+        upload.uploadFile(at: url, to: .OctoPrint)
+        let responseURL = try XCTUnwrap(response.url)
+        let success = try XCTUnwrap(HTTPURLResponse(url: responseURL, statusCode: 201, httpVersion: nil, headerFields: nil))
+        try XCTUnwrap(client.completion)(true, nil, success)
+        let uploadGone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentingViewController == nil
+        }, object: nil)
+        wait(for: [uploadGone], timeout: 5)
+        XCTAssertTrue(upload.uploaded)
+        XCTAssertFalse(upload.isModalInPresentation)
+    }
+
+    private final class PendingUploadClient: OctoPrintClient {
+        var completion: ((Bool, Error?, HTTPURLResponse) -> Void)?
+
+        override func uploadFileToOctoPrint(folder: PrintFile?, filename: String, fileContent: Data,
+                                           callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+            completion = callback
+        }
+    }
+
     func testTimelapseRowsWrapNamesAndKeepRecordingDateVisible() throws {
         let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: TimelapseViewController.self))
         let list = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "TimelapseViewController") as? TimelapseViewController)
