@@ -652,25 +652,25 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
         if segue.identifier == "retract_speed", let controller = segue.destination as? ExtrudeSpeedViewController {
             controller.popoverPresentationController!.delegate = self
-            // Make the popover appear at the middle of the button
-            segue.destination.popoverPresentationController!.sourceRect = CGRect(x: retractButton.frame.size.width/2, y: 0 , width: 0, height: 0)
+            controller.popoverPresentationController?.sourceRect = .null
             // Refresh based on new default printer
             controller.onCompletion = { (speed: Int?) in
                 if let selected = self.eStepSegmentedControl.titleForSegment(at: self.eStepSegmentedControl.selectedSegmentIndex), let delta = Int(selected) {
                     self.extrudeSpeed(delta: (delta * -1), speed: speed)
                 }
             }
+            controller.prepareToPresent(from: self)
         }
         
         if segue.identifier == "extrude_speed", let controller = segue.destination as? ExtrudeSpeedViewController {
             controller.popoverPresentationController!.delegate = self
-            // Make the popover appear at the middle of the button
-            segue.destination.popoverPresentationController!.sourceRect = CGRect(x: extrudeButton.frame.size.width/2, y: 0 , width: 0, height: 0)
+            controller.popoverPresentationController?.sourceRect = .null
             controller.onCompletion = { (speed: Int?) in
                 if let selected = self.eStepSegmentedControl.titleForSegment(at: self.eStepSegmentedControl.selectedSegmentIndex), let delta = Int(selected) {
                     self.extrudeSpeed(delta: delta, speed: speed)
                 }
             }
+            controller.prepareToPresent(from: self)
         }
     }
     

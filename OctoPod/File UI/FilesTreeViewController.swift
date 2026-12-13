@@ -338,7 +338,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         } else if segue.identifier == "gotoUploadLocation" {
             if let controller = segue.destination as? FileUploadViewController {
                 controller.popoverPresentationController!.delegate = self
-                controller.currentFolder = nil // Indicate that it is being called from root folder
+                controller.prepareToPresent(from: self, in: nil)
             }
         }
     }
@@ -354,6 +354,16 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         return UIModalPresentationStyle.none
     }
     
+    func popoverPresentationController(_ popover: UIPopoverPresentationController,
+                                       willRepositionPopoverTo rect: UnsafeMutablePointer<CGRect>,
+                                       in view: AutoreleasingUnsafeMutablePointer<UIView>) {
+        if #available(iOS 26.0, *), popover.presentedViewController is FileUploadViewController,
+           let bar = navigationController?.navigationBar {
+            view.pointee = bar
+            rect.pointee = FileUploadViewController.anchorRect(in: bar)
+        }
+    }
+
     // MARK: - DefaultPrinterManagerDelegate
     
     func defaultPrinterChanged() {

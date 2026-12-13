@@ -470,7 +470,7 @@
 "Move" = "Mover";
 
 /* No comment provided by engineer. */
-"New Apple TV app is now available" = "Nueva aplicación Apple TV está disponible";
+"OctoPod is also available on Apple TV." = "OctoPod también está disponible en Apple TV.";
 
 /* No comment provided by engineer. */
 "Next" = "Siguiente";
@@ -819,3 +819,13 @@
 
 "Notify at Layer" = "Notificar al llegar a la capa";
 "Add Layer" = "Añadir capa";
+
+"No timelapses yet" = "Aún no hay vídeos a cámara rápida";
+"Upload File" = "Subir archivo";
+"Speed" = "Velocidad";
+"Speed value" = "Valor velocidad";
+"Default" = "Predeterminado";
+"Custom" = "Personalizado";
+"Proceed" = "Proceder";
+"Upload to OctoPrint" = "Subir a OctoPrint";
+"Upload to SD Card (root)" = "Subir a Tarjeta SD (raíz)";

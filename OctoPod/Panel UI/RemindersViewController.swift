@@ -83,7 +83,7 @@ class PanelGuidanceViewController: UIViewController {
         }
     }
 
-    func keepVisibleWhileEditing(_ field: UITextField) {
+    func keepVisibleWhileEditing(_ field: UITextField, alongside action: UIView? = nil) {
         guard field.isFirstResponder else {
             editingViewportSize = nil
             return
@@ -91,8 +91,15 @@ class PanelGuidanceViewController: UIViewController {
         guard editingViewportSize != scrollView.bounds.size else { return }
         editingViewportSize = scrollView.bounds.size
         scrollView.layoutIfNeeded()
-        let fieldRect = field.convert(field.bounds, to: scrollView)
-        scrollView.scrollRectToVisible(fieldRect.insetBy(dx: 0, dy: -6), animated: false)
+        let fieldRect = field.convert(field.bounds, to: scrollView).insetBy(dx: 0, dy: -6)
+        if let action, action.superview === content {
+            let editingRect = fieldRect.union(action.convert(action.bounds, to: scrollView))
+            if editingRect.height <= scrollView.bounds.height {
+                scrollView.scrollRectToVisible(editingRect, animated: false)
+                return
+            }
+        }
+        scrollView.scrollRectToVisible(fieldRect, animated: false)
     }
 
     func prepareToPresent(from presenter: UIViewController) {
@@ -148,9 +155,12 @@ class PanelGuidanceViewController: UIViewController {
         return label
     }
 
-    func configureDismissButton(_ button: UIButton, title: String) {
-        var configuration = UIButton.Configuration.tinted()
+    func configureActionButton(_ button: UIButton, title: String, image: UIImage? = nil,
+                               style: UIButton.Configuration = .tinted()) {
+        var configuration = style
         configuration.title = title
+        configuration.image = image
+        configuration.imagePadding = 10
         configuration.baseForegroundColor = theme.primaryContentColor()
         configuration.baseBackgroundColor = theme.tintColor()
         configuration.cornerStyle = .large
@@ -279,7 +289,7 @@ final class RemindersViewController: PanelGuidanceViewController {
         }
         if !remindersShown && !defaults.bool(forKey: "PANEL_REMINDERS_SHOWN_3_12") {
             messages.append(ReminderMessage(
-                text: NSLocalizedString("New Apple TV app is now available", comment: ""),
+                text: NSLocalizedString("OctoPod is also available on Apple TV.", comment: "Panel reminder"),
                 icon: "appletv", url: nil
             ))
         }

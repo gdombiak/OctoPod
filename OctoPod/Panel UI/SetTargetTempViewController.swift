@@ -34,8 +34,8 @@ class SetTargetTempViewController: PanelGuidanceViewController {
     override var maximumWidth: CGFloat { 320 }
     override var footer: UIView? { actions }
     override var minimumPinnedBodyHeight: CGFloat {
-        // Leave room for the entry card when the software number pad is visible.
-        max(96, max(44, targetTempField.font?.lineHeight ?? 0) + 42)
+        // The presets can scroll while the input and Set stay above the number pad.
+        max(44, targetTempField.font?.lineHeight ?? 0) + 12
     }
 
     override func viewDidLoad() {
@@ -97,7 +97,7 @@ class SetTargetTempViewController: PanelGuidanceViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        keepVisibleWhileEditing(targetTempField)
+        keepVisibleWhileEditing(targetTempField, alongside: actions)
     }
 
     private func configureTemperatureField() {

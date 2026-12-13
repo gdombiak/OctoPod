@@ -4,6 +4,8 @@ import AVKit
 class TimelapseViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, DefaultPrinterManagerDelegate {
 
     private var currentTheme: Theme.ThemeChoice!
+    private var tabBarConstraint: NSLayoutConstraint?
+    private let emptyLabel = UILabel()
 
     let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
     let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
@@ -31,6 +33,14 @@ class TimelapseViewController: UIViewController, UITableViewDataSource, UITableV
         tableView.addSubview(refreshControl!)
         tableView.alwaysBounceVertical = true
         self.refreshControl?.addTarget(self, action: #selector(refreshFiles), for: UIControl.Event.valueChanged)
+
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "timelapse_cell")
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 82
+        tableView.separatorStyle = .none
+        tableView.contentInset.top = 8
+        tableView.contentInset.bottom = 8
+        configureEmptyState()
         
         // Add Progress View
         progressView = UIProgressView(progressViewStyle: .bar)
@@ -73,7 +83,6 @@ class TimelapseViewController: UIViewController, UITableViewDataSource, UITableV
 
         refreshNewSelectedPrinter()
         
-        ThemeUIUtils.applyTheme(table: tableView, staticCells: false)
         applyTheme()
     }
     
@@ -81,6 +90,25 @@ class TimelapseViewController: UIViewController, UITableViewDataSource, UITableV
         super.viewWillDisappear(animated)
         // Stop listening to changes to default printer
         defaultPrinterManager.remove(defaultPrinterManagerDelegate: self)
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        if #available(iOS 26.0, *), let tabs = tabBarController,
+           tabBarConstraint?.isActive != true, view.isDescendant(of: tabs.view) {
+            let constraint = tableView.bottomAnchor.constraint(lessThanOrEqualTo: tabs.contentLayoutGuide.bottomAnchor)
+            constraint.isActive = true
+            tabBarConstraint = constraint
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        for cell in tableView.visibleCells {
+            if let indexPath = tableView.indexPath(for: cell) {
+                styleCard(cell, at: indexPath)
+            }
+        }
     }
     
     // MARK: - Table view data source
@@ -95,16 +123,52 @@ class TimelapseViewController: UIViewController, UITableViewDataSource, UITableV
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let file = files[indexPath.row]
-        
         let cell = tableView.dequeueReusableCell(withIdentifier: "timelapse_cell", for: indexPath)
-        cell.textLabel?.text = file.name
-        cell.detailTextLabel?.text = file.size
-
+        let theme = Theme.currentTheme()
+        var content = UIListContentConfiguration.subtitleCell()
+        content.image = UIImage(systemName: "film")
+        content.imageProperties.tintColor = theme.tintColor()
+        content.imageProperties.maximumSize = CGSize(width: 30, height: 30)
+        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20)
+        content.text = file.name
+        content.textProperties.color = theme.primaryContentColor()
+        content.textProperties.numberOfLines = 0
+        content.textProperties.lineBreakMode = .byCharWrapping
+        content.textProperties.adjustsFontForContentSizeCategory = true
+        content.secondaryText = [file.date, file.size].filter { !$0.isEmpty }.joined(separator: "\n")
+        content.secondaryTextProperties.color = theme.secondaryContentColor()
+        content.secondaryTextProperties.numberOfLines = 0
+        content.secondaryTextProperties.lineBreakMode = .byWordWrapping
+        content.secondaryTextProperties.adjustsFontForContentSizeCategory = true
+        cell.contentConfiguration = content
         return cell
     }
 
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        ThemeUIUtils.themeCell(cell: cell)
+        styleCard(cell, at: indexPath)
+    }
+
+    private func styleCard(_ cell: UITableViewCell, at indexPath: IndexPath) {
+        SectionCardRowBackground.apply(to: cell, in: tableView,
+                                       firstRow: indexPath.row == 0, lastRow: indexPath.row == files.count - 1)
+    }
+
+    private func configureEmptyState() {
+        emptyLabel.text = NSLocalizedString("No timelapses yet", comment: "Empty timelapse list")
+        emptyLabel.font = .preferredFont(forTextStyle: .body)
+        emptyLabel.adjustsFontForContentSizeCategory = true
+        emptyLabel.numberOfLines = 0
+        emptyLabel.textAlignment = .center
+        emptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        let background = UIView()
+        background.addSubview(emptyLabel)
+        NSLayoutConstraint.activate([
+            emptyLabel.leadingAnchor.constraint(equalTo: background.layoutMarginsGuide.leadingAnchor),
+            emptyLabel.trailingAnchor.constraint(equalTo: background.layoutMarginsGuide.trailingAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: background.centerYAnchor)
+        ])
+        tableView.backgroundView = background
+        background.isHidden = true
     }
     
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
@@ -137,33 +201,38 @@ class TimelapseViewController: UIViewController, UITableViewDataSource, UITableV
     }
     
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        let deleteAction = UIContextualAction(style: .destructive, title: NSLocalizedString("Delete", comment: "Delete action"), handler: { (action, view, completionHandler) in
-            self.showConfirm(message: NSLocalizedString("Do you want to delete this file?", comment: "")) { (UIAlertAction) in
-                let file = self.files[indexPath.row]
-                // Delete timelapse from OctoPrint
-                self.octoprintClient.deleteTimelapse(timelapse: file) { (requested: Bool, error: Error?, response: HTTPURLResponse) in
-                    if let error = error {
-                        self.showAlert(NSLocalizedString("Warning", comment: ""), message: error.localizedDescription) {
+        let file = files[indexPath.row]
+        let printerID = printerManager.getDefaultPrinter()?.objectID
+        let deleteAction = UIContextualAction(style: .destructive, title: NSLocalizedString("Delete", comment: "Delete action")) { _, _, completionHandler in
+            self.showConfirm(message: NSLocalizedString("Do you want to delete this file?", comment: "")) { _ in
+                guard self.printerManager.getDefaultPrinter()?.objectID == printerID else {
+                    completionHandler(false)
+                    return
+                }
+                self.octoprintClient.deleteTimelapse(timelapse: file) { requested, error, _ in
+                    DispatchQueue.main.async {
+                        if let error {
                             completionHandler(false)
+                            self.showAlert(NSLocalizedString("Warning", comment: ""), message: error.localizedDescription, done: nil)
+                            return
                         }
-                    } else {
-                        DispatchQueue.main.async {
-                            // Remove timelapse from files and refresh table
-                            self.files.remove(at: indexPath.row)
-                            tableView.deleteRows(at: [indexPath], with: .fade)
+                        if requested, self.printerManager.getDefaultPrinter()?.objectID == printerID {
+                            self.displayFiles(self.files.filter { $0.name != file.name })
                         }
-                        completionHandler(true)
+                        completionHandler(requested)
                     }
                 }
-            } no: { (UIAlertAction) in
+            } no: { _ in
                 completionHandler(false)
             }
-          })
+        }
         deleteAction.image = UIImage(systemName: "trash")
 
-        let shareAction = UIContextualAction(style: .normal, title: NSLocalizedString("Share", comment: "Share action"), handler: { (action, view, completionHandler) in
-            // Update data source when user taps action
-            let file = self.files[indexPath.row]
+        let shareAction = UIContextualAction(style: .normal, title: NSLocalizedString("Share", comment: "Share action")) { _, _, completionHandler in
+            guard self.printerManager.getDefaultPrinter()?.objectID == printerID else {
+                completionHandler(false)
+                return
+            }
             // Display progress bar and reset it to zero
             self.progressView.setProgress(0, animated: false)
             self.progressView.isHidden = false
@@ -174,43 +243,42 @@ class TimelapseViewController: UIViewController, UITableViewDataSource, UITableV
 
             self.octoprintClient.downloadTimelapse(timelapse: file) { (totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) in
                 // Update progress bar as download makes progress
-                let progress = Float(totalBytesWritten) / Float(file.bytes)
+                let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : Int64(file.bytes)
+                guard total > 0 else { return }
+                let progress = min(1, Float(totalBytesWritten) / Float(total))
                 DispatchQueue.main.async {
                     self.progressView.setProgress(progress, animated: true)
                     self.progressLabel.text = "\(String(format: "%.1f", (progress * 100))) %"
                 }
-            } completion: { (data: Data?, error: Error?) in
-                // Hide progress bar and reenable user interaction with the table
+            } completion: { data, error in
+                let fileURL = data?.dataToFile(fileName: file.name)
                 DispatchQueue.main.async {
                     self.progressView.isHidden = true
                     self.progressLabel.isHidden = true
+                    let canShare = error == nil && fileURL != nil && self.viewIfLoaded?.window != nil
                     tableView.isUserInteractionEnabled = true
-                }
-                if let error = error {
-                    self.showAlert(NSLocalizedString("Warning", comment: ""), message: error.localizedDescription) {
-                        completionHandler(false)
+                    completionHandler(canShare)
+                    if let error {
+                        self.showAlert(NSLocalizedString("Warning", comment: ""), message: error.localizedDescription, done: nil)
+                        return
                     }
-                } else if let data = data {
-                    // Write downloaded file into a filepath and return the filepath in NSURL
-                    let fileURL = data.dataToFile(fileName: file.name)
-                    let filesToShare = [fileURL]
-                    DispatchQueue.main.async {
-                        // Call from main thread so it does not crash on iPad
-                        let activityViewController = UIActivityViewController(activityItems: filesToShare as [Any], applicationActivities: nil)
-                        // Set sourceView so it does not crash on iPad
-                        if UIDevice.current.userInterfaceIdiom == .pad {
-                            activityViewController.popoverPresentationController?.sourceView = view
-                            activityViewController.popoverPresentationController?.permittedArrowDirections = .any
-                        }
-                        self.present(activityViewController, animated: true) {
-                            completionHandler(true)
+                    guard canShare, let fileURL else { return }
+                    let activityViewController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+                    if let popover = activityViewController.popoverPresentationController {
+                        popover.sourceView = tableView
+                        let row = self.files.firstIndex { $0 === file }.map { IndexPath(row: $0, section: 0) }
+                        let visibleRow = row.map { tableView.rectForRow(at: $0).intersection(tableView.bounds) }
+                        let center = CGRect(x: tableView.bounds.midX, y: tableView.bounds.midY, width: 1, height: 1)
+                        if let visibleRow, !visibleRow.isEmpty {
+                            popover.sourceRect = visibleRow
+                        } else {
+                            popover.sourceRect = center
                         }
                     }
-                } else {
-                    completionHandler(false)
+                    self.present(activityViewController, animated: true)
                 }
             }
-          })
+        }
         shareAction.image = UIImage(systemName: "square.and.arrow.up")
         
         return UISwipeActionsConfiguration(actions: appConfiguration.appLocked() ? [shareAction] : [deleteAction, shareAction])
@@ -281,8 +349,9 @@ class TimelapseViewController: UIViewController, UITableViewDataSource, UITableV
         }
 
         progressLabel.textColor = theme.labelColor()
+        emptyLabel.textColor = theme.secondaryContentColor()
 
-        ThemeUIUtils.applyTheme(table: tableView, staticCells: false)
+        tableView.backgroundColor = theme.backgroundColor()
     }
 
     // MARK: - Private functions
@@ -306,23 +375,21 @@ class TimelapseViewController: UIViewController, UITableViewDataSource, UITableV
         octoprintClient.timelapses { (result: Array<Timelapse>?, error: Error?, response: HTTPURLResponse) in
             // Update 'files' field inside of main thread to prevent app crash
             DispatchQueue.main.async {
-                self.files = Array()
-                // Handle connection errors
-                if let error = error {
+                if let error {
                     self.showAlert(NSLocalizedString("Warning", comment: ""), message: error.localizedDescription, done: nil)
-                } else if let newFiles = result {
-                    // Sort files by date (newest at the top)
-                    self.files = newFiles.sorted { (left: Timelapse, right: Timelapse) -> Bool in
-                        return left.date > right.date
-                    }
                 }
-                // Refresh table (even if there was an error so it is empty)
                 self.refreshControl?.endRefreshing()
-                self.tableView.reloadData()
+                self.displayFiles(error == nil ? result?.sorted { $0.date > $1.date } : nil)
                 // Execute done block when done
                 done?()
             }
         }
+    }
+
+    func displayFiles(_ result: [Timelapse]?) {
+        files = result ?? []
+        tableView.backgroundView?.isHidden = result?.isEmpty != true
+        tableView.reloadData()
     }
 
     fileprivate func refreshNewSelectedPrinter() {

@@ -10,6 +10,7 @@ final class PanelGuidanceTests: XCTestCase {
             XCTAssertEqual(messages.map(\.icon), ["bell.badge", "appletv"])
             XCTAssertEqual(messages.first?.url?.absoluteString, "https://plugins.octoprint.org/plugins/octopod/")
             XCTAssertNil(messages.last?.url)
+            XCTAssertEqual(messages.last?.text, NSLocalizedString("OctoPod is also available on Apple TV.", comment: ""))
 
             XCTAssertEqual(RemindersViewController.messages(pluginInstalled: true, defaults: defaults).map(\.icon), ["appletv"])
         }
@@ -23,6 +24,88 @@ final class PanelGuidanceTests: XCTestCase {
             XCTAssertEqual(RemindersViewController.messages(pluginInstalled: true, defaults: defaults).map(\.icon), ["arrow.down.circle"])
             defaults.set(true, forKey: "PANEL_REMINDERS_SHOWN_3_2")
             XCTAssertTrue(RemindersViewController.messages(pluginInstalled: true, defaults: defaults).isEmpty)
+        }
+    }
+
+    func testSpeedPopoverKeepsDefaultAndCustomSpeedActions() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: ExtrudeSpeedViewController.self))
+        let speed = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "ExtrudeSpeedViewController") as? ExtrudeSpeedViewController)
+        speed.loadViewIfNeeded()
+        var submitted: [Int?] = []
+        speed.onCompletion = { submitted.append($0) }
+
+        XCTAssertTrue(speed.defaultButton.accessibilityTraits.contains(.selected))
+        XCTAssertEqual(speed.defaultButton.configuration?.background.strokeWidth, 2)
+        XCTAssertFalse(speed.defaultButton.isSelected)
+        speed.proceedButton.sendActions(for: .touchUpInside)
+        XCTAssertEqual(submitted, [nil])
+
+        speed.customButton.sendActions(for: .touchUpInside)
+        XCTAssertTrue(speed.customButton.accessibilityTraits.contains(.selected))
+        XCTAssertFalse(speed.defaultButton.accessibilityTraits.contains(.selected))
+        XCTAssertEqual(speed.defaultButton.configuration?.background.strokeWidth, 0)
+        XCTAssertEqual(speed.customButton.configuration?.background.strokeWidth, 2)
+        XCTAssertEqual(speed.customButton.configuration?.background.backgroundColor, speed.theme.backgroundColor())
+        XCTAssertEqual(speed.customButton.configuration?.baseForegroundColor, speed.theme.primaryContentColor())
+        XCTAssertFalse(speed.proceedButton.isEnabled)
+        speed.customSpeedField.text = "abc"
+        speed.customSpeedField.sendActions(for: .editingChanged)
+        XCTAssertFalse(speed.proceedButton.isEnabled)
+        speed.proceedButton.sendActions(for: .touchUpInside)
+        XCTAssertEqual(submitted, [nil])
+        speed.customSpeedField.text = "4000"
+        speed.customSpeedField.sendActions(for: .editingChanged)
+        XCTAssertEqual(speed.customSpeedField.text, "3000")
+        XCTAssertTrue(speed.proceedButton.isEnabled)
+        speed.proceedButton.sendActions(for: .touchUpInside)
+        XCTAssertEqual(submitted, [nil, 3000])
+
+        speed.defaultButton.sendActions(for: .touchUpInside)
+        XCTAssertTrue(speed.defaultButton.accessibilityTraits.contains(.selected))
+        XCTAssertEqual(speed.customSpeedField.text, "3000")
+    }
+
+    func testSpeedPopoverScrollsProceedInAConstrainedViewport() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: ExtrudeSpeedViewController.self))
+        let speed = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "ExtrudeSpeedViewController") as? ExtrudeSpeedViewController)
+        speed.loadViewIfNeeded()
+        speed.view.frame = CGRect(x: 0, y: 0, width: 260, height: 120)
+        speed.view.layoutIfNeeded()
+
+        XCTAssertTrue(speed.proceedButton.superview === speed.content)
+        XCTAssertGreaterThan(speed.scrollView.contentSize.height, speed.scrollView.bounds.height)
+    }
+
+    func testSpeedPopoverPinsProceedWhenOnlyTheInputFitsInTheBody() throws {
+        let speed = ExtrudeSpeedViewController()
+        speed.loadViewIfNeeded()
+        speed.view.frame = CGRect(x: 0, y: 0, width: 340, height: 160)
+        speed.view.layoutIfNeeded()
+
+        XCTAssertTrue(speed.proceedButton.superview === speed.view)
+        XCTAssertTrue(speed.view.bounds.contains(speed.proceedButton.frame))
+        XCTAssertGreaterThanOrEqual(speed.scrollView.bounds.height, speed.customSpeedField.bounds.height + 12)
+    }
+
+    func testSpeedSelectionUsesNeutralFillInDarkAndOrangeThemes() throws {
+        let originalTheme = Theme.currentTheme()
+        defer { Theme.switchTheme(choice: originalTheme) }
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: ExtrudeSpeedViewController.self))
+
+        for theme in [Theme.ThemeChoice.Dark, .Orange] {
+            Theme.switchTheme(choice: theme)
+            let speed = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "ExtrudeSpeedViewController") as? ExtrudeSpeedViewController)
+            speed.loadViewIfNeeded()
+            for button in [speed.defaultButton, speed.customButton] {
+                button.sendActions(for: .touchUpInside)
+                let configuration = try XCTUnwrap(button.configuration)
+                XCTAssertTrue(button.accessibilityTraits.contains(.selected))
+                XCTAssertFalse(button.isSelected)
+                XCTAssertEqual(configuration.background.strokeColor, theme.tintColor())
+                XCTAssertEqual(configuration.background.strokeWidth, 2)
+                XCTAssertEqual(configuration.background.backgroundColor, theme.backgroundColor())
+                XCTAssertEqual(configuration.baseForegroundColor, theme.primaryContentColor())
+            }
         }
     }
 

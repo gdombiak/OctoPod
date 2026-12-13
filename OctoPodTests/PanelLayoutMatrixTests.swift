@@ -42,7 +42,7 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
         let identifiers = [
             "SetTargetTempViewController", "LayerNotificationsViewController", "PluginUpdatesViewController",
             "NotRefreshingReasonViewController", "SelectDefaultPrinterViewController", "RemindersViewController",
-            "TemperatureTip", "SwitchPrintersTip"
+            "TemperatureTip", "SwitchPrintersTip", "ExtrudeSpeedViewController", "FileUploadViewController"
         ]
 
         for layout in layouts {

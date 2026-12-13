@@ -562,11 +562,12 @@ private final class PrinterReferenceTaskDelegate: NSObject, URLSessionTaskDelega
     }
 }
 
-private class WrappedDownloadTaskDelegate: NSObject, URLSessionDownloadDelegate {
+final class WrappedDownloadTaskDelegate: NSObject, URLSessionDownloadDelegate {
     
     private let progress: (Int64, Int64) -> Void
     private let completion: (Data?, Error?) -> Void
     private let httpClient: HTTPClient
+    private var downloadedFile: Result<Data, Error>?
     
     init(httpClient: HTTPClient, progress: @escaping (Int64, Int64) -> Void, completion: @escaping (Data?, Error?) -> Void) {
         self.progress = progress
@@ -575,16 +576,23 @@ private class WrappedDownloadTaskDelegate: NSObject, URLSessionDownloadDelegate 
     }
     
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        do {
-            let reader = try FileHandle(forReadingFrom: location)
-            completion(reader.readDataToEndOfFile(), nil)
-        } catch {
-            completion(nil, error)
+        if let response = downloadTask.response as? HTTPURLResponse, !(200..<300).contains(response.statusCode) {
+            downloadedFile = .failure(URLError(.badServerResponse))
+        } else {
+            downloadedFile = Result { try Data(contentsOf: location) }
         }
     }
     
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        completion(nil, error)
+        if let error {
+            completion(nil, error)
+        } else {
+            switch downloadedFile {
+            case .success(let data): completion(data, nil)
+            case .failure(let error): completion(nil, error)
+            case nil: completion(nil, URLError(.cannotDecodeContentData))
+            }
+        }
     }
     
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {

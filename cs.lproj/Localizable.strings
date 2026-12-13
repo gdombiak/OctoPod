@@ -470,7 +470,7 @@
 "Move" = "Posunout";
 
 /* No comment provided by engineer. */
-"New Apple TV app is now available" = "Nová aplikace pro Apple TV je nyní dostupná";
+"OctoPod is also available on Apple TV." = "OctoPod je k dispozici také na Apple TV.";
 
 /* No comment provided by engineer. */
 "Next" = "Další";
@@ -819,3 +819,13 @@
 
 "Notify at Layer" = "Upozornit u vrstvy";
 "Add Layer" = "Přidat vrstvu";
+
+"No timelapses yet" = "Zatím žádné časosběry";
+"Upload File" = "Nahrát soubor";
+"Speed" = "Rychlost";
+"Speed value" = "Hodnota rychlosti";
+"Default" = "Výchozí";
+"Custom" = "Vlastní";
+"Proceed" = "Pokračovat";
+"Upload to OctoPrint" = "Nahrát na OctoPrint";
+"Upload to SD Card (root)" = "Nahrát na SD kartu (kořen)";

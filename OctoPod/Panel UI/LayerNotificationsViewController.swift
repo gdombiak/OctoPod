@@ -119,7 +119,7 @@ final class LayerNotificationsViewController: PanelGuidanceViewController, UITab
         addLayerTextField.font = UIFont.preferredFont(forTextStyle: .title3, compatibleWith: traitCollection)
         let body = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
         tableView.rowHeight = max(44, ceil(body.lineHeight) + 16)
-        configureDismissButton(doneButton, title: NSLocalizedString("Done", comment: ""))
+        configureActionButton(doneButton, title: NSLocalizedString("Done", comment: ""))
     }
 
     private func updateList() {

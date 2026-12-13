@@ -191,3 +191,15 @@
 
 "Notify at Layer" = "Notify at Layer";
 "Add Layer" = "Add Layer";
+
+"OctoPod is also available on Apple TV." = "OctoPod is also available on Apple TV.";
+
+"No timelapses yet" = "No timelapses yet";
+"Upload File" = "Upload File";
+"Speed" = "Speed";
+"Speed value" = "Speed value";
+"Default" = "Default";
+"Custom" = "Custom";
+"Proceed" = "Proceed";
+"Upload to OctoPrint" = "Upload to OctoPrint";
+"Upload to SD Card (root)" = "Upload to SD Card (root)";

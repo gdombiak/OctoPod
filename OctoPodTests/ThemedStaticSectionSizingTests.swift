@@ -35,7 +35,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
             ThemedStaticUITableViewController.self,
             PSUControlViewController.self,
             FileDetailsViewController.self,
-            FileUploadViewController.self,
             AddOctoEverywherePrinterViewController.self,
             AddTSDPrinterViewController.self,
             PrinterConnectionTypeTableViewController.self
@@ -49,7 +48,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
         // Subclasses that override only heightForHeaderInSection keep UIKit's native footer.
         let customHeaders: [ThemedStaticUITableViewController.Type] = [
-            ExtrudeSpeedViewController.self, PrinterDetailsViewController.self, AppKeyViewController.self
+            PrinterDetailsViewController.self, AppKeyViewController.self
         ]
         for type in customHeaders {
             XCTAssertNotEqual(class_getMethodImplementation(type, headerSelector), uiKitHeaderIMP,
@@ -104,75 +103,62 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertEqual(table.contentSize.height, rowsHeight, accuracy: 0.5)
     }
 
-    func testFileUploadPopoverContentSizeHasNoPhantomFooter() throws {
-        // 1. At the simulator's ambient Dynamic Type size (including accessibility sizes),
-        // verify the 1pt storyboard footer collapses to 0 and does not inflate table contentSize.
-        let (ambientTabBar, ambientFilesVC) = try findTabController(FilesTreeViewController.self)
-        host(ambientTabBar, size: CGSize(width: 375, height: 667))
+    func testUploadPopoverOpensFromFilesAndFitsBothDestinations() throws {
+        let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
 
-        ambientFilesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
-        let ambientVC = try XCTUnwrap(presentedViewController(from: ambientFilesVC, tabBar: ambientTabBar) as? FileUploadViewController)
-
-        // Before viewDidAppear runs, preferredContentSize comes from Main.storyboard (89pt).
-        XCTAssertEqual(ambientVC.preferredContentSize.height, 89, accuracy: 0.01)
-
-        if let coordinator = ambientVC.transitionCoordinator {
-            let appeared = expectation(description: "FileUploadViewController popover presentation finished")
-            coordinator.animate(alongsideTransition: nil) { _ in
-                appeared.fulfill()
-            }
+        filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
+        let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
+        if let coordinator = upload.transitionCoordinator {
+            let appeared = expectation(description: "Upload popover presentation finished")
+            coordinator.animate(alongsideTransition: nil) { _ in appeared.fulfill() }
             wait(for: [appeared], timeout: 2)
         }
 
-        let ambientTable = try XCTUnwrap(ambientVC.tableView)
-        ambientTable.layoutIfNeeded()
-
-        XCTAssertEqual(ambientTable.style, .plain)
-        XCTAssertEqual(ambientTable.sectionHeaderHeight, 20)
-        XCTAssertEqual(ambientTable.sectionFooterHeight, 1)
-        XCTAssertEqual(ambientTable.numberOfSections, 1)
-        XCTAssertNil(ambientVC.tableView(ambientTable, titleForHeaderInSection: 0))
-        XCTAssertNil(ambientVC.tableView(ambientTable, titleForFooterInSection: 0))
-
-        let ambientHeaderRect = ambientTable.rectForHeader(inSection: 0)
-        let ambientFooterRect = ambientTable.rectForFooter(inSection: 0)
-        let ambientRowsHeight = totalRowsHeight(in: ambientTable, section: 0)
-
-        XCTAssertGreaterThan(ambientRowsHeight, 0)
-        XCTAssertEqual(ambientHeaderRect.height, 0, accuracy: 0.01)
-        XCTAssertEqual(ambientFooterRect.height, 0, accuracy: 0.01)
-        XCTAssertEqual(ambientTable.contentSize.height, ambientRowsHeight, accuracy: 0.01)
-
-        // 2. At default (.large) text size, both rows fit inside the initial 89pt popover so
-        // viewDidAppear's preferredContentSize.height reflects the settled rows with no 1pt footer.
-        if !ambientVC.traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
-            XCTAssertEqual(ambientVC.preferredContentSize.height, ambientTable.contentSize.height, accuracy: 0.01)
-            XCTAssertEqual(ambientVC.preferredContentSize.height, ambientRowsHeight, accuracy: 0.01)
-        } else {
-            let (defaultTabBar, defaultFilesVC) = try findTabController(FilesTreeViewController.self)
-            host(defaultTabBar, size: CGSize(width: 375, height: 667))
-            applyContentSizeCategory(.large, to: defaultTabBar)
-
-            defaultFilesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
-            let defaultVC = try XCTUnwrap(presentedViewController(from: defaultFilesVC, tabBar: defaultTabBar) as? FileUploadViewController)
-            applyContentSizeCategory(.large, to: defaultVC)
-            if let coordinator = defaultVC.transitionCoordinator {
-                let appeared = expectation(description: "Default-size FileUploadViewController popover presentation finished")
-                coordinator.animate(alongsideTransition: nil) { _ in
-                    appeared.fulfill()
-                }
-                wait(for: [appeared], timeout: 2)
-            }
-
-            let defaultTable = try XCTUnwrap(defaultVC.tableView)
-            defaultTable.layoutIfNeeded()
-            let defaultRowsHeight = totalRowsHeight(in: defaultTable, section: 0)
-            XCTAssertEqual(defaultTable.rectForHeader(inSection: 0).height, 0, accuracy: 0.01)
-            XCTAssertEqual(defaultTable.rectForFooter(inSection: 0).height, 0, accuracy: 0.01)
-            XCTAssertEqual(defaultTable.contentSize.height, defaultRowsHeight, accuracy: 0.01)
-            XCTAssertEqual(defaultVC.preferredContentSize.height, defaultTable.contentSize.height, accuracy: 0.01)
-            XCTAssertEqual(defaultVC.preferredContentSize.height, defaultRowsHeight, accuracy: 0.01)
+        upload.view.layoutIfNeeded()
+        XCTAssertNil(upload.currentFolder)
+        XCTAssertTrue(upload.octoPrintButton.isEnabled)
+        if #available(iOS 26.0, *) {
+            let bar = try XCTUnwrap(filesVC.navigationController?.navigationBar)
+            let popover = try XCTUnwrap(upload.popoverPresentationController)
+            XCTAssertTrue(popover.sourceView === bar)
+            XCTAssertEqual(popover.sourceRect.maxY, bar.bounds.maxY, accuracy: 0.5)
+            XCTAssertEqual(popover.permittedArrowDirections, .up)
         }
+        XCTAssertEqual(upload.content.arrangedSubviews.suffix(2), [upload.octoPrintButton, upload.sdCardButton])
+        XCTAssertGreaterThanOrEqual(upload.octoPrintButton.bounds.height, 44)
+        XCTAssertGreaterThanOrEqual(upload.sdCardButton.bounds.height, 44)
+        XCTAssertGreaterThanOrEqual(upload.scrollView.contentSize.height + 1, upload.sdCardButton.frame.maxY)
+    }
+
+    func testTimelapseRowsWrapNamesAndKeepRecordingDateVisible() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: TimelapseViewController.self))
+        let list = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "TimelapseViewController") as? TimelapseViewController)
+        list.loadViewIfNeeded()
+        let table = try XCTUnwrap(list.tableView)
+        let name = "ChangeFilament tempTower_220_235_20261211211236.mp4"
+        list.files = [Timelapse(name: name, size: "1.8 MB", bytes: 1880784, date: "2026-12-11 21:15:00", url: "/timelapse/example.mp4")]
+
+        let row = IndexPath(row: 0, section: 0)
+        let cell = list.tableView(table, cellForRowAt: row)
+        list.tableView(table, willDisplay: cell, forRowAt: row)
+        let configuration = try XCTUnwrap(cell.contentConfiguration as? UIListContentConfiguration)
+        XCTAssertEqual(configuration.text, name)
+        XCTAssertEqual(configuration.secondaryText, "2026-12-11 21:15:00\n1.8 MB")
+        XCTAssertEqual(configuration.textProperties.numberOfLines, 0)
+        XCTAssertEqual(configuration.textProperties.lineBreakMode, .byCharWrapping)
+        XCTAssertEqual(configuration.secondaryTextProperties.numberOfLines, 0)
+        XCTAssertTrue(configuration.textProperties.adjustsFontForContentSizeCategory)
+        XCTAssertTrue(configuration.secondaryTextProperties.adjustsFontForContentSizeCategory)
+        XCTAssertTrue(cell.backgroundView is SectionCardRowBackground)
+
+        list.displayFiles(list.files)
+        XCTAssertTrue(table.backgroundView?.isHidden == true)
+        list.displayFiles([])
+        XCTAssertEqual(table.numberOfRows(inSection: 0), 0)
+        XCTAssertTrue(table.backgroundView?.isHidden == false)
+        list.displayFiles(nil)
+        XCTAssertTrue(table.backgroundView?.isHidden == true)
     }
 
     func testFileDetailsPlainStaticTableCollapsesUntitledHeaderAndFooter() throws {
@@ -381,6 +367,19 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
         let cell = try XCTUnwrap(table.cellForRow(at: IndexPath(row: 0, section: 0)))
         try assertCardStaysInsideHorizontalSafeArea(cell, in: table)
+
+        let background = try XCTUnwrap(cell.backgroundView)
+        let selection = try XCTUnwrap(cell.selectedBackgroundView)
+        let surfaces = try [background, selection].map { try XCTUnwrap($0.subviews.first) }
+        let unshiftedFrames = surfaces.map(\.frame)
+
+        // Simulate the horizontal translation UIKit applies to a swiped cell on iOS 18.
+        cell.frame.origin.x -= 148
+        controller.viewDidLayoutSubviews()
+        for background in [background, selection] {
+            background.layoutIfNeeded()
+        }
+        XCTAssertEqual(surfaces.map(\.frame), unshiftedFrames)
     }
 
     func testFilesAndSubfolderCardsStayInsideHorizontalSafeArea() throws {
