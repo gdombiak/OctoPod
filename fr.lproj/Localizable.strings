@@ -817,10 +817,10 @@
 "Reorder Printers" = "Réorganiser les imprimantes";
 "Done" = "Terminé";
 
-"Notify at Layer" = "Notifier à la couche";
-"Add Layer" = "Ajouter une couche";
+"Notify at Layer" = "Alerte à la couche choisie";
+"Add Layer" = "Ajouter une couche à surveiller";
 
-"No timelapses yet" = "Aucune vidéo accélérée pour le moment";
+"No timelapses yet" = "Aucune vidéo accélérée";
 "Upload File" = "Téléverser un fichier";
 "Speed" = "Vitesse";
 "Speed value" = "Vitesse";
@@ -828,4 +828,33 @@
 "Custom" = "Personnalisée";
 "Proceed" = "Valider";
 "Upload to OctoPrint" = "Téléverser vers OctoPrint";
-"Upload to SD Card (root)" = "Téléverser vers la carte SD";
+"Upload to SD Card (root)" = "Téléverser vers la carte SD (racine)";
+
+/* Printer setup */
+"Enter a printer name before saving." = "Saisissez un nom d’imprimante avant d’enregistrer.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before saving." = "URL de l’imprimante invalide. Saisissez une adresse HTTP ou HTTPS valide avant d’enregistrer.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint." = "URL de l’imprimante invalide. Saisissez une adresse HTTP ou HTTPS valide avant d’ouvrir OctoPrint.";
+"Invalid printer URL. Update the printer address in Settings." = "URL de l’imprimante invalide. Modifiez l’adresse de l’imprimante dans les réglages.";
+
+/* Printer request diagnostics */
+"The request was redirected to a different HTTP method, so its outcome is unknown." = "La requête a été redirigée et la méthode HTTP a changé. Le résultat est inconnu.";
+"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "OctoPrint n’a pas renvoyé l’état d’OctoLight. L’état de l’éclairage a peut-être changé.";
+"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "La commande d’éclairage a été redirigée et la méthode HTTP a changé. L’état de l’éclairage a peut-être changé. Utilisez l’URL de destination de l’imprimante.";
+
+/* Saved data recovery */
+"OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings." = "OctoPod n’a pas pu ouvrir ses données enregistrées. Elles n’ont pas été supprimées. Relancez l’app ou vérifiez l’espace de stockage et les autorisations.";
+
+/* Printer sync reset */
+"Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?" = "Les imprimantes enregistrées dans l’app seront supprimées et remplacées par celles d’iCloud. Continuer ?";
+"Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?" = "Les imprimantes enregistrées dans iCloud seront supprimées et remplacées par celles de l’app. Continuer ?";
+"Reset" = "Réinitialisation";
+"Operation finished" = "Opération terminée";
+"Operation found errors. Go to activity log for more information" = "Des erreurs se sont produites. Consultez les logs d’activité pour en savoir plus.";
+
+/* QR scanner */
+"Scanning not supported" = "Scan indisponible";
+"Your device does not support scanning a code from an item. Please use a device with a camera." = "Cet appareil ne peut pas scanner de code QR. Utilisez un appareil doté d’une caméra.";
+"OK" = "OK";
+
+/* VoiceOver action for the printer light on Apple TV */
+"Toggle light" = "Allumer ou éteindre la lumière";

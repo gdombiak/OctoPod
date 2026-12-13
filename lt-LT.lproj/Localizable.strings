@@ -828,4 +828,33 @@
 "Custom" = "Pasirinktinis";
 "Proceed" = "Tęsti";
 "Upload to OctoPrint" = "Įkelti į OctoPrint";
-"Upload to SD Card (root)" = "Įkelti į SD kortelę";
+"Upload to SD Card (root)" = "Įkelti į SD kortelės šakninį aplanką";
+
+/* Printer setup */
+"Enter a printer name before saving." = "Prieš išsaugodami įveskite spausdintuvo pavadinimą.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before saving." = "Netinkamas spausdintuvo URL. Prieš išsaugodami įveskite tinkamą HTTP arba HTTPS adresą.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint." = "Netinkamas spausdintuvo URL. Prieš atidarydami „OctoPrint“ įveskite tinkamą HTTP arba HTTPS adresą.";
+"Invalid printer URL. Update the printer address in Settings." = "Netinkamas spausdintuvo URL. Atnaujinkite spausdintuvo adresą nustatymuose.";
+
+/* Printer request diagnostics */
+"The request was redirected to a different HTTP method, so its outcome is unknown." = "Užklausa buvo peradresuota ir HTTP metodas pasikeitė. Rezultatas nežinomas.";
+"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "„OctoPrint“ nepateikė „OctoLight“ būsenos. Neaišku, ar pasikeitė apšvietimo būsena.";
+"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "Apšvietimo komanda buvo peradresuota ir HTTP metodas pasikeitė. Neaišku, ar pasikeitė apšvietimo būsena. Naudokite galutinį spausdintuvo URL.";
+
+/* Saved data recovery */
+"OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings." = "„OctoPod“ nepavyko atidaryti išsaugotų duomenų. Duomenys nebuvo ištrinti. Paleiskite programėlę iš naujo arba patikrinkite laisvą vietą ir prieigos leidimus.";
+
+/* Printer sync reset */
+"Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?" = "Programėlėje išsaugoti spausdintuvai bus pašalinti ir pakeisti spausdintuvais iš „iCloud“. Tęsti?";
+"Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?" = "„iCloud“ išsaugoti spausdintuvai bus pašalinti ir pakeisti spausdintuvais iš programėlės. Tęsti?";
+"Reset" = "Nustatymas iš naujo";
+"Operation finished" = "Veiksmas baigtas";
+"Operation found errors. Go to activity log for more information" = "Įvyko klaidų. Daugiau informacijos rasite aktyvumo įrašuose.";
+
+/* QR scanner */
+"Scanning not supported" = "Nuskaitymas nepalaikomas";
+"Your device does not support scanning a code from an item. Please use a device with a camera." = "Šiuo įrenginiu negalima nuskaityti QR kodų. Naudokite įrenginį su kamera.";
+"OK" = "Gerai";
+
+/* VoiceOver action for the printer light on Apple TV */
+"Toggle light" = "Įjungti arba išjungti apšvietimą";

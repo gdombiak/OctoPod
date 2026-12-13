@@ -823,9 +823,38 @@
 "No timelapses yet" = "Noch keine Zeitrafferaufnahmen";
 "Upload File" = "Datei hochladen";
 "Speed" = "Geschwindigkeit";
-"Speed value" = "Geschwindigkeit Wert";
+"Speed value" = "Geschwindigkeit";
 "Default" = "Standard";
 "Custom" = "Benutzerdefiniert";
 "Proceed" = "Anwenden";
 "Upload to OctoPrint" = "Zu OctoPrint hochladen";
-"Upload to SD Card (root)" = "Zur SD-Karte hochladen (root)";
+"Upload to SD Card (root)" = "Auf SD-Karte hochladen (Stammordner)";
+
+/* Printer setup */
+"Enter a printer name before saving." = "Gib vor dem Speichern einen Druckernamen ein.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before saving." = "Ungültige Drucker-URL. Gib vor dem Speichern eine gültige HTTP- oder HTTPS-Adresse ein.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint." = "Ungültige Drucker-URL. Gib eine gültige HTTP- oder HTTPS-Adresse ein, bevor du OctoPrint öffnest.";
+"Invalid printer URL. Update the printer address in Settings." = "Ungültige Drucker-URL. Aktualisiere die Druckeradresse in den Einstellungen.";
+
+/* Printer request diagnostics */
+"The request was redirected to a different HTTP method, so its outcome is unknown." = "Die Anfrage wurde umgeleitet und die HTTP-Methode dabei geändert. Das Ergebnis ist unbekannt.";
+"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "OctoPrint hat keinen OctoLight-Status zurückgegeben. Es ist unklar, ob das Licht umgeschaltet wurde.";
+"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "Der Lichtbefehl wurde umgeleitet und die HTTP-Methode dabei geändert. Es ist unklar, ob das Licht umgeschaltet wurde. Verwende die Ziel-URL des Druckers.";
+
+/* Saved data recovery */
+"OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings." = "OctoPod konnte die gespeicherten Daten nicht öffnen. Sie wurden nicht gelöscht. Starte die App neu oder prüfe Speicherplatz und Zugriffsrechte.";
+
+/* Printer sync reset */
+"Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?" = "Die in der App gespeicherten Drucker werden gelöscht und durch die Drucker aus iCloud ersetzt. Fortfahren?";
+"Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?" = "Die in iCloud gespeicherten Drucker werden gelöscht und durch die Drucker aus der App ersetzt. Fortfahren?";
+"Reset" = "Zurücksetzen";
+"Operation finished" = "Vorgang abgeschlossen";
+"Operation found errors. Go to activity log for more information" = "Beim Zurücksetzen sind Fehler aufgetreten. Einzelheiten findest du im Aktivitäten-Logbuch.";
+
+/* QR scanner */
+"Scanning not supported" = "Scannen nicht unterstützt";
+"Your device does not support scanning a code from an item. Please use a device with a camera." = "Dieses Gerät kann keine QR-Codes scannen. Verwende ein Gerät mit Kamera.";
+"OK" = "OK";
+
+/* VoiceOver action for the printer light on Apple TV */
+"Toggle light" = "Licht ein- oder ausschalten";

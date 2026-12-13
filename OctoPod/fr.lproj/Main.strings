@@ -677,7 +677,7 @@
 "NDf-j6-3Gw.normalTitle" = "Changer le port";
 
 /* Class = "UILabel"; text = "Layer"; ObjectID = "Ndq-Hl-4qe"; */
-"Ndq-Hl-4qe.text" = "Layer";
+"Ndq-Hl-4qe.text" = "Couche";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "NjN-EQ-atg"; */
 "NjN-EQ-atg.text" = "Label";
@@ -791,7 +791,7 @@
 "pzg-aD-Irm.text" = "Offset";
 
 /* Class = "UIButton"; normalTitle = "Retract"; ObjectID = "Q2b-xf-a3O"; */
-"Q2b-xf-a3O.normalTitle" = "Retract.";
+"Q2b-xf-a3O.normalTitle" = "Rétracter";
 
 /* Class = "UILabel"; text = "Pinch to zoom"; ObjectID = "q4H-Sg-7Zd"; */
 "q4H-Sg-7Zd.text" = "Pincez pour zoomer";
@@ -1001,7 +1001,7 @@
 "Uc6-ok-eNN.placeholder" = "Layer";
 
 /* Class = "UILabel"; text = "Layer"; ObjectID = "UcJ-hU-xU2"; */
-"UcJ-hU-xU2.text" = "Layer";
+"UcJ-hU-xU2.text" = "Couche";
 
 /* Class = "UILabel"; text = "Title"; ObjectID = "ug1-TR-XyB"; */
 "ug1-TR-XyB.text" = "Title";

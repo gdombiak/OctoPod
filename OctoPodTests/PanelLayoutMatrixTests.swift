@@ -19,7 +19,9 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
     private let layouts = [
         Layout(name: "compact portrait", device: CGSize(width: 375, height: 667), popoverWidth: 320),
         Layout(name: "side-anchored portrait", device: CGSize(width: 402, height: 874), popoverWidth: 263),
-        Layout(name: "compact landscape", device: CGSize(width: 667, height: 375), popoverWidth: 320)
+        Layout(name: "compact landscape", device: CGSize(width: 667, height: 375), popoverWidth: 320),
+        Layout(name: "iPad portrait", device: CGSize(width: 834, height: 1194), popoverWidth: 340),
+        Layout(name: "iPad landscape", device: CGSize(width: 1194, height: 834), popoverWidth: 340)
     ]
 
     func testPanelPopoversAtEveryTextSize() throws {
@@ -58,13 +60,13 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
                     case let temperature as SetTargetTempViewController:
                         temperature.printerManager = printerManager
                         temperature.targetTempScope = .tool0
-                        temperature.temperatureTitle = "Extruder"
+                        temperature.temperatureTitle = NSLocalizedString("Extruder", comment: "")
                     case let notifications as LayerNotificationsViewController:
                         notifications.octoprintClient = client
                     case let updates as PluginUpdatesViewController:
                         updates.availableUpdates = (1...6).map { .init(pluginName: "Bed Visualizer \($0)", version: "1.1.5") }
                     case let error as NotRefreshingReasonViewController:
-                        error.reason = "Could not connect to the server"
+                        error.reason = NSLocalizedString("Could not connect to the server", comment: "")
                     case let printers as SelectDefaultPrinterViewController:
                         printers.panelViewController = panel
                     case let reminders as RemindersViewController:
@@ -101,6 +103,47 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
                     popover.view.removeFromSuperview()
                     popover.removeFromParent()
                 }
+            }
+        }
+    }
+
+    func testLocalizedPrinterSetupErrorFitsAtEveryTextSize() throws {
+        guard #available(iOS 17, *) else { throw XCTSkip("Requires per-controller Dynamic Type overrides") }
+        let locale = try XCTUnwrap(Bundle(for: AppKeyViewController.self).preferredLocalizations.first)
+        let message = NSLocalizedString("Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint.", comment: "")
+        let statusRow = IndexPath(row: 0, section: 4)
+
+        for layout in layouts {
+            let form = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "AppKeyViewController") as? AppKeyViewController)
+            form.printerManager = printerManager
+            let window = UIWindow(frame: CGRect(origin: .zero, size: layout.device))
+            let navigation = UINavigationController(rootViewController: form)
+            window.rootViewController = navigation
+            navigation.view.frame = window.bounds
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            form.loadViewIfNeeded()
+            window.layoutIfNeeded()
+            let table = try XCTUnwrap(form.tableView)
+            let hostname = try XCTUnwrap(form.hostnameField)
+
+            for size in Self.textSizes {
+                form.traitOverrides.preferredContentSizeCategory = size
+                hostname.text = "invalid"
+                form.openSafariOnOctoPrint()
+                window.layoutIfNeeded()
+                table.scrollToRow(at: statusRow, at: .middle, animated: false)
+                table.layoutIfNeeded()
+
+                let context = "\(locale), \(layout.name), \(size.rawValue)"
+                let label = try XCTUnwrap(form.requestStatusLabel)
+                let cell = try XCTUnwrap(table.cellForRow(at: statusRow))
+                XCTAssertEqual(label.text, message, context)
+                XCTAssertEqual(label.numberOfLines, 0, context)
+                XCTAssertTrue(label.adjustsFontForContentSizeCategory, context)
+                verifyText(label, context: context)
+                let labelFrame = label.convert(label.bounds, to: cell.contentView)
+                XCTAssertTrue(cell.contentView.bounds.insetBy(dx: -1, dy: -1).contains(labelFrame), context)
             }
         }
     }

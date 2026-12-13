@@ -817,7 +817,7 @@
 "Reorder Printers" = "Změnit pořadí tiskáren";
 "Done" = "Hotovo";
 
-"Notify at Layer" = "Upozornit u vrstvy";
+"Notify at Layer" = "Upozornit při dosažení vrstvy";
 "Add Layer" = "Přidat vrstvu";
 
 "No timelapses yet" = "Zatím žádné časosběry";
@@ -828,4 +828,33 @@
 "Custom" = "Vlastní";
 "Proceed" = "Pokračovat";
 "Upload to OctoPrint" = "Nahrát na OctoPrint";
-"Upload to SD Card (root)" = "Nahrát na SD kartu (kořen)";
+"Upload to SD Card (root)" = "Nahrát do kořenové složky SD karty";
+
+/* Printer setup */
+"Enter a printer name before saving." = "Před uložením zadejte název tiskárny.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before saving." = "Neplatná adresa URL tiskárny. Před uložením zadejte platnou adresu HTTP nebo HTTPS.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint." = "Neplatná adresa URL tiskárny. Před otevřením OctoPrintu zadejte platnou adresu HTTP nebo HTTPS.";
+"Invalid printer URL. Update the printer address in Settings." = "Neplatná adresa URL tiskárny. Upravte adresu tiskárny v nastavení.";
+
+/* Printer request diagnostics */
+"The request was redirected to a different HTTP method, so its outcome is unknown." = "Požadavek byl přesměrován a změnila se metoda HTTP. Výsledek není znám.";
+"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "OctoPrint nevrátil stav modulu OctoLight. Není jasné, zda se stav osvětlení změnil.";
+"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "Příkaz pro osvětlení byl přesměrován a změnila se metoda HTTP. Není jasné, zda se stav osvětlení změnil. Použijte cílovou adresu URL tiskárny.";
+
+/* Saved data recovery */
+"OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings." = "OctoPod nemohl otevřít uložená data. Data nebyla smazána. Restartujte aplikaci nebo zkontrolujte volné místo a oprávnění.";
+
+/* Printer sync reset */
+"Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?" = "Tiskárny uložené v aplikaci budou odstraněny a nahrazeny tiskárnami z iCloudu. Pokračovat?";
+"Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?" = "Tiskárny uložené v iCloudu budou odstraněny a nahrazeny tiskárnami z aplikace. Pokračovat?";
+"Reset" = "Obnovení";
+"Operation finished" = "Operace dokončena";
+"Operation found errors. Go to activity log for more information" = "Při operaci došlo k chybám. Podrobnosti najdete ve výpisu aktivit.";
+
+/* QR scanner */
+"Scanning not supported" = "Skenování není podporováno";
+"Your device does not support scanning a code from an item. Please use a device with a camera." = "Toto zařízení neumí skenovat QR kódy. Použijte zařízení s fotoaparátem.";
+"OK" = "OK";
+
+/* VoiceOver action for the printer light on Apple TV */
+"Toggle light" = "Zapnout nebo vypnout osvětlení";
