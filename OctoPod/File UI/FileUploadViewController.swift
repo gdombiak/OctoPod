@@ -1,7 +1,7 @@
 import UIKit
 import UniformTypeIdentifiers
 
-final class FileUploadViewController: PanelGuidanceViewController, UIDocumentPickerDelegate {
+final class FileUploadViewController: PanelGuidanceViewController {
 
     private lazy var printerManager = (UIApplication.shared.delegate as! AppDelegate).printerManager
     lazy var octoprintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
@@ -97,21 +97,21 @@ final class FileUploadViewController: PanelGuidanceViewController, UIDocumentPic
     }
 
     private func chooseLocation(_ location: CloudFilesManager.Location) {
-        selectedLocation = location
-        selectFileToUpload()
+        guard cloudFilesManager.containerUrl != nil else {
+            showAlert(NSLocalizedString("Warning", comment: ""), message: NSLocalizedString("Enable iCloud under iOS Settings to use this feature", comment: ""), done: nil)
+            return
+        }
+        presentDocumentPicker(for: location)
     }
 
-    // MARK: - UIDocumentPickerDelegate
-    
-    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard let selectedLocation else { return }
-        for url in urls {
-            uploadFile(at: url, to: selectedLocation)
+    func presentDocumentPicker(for location: CloudFilesManager.Location) {
+        let picker = UploadDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: false)
+        picker.delegate = picker
+        picker.modalPresentationStyle = .fullScreen
+        picker.onFilePicked = { [weak self] url in
+            self?.uploadFile(at: url, to: location)
         }
-    }
-    
-    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentAt url: URL) {
-        documentPicker(controller, didPickDocumentsAt: [url])
+        present(picker, animated: false)
     }
     
     // MARK: - Private functions
@@ -166,19 +166,34 @@ final class FileUploadViewController: PanelGuidanceViewController, UIDocumentPic
         }
     }
 
-    fileprivate func selectFileToUpload() {
-        if cloudFilesManager.containerUrl != nil {
-            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: false)
-            picker.delegate = self
-            picker.modalPresentationStyle = .fullScreen
-            self.present(picker, animated: false, completion: nil)
-        } else {
-            showAlert(NSLocalizedString("Warning", comment: ""), message: NSLocalizedString("Enable iCloud under iOS Settings to use this feature", comment: ""), done: nil)
-        }
-    }
-    
     fileprivate func showAlert(_ title: String, message: String, done: (() -> Void)?) {
         UIUtils.showAlert(presenter: self, title: title, message: message, done: done)
     }
 
+}
+
+private final class UploadDocumentPickerViewController: UIDocumentPickerViewController, UIDocumentPickerDelegate {
+
+    var onFilePicked: ((URL) -> Void)?
+    private var pickedURL: URL?
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        pickedURL = urls.first
+        deliverSelectionAfterDismissal()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        deliverSelectionAfterDismissal()
+    }
+
+    private func deliverSelectionAfterDismissal() {
+        // A provider can report the selection while UIKit is still dismissing the picker.
+        DispatchQueue.main.async {
+            guard self.presentingViewController == nil, let url = self.pickedURL else { return }
+            self.pickedURL = nil
+            self.onFilePicked?(url)
+            self.onFilePicked = nil
+        }
+    }
 }
