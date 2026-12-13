@@ -479,17 +479,23 @@ class OctoPrintRESTClient {
     /// Uploads file to the specified location in OctoPrint's local file system
     /// If no folder is specified then file will be uploaded to root folder in OctoPrint
     func uploadFileToOctoPrint(path: String?, filename: String, fileContent: Data , callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            let parameters: [String: String]? = path == nil ? nil : ["path": path!]
-            client.upload("/api/files/local", parameters: parameters, filename: filename, fileContent: fileContent, expected: 201, callback: callback)
-        }
+        uploadFile(to: "/api/files/local", parameters: path.map { ["path": $0] }, filename: filename,
+                   fileContent: fileContent, callback: callback)
     }
     
     /// Uploads file to the SD Card (OctoPrint will first upload to OctoPrint and then copy to SD Card so we will end up with a copy in OctoPrint as well)
     func uploadFileToSDCard(filename: String, fileContent: Data , callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.upload("/api/files/sdcard", parameters: nil, filename: filename, fileContent: fileContent, expected: 201, callback: callback)
+        uploadFile(to: "/api/files/sdcard", parameters: nil, filename: filename, fileContent: fileContent, callback: callback)
+    }
+
+    private func uploadFile(to service: String, parameters: [String: String]?, filename: String, fileContent: Data,
+                            callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        guard let client = httpClient else {
+            let (error, response) = unavailableClientFailure(for: service)
+            callback(false, error, response)
+            return
         }
+        client.upload(service, parameters: parameters, filename: filename, fileContent: fileContent, expected: 201, callback: callback)
     }
     
     // MARK: - SD Card operations
