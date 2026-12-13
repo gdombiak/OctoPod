@@ -592,14 +592,17 @@ class OctoPrintRESTClient {
     
     /// Retrieve a list of timelapses
     func timelapses(callback: @escaping (Array<Timelapse>?, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.get("/api/timelapse") { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
-                // Check if there was an error
-                if let _ = error {
-                    NSLog("Error getting timelapses. Error: \(error!.localizedDescription)")
-                }
-                callback(self.parseTimelapses(json: result), error, response)
+        let service = "/api/timelapse"
+        guard let client = httpClient else {
+            let (error, response) = unavailableClientFailure(for: service)
+            callback(nil, error, response)
+            return
+        }
+        client.get(service) { result, error, response in
+            if let error {
+                NSLog("Error getting timelapses. Error: \(error.localizedDescription)")
             }
+            callback(self.parseTimelapses(json: result), error, response)
         }
     }
 
@@ -608,12 +611,16 @@ class OctoPrintRESTClient {
     ///     - timelapse: Timelapse to delete
     ///     - callback: callback to execute after HTTP request is done
     func deleteTimelapse(timelapse: Timelapse, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.delete("/api/timelapse/\(timelapse.name)") { _, error, response in
-                // OctoPrint returns 200 with the updated list of rendered timelapses.
-                let deleted = error == nil && (response.statusCode == 200 || response.statusCode == 204)
-                callback(deleted, error, response)
-            }
+        let service = "/api/timelapse/\(timelapse.name)"
+        guard let client = httpClient else {
+            let (error, response) = unavailableClientFailure(for: service)
+            callback(false, error, response)
+            return
+        }
+        client.delete(service) { _, error, response in
+            // OctoPrint returns 200 with the updated list of rendered timelapses.
+            let deleted = error == nil && (response.statusCode == 200 || response.statusCode == 204)
+            callback(deleted, error, response)
         }
     }
     
@@ -670,19 +677,24 @@ class OctoPrintRESTClient {
          - response: HTTP Response
      */
     func checkPluginUpdates(callback: @escaping (_ json: NSObject?, _ error: Error?, _ response: HTTPURLResponse) -> Void) {
+        let service = "/plugin/softwareupdate/check"
         guard let client = httpClient else {
-            let error = URLError(.notConnectedToInternet)
-            let response = HTTPURLResponse(url: URL(fileURLWithPath: "/plugin/softwareupdate/check"),
-                                           statusCode: 503, httpVersion: nil, headerFields: nil)!
+            let (error, response) = unavailableClientFailure(for: service)
             callback(nil, error, response)
             return
         }
-        client.get("/plugin/softwareupdate/check") { result, error, response in
+        client.get(service) { result, error, response in
             if let error {
                 NSLog("Error checking plugin updates. Error: \(error.localizedDescription)")
             }
             callback(result, error, response)
         }
+    }
+
+    private func unavailableClientFailure(for service: String) -> (URLError, HTTPURLResponse) {
+        let response = HTTPURLResponse(url: URL(fileURLWithPath: service), statusCode: 503,
+                                       httpVersion: nil, headerFields: nil)!
+        return (URLError(.notConnectedToInternet), response)
     }
 
 
