@@ -645,7 +645,7 @@ class OctoPrintRESTClient {
                 completion(data, error)
             }
         } else {
-            completion(nil, URLError(.notConnectedToInternet))
+            completion(nil, unavailableClientError())
         }
     }
 
@@ -700,7 +700,13 @@ class OctoPrintRESTClient {
     private func unavailableClientFailure(for service: String) -> (URLError, HTTPURLResponse) {
         let response = HTTPURLResponse(url: URL(fileURLWithPath: service), statusCode: 503,
                                        httpVersion: nil, headerFields: nil)!
-        return (URLError(.notConnectedToInternet), response)
+        return (unavailableClientError(), response)
+    }
+
+    private func unavailableClientError() -> URLError {
+        URLError(.notConnectedToInternet, userInfo: [
+            NSLocalizedDescriptionKey: NSLocalizedString("Could not connect to the server", comment: "Connection to server failed")
+        ])
     }
 
 

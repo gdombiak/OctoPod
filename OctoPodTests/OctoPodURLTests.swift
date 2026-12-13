@@ -188,12 +188,14 @@ final class OctoPodURLTests: XCTestCase {
     func testTimelapseRequestsFinishWhenDisconnected() {
         let client = OctoPrintRESTClient()
         let recording = Timelapse(name: "test.mp4", size: "1 MB", bytes: 1_000_000, date: "", url: "/downloads/timelapse/test.mp4")
+        let connectionMessage = NSLocalizedString("Could not connect to the server", comment: "")
 
         var listCount = 0
         client.timelapses { recordings, error, response in
             listCount += 1
             XCTAssertNil(recordings)
             XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(error?.localizedDescription, connectionMessage)
             XCTAssertEqual(response.statusCode, 503)
         }
         XCTAssertEqual(listCount, 1)
@@ -203,9 +205,19 @@ final class OctoPodURLTests: XCTestCase {
             deleteCount += 1
             XCTAssertFalse(deleted)
             XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(error?.localizedDescription, connectionMessage)
             XCTAssertEqual(response.statusCode, 503)
         }
         XCTAssertEqual(deleteCount, 1)
+
+        var downloadCount = 0
+        client.downloadTimelapse(timelapse: recording, progress: { _, _ in XCTFail("No download was started") }) { data, error in
+            downloadCount += 1
+            XCTAssertNil(data)
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(error?.localizedDescription, connectionMessage)
+        }
+        XCTAssertEqual(downloadCount, 1)
     }
 
     func testUploadsFinishWhenDisconnected() {
