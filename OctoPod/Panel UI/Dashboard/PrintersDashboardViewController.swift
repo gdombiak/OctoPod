@@ -42,7 +42,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
         self.view.backgroundColor = currentTheme.backgroundColor()
         self.toggleDisplayButton.backgroundColor = currentTheme.backgroundColor()
         // Set background color to the sort control
-        sortByTextLabel.textColor = currentTheme.textColor()
+        sortByTextLabel.textColor = currentTheme.tableHeaderFooterTextColor()
         sortByControl.tintColor = currentTheme.tintColor()
 
         // Update sort control based on user preferences for sorting
@@ -158,6 +158,18 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
     }
 
     // MARK: - UICollectionViewDelegateFlowLayout
+
+    func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout,
+                        insetForSectionAt section: Int) -> UIEdgeInsets {
+        dashboardInsets(for: collectionViewLayout)
+    }
+
+    private func dashboardInsets(for layout: UICollectionViewLayout) -> UIEdgeInsets {
+        if displayCameras {
+            return (layout as? UICollectionViewFlowLayout)?.sectionInset ?? .zero
+        }
+        return UIEdgeInsets(top: 4, left: 12, bottom: 8, right: 12)
+    }
     
     func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
         if displayCameras {
@@ -170,7 +182,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
                 return CGSize(width: 265, height: 205)
             } else {
                 // Set cell width to fit in any screen other than SE screen
-                let sectionInset = (collectionViewLayout as! UICollectionViewFlowLayout).sectionInset
+                let sectionInset = dashboardInsets(for: collectionViewLayout)
                  let referenceHeight: CGFloat = 205 // Approximate height of your cell
                  let referenceWidth = (collectionView.safeAreaLayoutGuide.layoutFrame.width
                      - sectionInset.left
@@ -194,8 +206,8 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         ThemeUIUtils.styleContentButtons(in: cell)
         let theme = Theme.currentTheme()
-        let textColor = theme.textColor()
-        let labelColor = theme.labelColor()
+        let textColor = theme.primaryContentColor()
+        let labelColor = theme.secondaryContentColor()
         cell.backgroundColor = theme.cellBackgroundColor()
 
         if displayCameras {
@@ -207,13 +219,18 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
             }
         } else {
             if let cell = cell as? PrinterViewCell {
+                cell.layer.cornerRadius = 16
+                cell.layer.cornerCurve = .continuous
                 cell.printerLabel?.textColor = textColor
+                cell.printerLabel?.font = .preferredFont(forTextStyle: .headline)
                 cell.printedTextLabel?.textColor = labelColor
                 cell.printTimeTextLabel?.textColor = labelColor
                 cell.printTimeLeftTextLabel?.textColor = labelColor
                 cell.printEstimatedCompletionTextLabel?.textColor = labelColor
                 cell.printerStatusTextLabel?.textColor = labelColor
                 cell.printerStatusLabel?.textColor = textColor
+                cell.currentHeightTextLabel?.textColor = labelColor
+                cell.currentHeightLabel?.textColor = textColor
                 
                 cell.progressLabel?.textColor = textColor
                 cell.printTimeLabel?.textColor = textColor

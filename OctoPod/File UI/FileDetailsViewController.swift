@@ -25,12 +25,21 @@ class FileDetailsViewController: ThemedStaticUITableViewController {
     
     @IBOutlet weak var printButton: UIButton!
     @IBOutlet weak var deleteButton: UIButton!
+
+    override var showsSectionCards: Bool { true }
+
+    override func showsCardBackground(at indexPath: IndexPath) -> Bool {
+        // The last row holds the preview, so it sits beneath the metadata card.
+        indexPath.row < tableView.numberOfRows(inSection: indexPath.section) - 1
+    }
     
     override func viewDidLoad() {
         super.viewDidLoad()
         
         // Hide empty rows at the bottom of the table
         tableView.tableFooterView = UIView()
+        thumbnailImageView.layer.cornerRadius = 12
+        thumbnailImageView.layer.cornerCurve = .continuous
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -45,8 +54,8 @@ class FileDetailsViewController: ThemedStaticUITableViewController {
         printButton.isEnabled = printFile != nil && printFile!.canBePrinted() && !appConfiguration.appLocked()
         deleteButton.isEnabled = printFile != nil && printFile!.canBeDeleted() && !appConfiguration.appLocked()
         
-        if let thumbnailURL = printFile?.thumbnail {
-            octoprintClient.getThumbnailImage(path: thumbnailURL) { (data: Data?, error: Error?, response: HTTPURLResponse) in
+        if let thumbnail = printFile?.thumbnail {
+            octoprintClient.getThumbnailImage(thumbnail) { (data: Data?, error: Error?, response: HTTPURLResponse) in
                 if let data = data, let image = UIImage(data: data) {
                     DispatchQueue.main.async {
                         self.thumbnailImageView.image = image
@@ -95,8 +104,8 @@ class FileDetailsViewController: ThemedStaticUITableViewController {
     
     fileprivate func themeLabels() {
         let theme = Theme.currentTheme()
-        let textLabelColor = theme.labelColor()
-        let textColor = theme.textColor()
+        let textLabelColor = theme.secondaryContentColor()
+        let textColor = theme.primaryContentColor()
         
         fileTextLabel.textColor = textLabelColor
         sizeTextLabel.textColor = textLabelColor

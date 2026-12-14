@@ -470,7 +470,7 @@
 "Move" = "Verplaats";
 
 /* No comment provided by engineer. */
-"New Apple TV app is now available" = "Nieuwe Apple TV app is nu beschikbaar";
+"OctoPod is also available on Apple TV." = "OctoPod is ook beschikbaar op Apple TV.";
 
 /* No comment provided by engineer. */
 "Next" = "Volgende";
@@ -810,3 +810,51 @@
 /* (No Comment) */
 "Yes" = "Ja";
 
+
+/* Printer list */
+"No Printers" = "Geen printers";
+"Add Printer" = "Printer toevoegen";
+"Reorder Printers" = "Printers herschikken";
+"Done" = "Gereed";
+
+"Notify at Layer" = "Melden bij laag";
+"Add Layer" = "Laag toevoegen";
+
+"No timelapses yet" = "Nog geen timelapse-opnamen";
+"Upload File" = "Bestand uploaden";
+"Speed" = "Snelheid";
+"Speed value" = "Snelheid";
+"Default" = "Standaard";
+"Custom" = "Aangepast";
+"Proceed" = "Ga door";
+"Upload to OctoPrint" = "Uploaden naar OctoPrint";
+"Upload to SD Card (root)" = "Uploaden naar SD-kaart (hoofdmap)";
+
+/* Printer setup */
+"Enter a printer name before saving." = "Voer een printernaam in voordat je opslaat.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before saving." = "Ongeldige printer-URL. Voer een geldig HTTP- of HTTPS-adres in voordat je opslaat.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint." = "Ongeldige printer-URL. Voer een geldig HTTP- of HTTPS-adres in voordat je OctoPrint opent.";
+"Invalid printer URL. Update the printer address in Settings." = "Ongeldige printer-URL. Werk het printeradres bij in Instellingen.";
+
+/* Printer request diagnostics */
+"The request was redirected to a different HTTP method, so its outcome is unknown." = "Het verzoek is omgeleid en de HTTP-methode is gewijzigd. De uitkomst is onbekend.";
+"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "OctoPrint heeft geen OctoLight-status teruggestuurd. Het is niet duidelijk of de verlichting is veranderd.";
+"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "Het verlichtingscommando is omgeleid en de HTTP-methode is gewijzigd. Het is niet duidelijk of de verlichting is veranderd. Gebruik de uiteindelijke URL van de printer.";
+
+/* Saved data recovery */
+"OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings." = "OctoPod kon de opgeslagen gegevens niet openen. De gegevens zijn niet gewist. Start de app opnieuw of controleer de opslagruimte en toegangsrechten.";
+
+/* Printer sync reset */
+"Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?" = "Printers in de app worden verwijderd en vervangen door de printers uit iCloud. Doorgaan?";
+"Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?" = "Printers in iCloud worden verwijderd en vervangen door de printers uit de app. Doorgaan?";
+"Reset" = "Herstel";
+"Operation finished" = "Bewerking voltooid";
+"Operation found errors. Go to activity log for more information" = "Er zijn fouten opgetreden. Bekijk het activiteitenlog voor meer informatie.";
+
+/* QR scanner */
+"Scanning not supported" = "Scannen niet ondersteund";
+"Your device does not support scanning a code from an item. Please use a device with a camera." = "Dit apparaat kan geen QR-codes scannen. Gebruik een apparaat met camera.";
+"OK" = "OK";
+
+/* VoiceOver action for the printer light on Apple TV */
+"Toggle light" = "Verlichting in- of uitschakelen";

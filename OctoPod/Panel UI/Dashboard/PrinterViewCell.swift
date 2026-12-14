@@ -22,10 +22,11 @@ class PrinterViewCell: UICollectionViewCell {
     @IBOutlet weak var layerTextLabel: UILabel!
     @IBOutlet weak var layerLabel: UILabel!
  
-    @IBOutlet weak var printerLabelWidthConstraint: NSLayoutConstraint!
-
     override func preferredLayoutAttributesFitting(_ layoutAttributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
-        layoutAttributes.bounds.size.height = systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+        let target = CGSize(width: layoutAttributes.size.width, height: UIView.layoutFittingCompressedSize.height)
+        layoutAttributes.size.height = ceil(contentView.systemLayoutSizeFitting(
+            target, withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
+        ).height)
         return layoutAttributes
     }
 }

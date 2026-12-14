@@ -71,7 +71,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let label = UILabel()
         label.numberOfLines = 0
         label.textAlignment = .center
-        label.text = "OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings."
+        label.text = NSLocalizedString(
+            "OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings.",
+            comment: "Shown when the app cannot open its saved data")
         label.translatesAutoresizingMaskIntoConstraints = false
         controller.view.addSubview(label)
         NSLayoutConstraint.activate([

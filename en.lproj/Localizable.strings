@@ -182,3 +182,53 @@
 "Extruder" = "Extruder";
 
 "Headers" = "Headers (e.g. CF-Access-Client-Id: b.access, CF-Access-Client-Secret: 234)";
+
+/* Printer list */
+"No Printers" = "No Printers";
+"Add Printer" = "Add Printer";
+"Reorder Printers" = "Reorder Printers";
+"Done" = "Done";
+
+"Notify at Layer" = "Notify at Layer";
+"Add Layer" = "Add Layer";
+
+"OctoPod is also available on Apple TV." = "OctoPod is also available on Apple TV.";
+
+"No timelapses yet" = "No timelapses yet";
+"Upload File" = "Upload File";
+"Speed" = "Speed";
+"Speed value" = "Speed value";
+"Default" = "Default";
+"Custom" = "Custom";
+"Proceed" = "Proceed";
+"Upload to OctoPrint" = "Upload to OctoPrint";
+"Upload to SD Card (root)" = "Upload to SD Card (root)";
+
+/* Printer setup */
+"Enter a printer name before saving." = "Enter a printer name before saving.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before saving." = "Invalid printer URL. Enter a valid HTTP or HTTPS address before saving.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint." = "Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint.";
+"Invalid printer URL. Update the printer address in Settings." = "Invalid printer URL. Update the printer address in Settings.";
+
+/* Printer request diagnostics */
+"The request was redirected to a different HTTP method, so its outcome is unknown." = "The request was redirected to a different HTTP method, so its outcome is unknown.";
+"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "OctoPrint did not return an OctoLight status. Whether the light changed is unknown.";
+"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL.";
+
+/* Saved data recovery */
+"OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings." = "OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings.";
+
+/* Printer sync reset */
+"Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?" = "Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?";
+"Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?" = "Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?";
+"Reset" = "Reset";
+"Operation finished" = "Operation finished";
+"Operation found errors. Go to activity log for more information" = "Operation found errors. Go to activity log for more information";
+
+/* QR scanner */
+"Scanning not supported" = "Scanning not supported";
+"Your device does not support scanning a code from an item. Please use a device with a camera." = "This device can’t scan QR codes. Use a device with a camera.";
+"OK" = "OK";
+
+/* VoiceOver action for the printer light on Apple TV */
+"Toggle light" = "Toggle light";

@@ -196,12 +196,12 @@ class AddTSDPrinterViewController: BasePrinterDetailsViewController, WKUIDelegat
         scanAPIKeyButton.tintColor = tintColor
         apiKeyField.backgroundColor = theme.backgroundColor()
         apiKeyField.attributedPlaceholder = NSAttributedString(string: NSLocalizedString("API Key or Application Key", comment: ""), attributes: placeHolderAttributes)
-        apiKeyField.textColor = theme.textColor()
-        includeDashboardLabel.textColor = theme.textColor()
-        showCameraLabel.textColor = theme.textColor()
+        apiKeyField.textColor = theme.primaryContentColor()
+        includeDashboardLabel.textColor = theme.primaryContentColor()
+        showCameraLabel.textColor = theme.primaryContentColor()
         printerNameField.backgroundColor = theme.backgroundColor()
         printerNameField.attributedPlaceholder = NSAttributedString(string: NSLocalizedString("Printer Name (e.g. MK3)", comment: ""), attributes: placeHolderAttributes)
-        printerNameField.textColor = theme.textColor()
+        printerNameField.textColor = theme.primaryContentColor()
     }
 
     fileprivate func displayProgressMessage(message: String) {

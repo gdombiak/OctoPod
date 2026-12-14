@@ -17,6 +17,8 @@ class ThemedStaticUITableViewController: ThemedUITableViewController {
 /// heightForHeaderInSection and heightForFooterInSection.
 class DynamicTypeStaticUITableViewController: ThemedStaticUITableViewController {
 
+    override var showsSectionCards: Bool { true }
+
     /// Return false for a row that must keep a caller-supplied height, such as the
     /// Apple Watch settings row hidden on iPad.
     func allowsDynamicTypeRow(at indexPath: IndexPath) -> Bool {

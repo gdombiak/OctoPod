@@ -470,7 +470,7 @@
 "Move" = "Flytt";
 
 /* No comment provided by engineer. */
-"New Apple TV app is now available" = "Ny Apple TV-app er nå tilgjengelig";
+"OctoPod is also available on Apple TV." = "OctoPod er også tilgjengelig på Apple TV.";
 
 /* No comment provided by engineer. */
 "Next" = "Neste";
@@ -810,3 +810,51 @@
 /* (No Comment) */
 "Yes" = "Ja";
 
+
+/* Printer list */
+"No Printers" = "Ingen skrivere";
+"Add Printer" = "Legg til skriver";
+"Reorder Printers" = "Endre rekkefølge på skrivere";
+"Done" = "Ferdig";
+
+"Notify at Layer" = "Varsle ved lag";
+"Add Layer" = "Legg til lag";
+
+"No timelapses yet" = "Ingen timelapse-opptak ennå";
+"Upload File" = "Last opp fil";
+"Speed" = "Hastighet";
+"Speed value" = "Hastighetsverdi";
+"Default" = "Standard";
+"Custom" = "Tilpasset";
+"Proceed" = "Fortsett";
+"Upload to OctoPrint" = "Last opp til OctoPrint";
+"Upload to SD Card (root)" = "Last opp til SD-kort (rotmappe)";
+
+/* Printer setup */
+"Enter a printer name before saving." = "Skriv inn et skrivernavn før du lagrer.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before saving." = "Ugyldig skriveradresse. Skriv inn en gyldig HTTP- eller HTTPS-adresse før du lagrer.";
+"Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint." = "Ugyldig skriveradresse. Skriv inn en gyldig HTTP- eller HTTPS-adresse før du åpner OctoPrint.";
+"Invalid printer URL. Update the printer address in Settings." = "Ugyldig skriveradresse. Oppdater adressen i Innstillinger.";
+
+/* Printer request diagnostics */
+"The request was redirected to a different HTTP method, so its outcome is unknown." = "Forespørselen ble omdirigert og HTTP-metoden ble endret. Resultatet er ukjent.";
+"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "OctoPrint returnerte ingen status fra OctoLight. Det er uklart om lyset ble endret.";
+"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "Lyskommandoen ble omdirigert og HTTP-metoden ble endret. Det er uklart om lyset ble endret. Bruk skriverens endelige URL.";
+
+/* Saved data recovery */
+"OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings." = "OctoPod kunne ikke åpne lagrede data. Dataene ble ikke slettet. Start appen på nytt eller sjekk lagringsplass og tilgang.";
+
+/* Printer sync reset */
+"Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?" = "Skrivere som er lagret i appen, slettes og erstattes med skriverne fra iCloud. Fortsette?";
+"Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?" = "Skrivere som er lagret i iCloud, slettes og erstattes med skriverne fra appen. Fortsette?";
+"Reset" = "Tilbakestilling";
+"Operation finished" = "Operasjonen er fullført";
+"Operation found errors. Go to activity log for more information" = "Det oppstod feil. Se aktivitetsloggen for mer informasjon.";
+
+/* QR scanner */
+"Scanning not supported" = "Skanning støttes ikke";
+"Your device does not support scanning a code from an item. Please use a device with a camera." = "Denne enheten kan ikke skanne QR-koder. Bruk en enhet med kamera.";
+"OK" = "OK";
+
+/* VoiceOver action for the printer light on Apple TV */
+"Toggle light" = "Slå lyset på eller av";

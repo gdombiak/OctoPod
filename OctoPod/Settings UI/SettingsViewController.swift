@@ -1,6 +1,45 @@
 import UIKit
 
+final class SettingsTabViewController: UIViewController {
+    @IBOutlet private weak var tableContainer: UIView!
+    private var tabBarConstraint: NSLayoutConstraint?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        if let settings = children.first as? SettingsViewController {
+            setContentScrollView(settings.tableView, for: .all)
+        }
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        view.backgroundColor = Theme.currentTheme().backgroundColor()
+    }
+
+    func scrollToTop() {
+        guard let table = contentScrollView(for: .top) else { return }
+        let top = -table.adjustedContentInset.top
+        guard table.contentOffset.y > top else { return }
+        table.setContentOffset(CGPoint(x: table.contentOffset.x, y: top), animated: true)
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        if #available(iOS 26.0, *), let tabs = tabBarController,
+           tabBarConstraint?.isActive != true, view.isDescendant(of: tabs.view) {
+            let constraint = tableContainer.bottomAnchor.constraint(
+                lessThanOrEqualTo: tabs.contentLayoutGuide.bottomAnchor, constant: -5)
+            constraint.isActive = true
+            tabBarConstraint = constraint
+        }
+    }
+}
+
 class SettingsViewController: DynamicTypeStaticUITableViewController {
+
+    override func showsCardBackground(at indexPath: IndexPath) -> Bool {
+        allowsDynamicTypeRow(at: indexPath)
+    }
 
     override func allowsDynamicTypeRow(at indexPath: IndexPath) -> Bool {
         // The Apple Watch row is removed on iPad by a zero height, not by deleting the cell.
@@ -23,15 +62,26 @@ class SettingsViewController: DynamicTypeStaticUITableViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         let theme = Theme.currentTheme()
-        printersLabel.textColor = theme.textColor()
-        appearanceLabel.textColor = theme.textColor()
-        securityLabel.textColor = theme.textColor()
-        dialogsLabel.textColor = theme.textColor()
-        appleWatchLabel.textColor = theme.textColor()
-        devicesLabel.textColor = theme.textColor()
-        siriLabel.textColor = theme.textColor()
-        supportLabel.textColor = theme.textColor()
-        sponsorLabel.textColor = theme.textColor()
+        let glyph = UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
+        let rows: [(UILabel, String)] = [
+            (printersLabel, "printer"), (appearanceLabel, "circle.lefthalf.filled"),
+            (securityLabel, "lock.shield"), (dialogsLabel, "text.bubble"),
+            (appleWatchLabel, "applewatch"), (devicesLabel, "icloud"),
+            (siriLabel, "waveform"), (supportLabel, "lifepreserver"), (sponsorLabel, "heart")
+        ]
+        for (label, symbol) in rows {
+            label.textColor = theme.primaryContentColor()
+            // Each menu row has one existing icon beside its label.
+            if let icon = label.superview?.subviews.first(where: { $0 is UIImageView }) as? UIImageView,
+               let image = UIImage(systemName: symbol, withConfiguration: glyph) {
+                icon.contentMode = .center
+                icon.image = image
+                icon.tintColor = theme.tintColor()
+                icon.backgroundColor = theme.tintColor().withAlphaComponent(0.13)
+                icon.layer.cornerRadius = 8
+                icon.layer.cornerCurve = .continuous
+            }
+        }
     }
     
     override func tableView(_ tableView: UITableView, willDisplayFooterView view: UIView, forSection section: Int) {

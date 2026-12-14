@@ -4,9 +4,6 @@
 /* Class = "UIViewController"; title = "Printers"; ObjectID = "0Ma-Ce-Fmq"; */
 "0Ma-Ce-Fmq.title" = "打印机";
 
-/* Class = "UILabel"; text = "Title"; ObjectID = "0RF-vn-WtE"; */
-"0RF-vn-WtE.text" = "标题";
-
 /* Class = "UILabel"; text = "Include in Dashboard"; ObjectID = "1dd-tF-khE"; */
 "1dd-tF-khE.text" = "包括在面板中";
 
@@ -61,9 +58,6 @@
 /* Class = "UILabel"; text = "Label"; ObjectID = "3q7-q0-qYG"; */
 "3q7-q0-qYG.text" = "Label";
 
-/* Class = "UITableViewSection"; headerTitle = "Speed"; ObjectID = "3tm-V0-9Gl"; */
-"3tm-V0-9Gl.headerTitle" = "速度";
-
 /* Class = "UISegmentedControl"; 4bm-la-U47.segmentTitles[0] = "ABC"; ObjectID = "4bm-la-U47"; */
 "4bm-la-U47.segmentTitles[0]" = "ABC";
 
@@ -78,9 +72,6 @@
 
 /* Class = "UILabel"; text = "Certificate validation"; ObjectID = "4Kd-tY-8l3"; */
 "4Kd-tY-8l3.text" = "证书验证";
-
-/* Class = "UITextField"; placeholder = "Speed value"; ObjectID = "4Lh-Q8-wxW"; */
-"4Lh-Q8-wxW.placeholder" = "速度值";
 
 /* Class = "UITableViewSection"; headerTitle = "BLTouch"; ObjectID = "4LI-ea-uZQ"; */
 "4LI-ea-uZQ.headerTitle" = "BLTouch";
@@ -364,9 +355,6 @@
 /* Class = "UILabel"; text = "#"; ObjectID = "eLm-a6-WEc"; */
 "eLm-a6-WEc.text" = "#";
 
-/* Class = "UIButton"; normalTitle = "Proceed"; ObjectID = "erX-tJ-GVo"; */
-"erX-tJ-GVo.normalTitle" = "继续";
-
 /* Class = "UILabel"; text = "Progress"; ObjectID = "ESw-zm-5bN"; */
 "ESw-zm-5bN.text" = "进展";
 
@@ -385,8 +373,8 @@
 /* Class = "UITableViewSection"; headerTitle = "Lock Mode"; ObjectID = "eXf-GR-uL9"; */
 "eXf-GR-uL9.headerTitle" = "锁定模式";
 
-/* Class = "UILabel"; text = "Pinch = Zoom in"; ObjectID = "F9k-aC-isg"; */
-"F9k-aC-isg.text" = "双指张开=放大";
+/* Class = "UILabel"; text = "Pinch to zoom"; ObjectID = "F9k-aC-isg"; */
+"F9k-aC-isg.text" = "双指缩放";
 
 /* Class = "UILabel"; text = "Detail"; ObjectID = "Fbe-op-Ixc"; */
 "Fbe-op-Ixc.text" = "详情";
@@ -511,14 +499,11 @@
 /* Class = "UILabel"; text = "Palette 2 - Max Variation"; ObjectID = "HJ0-c2-UaT"; */
 "HJ0-c2-UaT.text" = "Palette2--最大变化";
 
-/* Class = "UILabel"; text = "Upload to SD Card (root)"; ObjectID = "hrr-SZ-62l"; */
-"hrr-SZ-62l.text" = "上传至SD卡（Root）";
-
 /* Class = "UILabel"; text = "Min"; ObjectID = "ht4-c2-fkC"; */
 "ht4-c2-fkC.text" = "最小";
 
-/* Class = "UILabel"; text = "Tip: Click to set temperature"; ObjectID = "HUF-Dw-M7F"; */
-"HUF-Dw-M7F.text" = "Tip:单击以设置温度";
+/* Class = "UILabel"; text = "Tap the pencil to set a temperature."; ObjectID = "HUF-Dw-M7F"; */
+"HUF-Dw-M7F.text" = "轻点铅笔图标以设置温度。";
 
 /* Class = "UIButton"; normalTitle = "Ignore"; ObjectID = "hUL-Ws-ypB"; */
 "hUL-Ws-ypB.normalTitle" = "忽略";
@@ -613,9 +598,6 @@
 /* Class = "UILabel"; text = "Include in Dashboard"; ObjectID = "KC4-pP-rEh"; */
 "KC4-pP-rEh.text" = "包括在仪表板中";
 
-/* Class = "UILabel"; text = "Detail"; ObjectID = "kdJ-8e-1mO"; */
-"kdJ-8e-1mO.text" = "详情";
-
 /* Class = "UILabel"; text = "0 C"; ObjectID = "kGY-Bn-Qcb"; */
 "kGY-Bn-Qcb.text" = "0C";
 
@@ -655,8 +637,8 @@
 /* Class = "UIButton"; normalTitle = "Button"; ObjectID = "LXd-FZ-M0G"; */
 "LXd-FZ-M0G.normalTitle" = "Button";
 
-/* Class = "UILabel"; text = "Tip: Swipe to switch between printers"; ObjectID = "lyc-MY-uT5"; */
-"lyc-MY-uT5.text" = "Tip:扫一扫，在打印机之间切换";
+/* Class = "UILabel"; text = "Swipe the printer name to switch printers."; ObjectID = "lyc-MY-uT5"; */
+"lyc-MY-uT5.text" = "在打印机名称上左右轻扫即可切换打印机。";
 
 /* Class = "UILabel"; text = "Light"; ObjectID = "MA6-Ay-j7Q"; */
 "MA6-Ay-j7Q.text" = "亮";
@@ -673,8 +655,8 @@
 /* Class = "UILabel"; text = "Lock read-only mode"; ObjectID = "mqw-ve-Eec"; */
 "mqw-ve-Eec.text" = "锁定只读模式";
 
-/* Class = "UILabel"; text = "Tap = Full Screen"; ObjectID = "MT2-fR-HJD"; */
-"MT2-fR-HJD.text" = "点击=全屏";
+/* Class = "UILabel"; text = "Tap for full screen"; ObjectID = "MT2-fR-HJD"; */
+"MT2-fR-HJD.text" = "轻点进入全屏";
 
 /* Class = "UINavigationItem"; title = "Printers"; ObjectID = "MtO-Hr-2b2"; */
 "MtO-Hr-2b2.title" = "打印机";
@@ -766,8 +748,8 @@
 /* Class = "UITableViewSection"; headerTitle = "Print"; ObjectID = "Ow4-Mf-iWF"; */
 "Ow4-Mf-iWF.headerTitle" = "打印";
 
-/* Class = "UILabel"; text = "Tap = Full Screen"; ObjectID = "owv-oi-R6e"; */
-"owv-oi-R6e.text" = "点击=全屏";
+/* Class = "UILabel"; text = "Tap for full screen"; ObjectID = "owv-oi-R6e"; */
+"owv-oi-R6e.text" = "轻点进入全屏";
 
 /* Class = "UIButton"; normalTitle = "Delete shortcuts"; ObjectID = "oZE-yh-Myr"; */
 "oZE-yh-Myr.normalTitle" = "删除快捷方式";
@@ -811,8 +793,8 @@
 /* Class = "UIButton"; normalTitle = "Retract"; ObjectID = "Q2b-xf-a3O"; */
 "Q2b-xf-a3O.normalTitle" = "回抽";
 
-/* Class = "UILabel"; text = "Pinch = Zoom in"; ObjectID = "q4H-Sg-7Zd"; */
-"q4H-Sg-7Zd.text" = "双指张开=放大";
+/* Class = "UILabel"; text = "Pinch to zoom"; ObjectID = "q4H-Sg-7Zd"; */
+"q4H-Sg-7Zd.text" = "双指缩放";
 
 /* Class = "UILabel"; text = "60.0 C"; ObjectID = "QaJ-LN-zeT"; */
 "QaJ-LN-zeT.text" = "60.0C";
@@ -1039,8 +1021,8 @@
 /* Class = "UILabel"; text = "Require passcode to unlock"; ObjectID = "uqf-BP-Wtn"; */
 "uqf-BP-Wtn.text" = "需要密码才能解锁";
 
-/* Class = "UITableViewSection"; headerTitle = "Connection error details"; ObjectID = "uR6-pA-Rdj"; */
-"uR6-pA-Rdj.headerTitle" = "连接错误详情";
+/* Class = "UILabel"; text = "Connection error details"; ObjectID = "uR6-pA-Rdj"; */
+"uR6-pA-Rdj.text" = "连接错误详情";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "uRd-RD-eAS"; */
 "uRd-RD-eAS.headerTitle" = "打印机连接（必需）";
@@ -1092,12 +1074,6 @@
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "W0K-Js-tt5"; */
 "W0K-Js-tt5.text" = "标签";
-
-/* Class = "UISegmentedControl"; W0X-ef-NWv.segmentTitles[0] = "Default"; ObjectID = "W0X-ef-NWv"; */
-"W0X-ef-NWv.segmentTitles[0]" = "默认";
-
-/* Class = "UISegmentedControl"; W0X-ef-NWv.segmentTitles[1] = "Custom"; ObjectID = "W0X-ef-NWv"; */
-"W0X-ef-NWv.segmentTitles[1]" = "自定义";
 
 /* Class = "UIButton"; normalTitle = "Button"; ObjectID = "w4s-Ud-7Zm"; */
 "w4s-Ud-7Zm.normalTitle" = "按键";
@@ -1186,8 +1162,8 @@
 /* Class = "UILabel"; text = "0 C"; ObjectID = "ywI-EB-V2L"; */
 "ywI-EB-V2L.text" = "0C";
 
-/* Class = "UILabel"; text = "Tap = Full Screen"; ObjectID = "Z0q-nd-Sbc"; */
-"Z0q-nd-Sbc.text" = "点击=全屏";
+/* Class = "UILabel"; text = "Tap for full screen"; ObjectID = "Z0q-nd-Sbc"; */
+"Z0q-nd-Sbc.text" = "轻点进入全屏";
 
 /* Class = "UILabel"; text = "Extruder 4"; ObjectID = "z2y-Yi-bgx"; */
 "z2y-Yi-bgx.text" = "挤压机4";
@@ -1225,17 +1201,14 @@
 /* Class = "UILabel"; text = "Prompt Extrude Speed"; ObjectID = "zH4-HC-We7"; */
 "zH4-HC-We7.text" = "提示挤出速度";
 
-/* Class = "UILabel"; text = "Pinch = Zoom in"; ObjectID = "zhG-D6-Cgg"; */
-"zhG-D6-Cgg.text" = "双指张开=放大";
+/* Class = "UILabel"; text = "Pinch to zoom"; ObjectID = "zhG-D6-Cgg"; */
+"zhG-D6-Cgg.text" = "双指缩放";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "Zhk-cN-7C9"; */
 "Zhk-cN-7C9.text" = "标签";
 
 /* Class = "UILabel"; text = "/"; ObjectID = "zij-F2-lS7"; */
 "zij-F2-lS7.text" = "/";
-
-/* Class = "UILabel"; text = "Upload to OctoPrint"; ObjectID = "Ziq-bR-QIe"; */
-"Ziq-bR-QIe.text" = "上传至OctoPrint";
 
 /* Class = "UITabBarItem"; title = "Panel"; ObjectID = "zqn-zS-suB"; */
 "zqn-zS-suB.title" = "面板";

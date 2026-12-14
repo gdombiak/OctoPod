@@ -52,9 +52,17 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
     }
 
     func getData(_ service: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
-        if let url: URL = buildURL(service) {
+        getData(from: buildURL(service), delegate: self, callback: callback)
+    }
+
+    func getData(fromPrinterReference reference: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+        getData(from: printerReferenceURL(reference), delegate: PrinterReferenceTaskDelegate(client: self), callback: callback)
+    }
+
+    private func getData(from url: URL?, delegate: URLSessionTaskDelegate, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+        if let url {
             // Get session with the provided configuration
-            let session = Foundation.URLSession(configuration: getConfiguration(), delegate: self, delegateQueue: nil)
+            let session = Foundation.URLSession(configuration: getConfiguration(), delegate: delegate, delegateQueue: nil)
 
             // Create background task that will perform the HTTP request
             var request = URLRequest(url: url)
@@ -445,6 +453,25 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
         return URL(string: serverURL + urlFragment)
     }
 
+    /// File references are already URL-encoded. Keep escaped filename characters and the query intact.
+    func printerReferenceURL(_ reference: String) -> URL? {
+        guard !reference.isEmpty, let serverURL, URLUtils.httpBaseURL(from: serverURL) != nil,
+              let base = URL(string: serverURL + "/"),
+              let url = URL(string: reference, relativeTo: base)?.absoluteURL,
+              isPrinterReference(url) else { return nil }
+        return url
+    }
+
+    fileprivate func isPrinterReference(_ url: URL) -> Bool {
+        guard let serverURL, let base = URLUtils.httpBaseURL(from: serverURL),
+              let scheme = base.scheme?.lowercased(),
+              url.scheme?.lowercased() == scheme,
+              url.host?.lowercased() == base.host?.lowercased(),
+              url.user == nil, url.password == nil, url.fragment == nil else { return false }
+        let defaultPort = scheme == "https" ? 443 : 80
+        return (url.port ?? defaultPort) == (base.port ?? defaultPort)
+    }
+
     // MARK: URLSessionDelegate
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
@@ -512,11 +539,35 @@ private final class HTTPRedirectTaskDelegate: NSObject, URLSessionTaskDelegate {
     }
 }
 
-private class WrappedDownloadTaskDelegate: NSObject, URLSessionDownloadDelegate {
+private final class PrinterReferenceTaskDelegate: NSObject, URLSessionTaskDelegate {
+    private let client: HTTPClient
+
+    init(client: HTTPClient) {
+        self.client = client
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        // These GETs carry the printer's API key and any configured HTTP credentials.
+        if let url = request.url, client.isPrinterReference(url) {
+            completionHandler(request)
+        } else {
+            completionHandler(nil)
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        client.urlSession(session, task: task, didReceive: challenge, completionHandler: completionHandler)
+    }
+}
+
+final class WrappedDownloadTaskDelegate: NSObject, URLSessionDownloadDelegate {
     
     private let progress: (Int64, Int64) -> Void
     private let completion: (Data?, Error?) -> Void
     private let httpClient: HTTPClient
+    private var downloadedFile: Result<Data, Error>?
     
     init(httpClient: HTTPClient, progress: @escaping (Int64, Int64) -> Void, completion: @escaping (Data?, Error?) -> Void) {
         self.progress = progress
@@ -525,16 +576,23 @@ private class WrappedDownloadTaskDelegate: NSObject, URLSessionDownloadDelegate 
     }
     
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        do {
-            let reader = try FileHandle(forReadingFrom: location)
-            completion(reader.readDataToEndOfFile(), nil)
-        } catch {
-            completion(nil, error)
+        if let response = downloadTask.response as? HTTPURLResponse, !(200..<300).contains(response.statusCode) {
+            downloadedFile = .failure(URLError(.badServerResponse))
+        } else {
+            downloadedFile = Result { try Data(contentsOf: location) }
         }
     }
     
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        completion(nil, error)
+        if let error {
+            completion(nil, error)
+        } else {
+            switch downloadedFile {
+            case .success(let data): completion(data, nil)
+            case .failure(let error): completion(nil, error)
+            case nil: completion(nil, URLError(.cannotDecodeContentData))
+            }
+        }
     }
     
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {

@@ -35,27 +35,25 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     override func viewDidLoad() {
         super.viewDidLoad()
       
-        // Add a border to the (by default) hidden commands history view
-        commandsHistoryView.layer.borderWidth = 1.5
-        commandsHistoryView.layer.borderColor = UIColor(red: 149/255, green: 170/255, blue: 204/255, alpha: 1.0).cgColor
-        
-        // Add numbers at the top of keyboard for sending GCODE
-        let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 35))
-        let flexSpace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
-        let b0 = UIBarButtonItem(title: "0", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        let b1 = UIBarButtonItem(title: "1", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        let b2 = UIBarButtonItem(title: "2", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        let b3 = UIBarButtonItem(title: "3", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        let b4 = UIBarButtonItem(title: "4", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        let b5 = UIBarButtonItem(title: "5", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        let b6 = UIBarButtonItem(title: "6", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        let b7 = UIBarButtonItem(title: "7", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        let b8 = UIBarButtonItem(title: "8", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        let b9 = UIBarButtonItem(title: "9", style: .plain, target: self, action: #selector(addNumber(sender:)))
-        bar.items = [b1, flexSpace, b2, flexSpace, b3, flexSpace, b4, flexSpace, b5, flexSpace, b6, flexSpace, b7, flexSpace, b8, flexSpace, b9, flexSpace, b0]
-        bar.sizeToFit()
-        ThemeUIUtils.styleToolbar(bar)
-        gcodeField.inputAccessoryView = bar
+        let surfaces: [UIView] = [terminalTextView, commandsHistoryView]
+        for surface in surfaces {
+            surface.layer.cornerRadius = 12
+            surface.layer.cornerCurve = .continuous
+            surface.clipsToBounds = true
+        }
+        let metrics = UIFontMetrics(forTextStyle: .footnote)
+        terminalTextView.font = metrics.scaledFont(for: .monospacedSystemFont(ofSize: 14, weight: .regular))
+        terminalTextView.adjustsFontForContentSizeCategory = true
+        terminalTextView.textContainerInset = UIEdgeInsets(top: 10, left: 8, bottom: 10, right: 8)
+        gcodeField.font = metrics.scaledFont(for: .monospacedSystemFont(ofSize: 14, weight: .regular))
+        gcodeField.adjustsFontForContentSizeCategory = true
+        gcodeField.borderStyle = .none
+        gcodeField.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        gcodeField.layer.cornerRadius = 8
+        gcodeField.layer.cornerCurve = .continuous
+        gcodeField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 8, height: 1))
+        gcodeField.leftViewMode = .always
+        gcodeField.inputAccessoryView = makeDigitBar()
 
         NotificationCenter.default.addObserver(self, selector: #selector(coreDataDidBecomeReady), name: AppDelegate.coreDataReadyNotification, object: nil)
     }
@@ -92,12 +90,6 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
             }
         }
         
-        // Use monospace font so that tables (eg M122) look better (still not perfect but better)
-        // Use whatever point size of callout so we can respect Accessibility configuration
-        terminalTextView.font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .callout).pointSize, weight: .regular)
-
-        terminalTextView.layer.borderWidth = 1
-        terminalTextView.layer.borderColor = UIColor.black.cgColor
         themeLabels()
 
         refreshNewSelectedPrinter()
@@ -446,10 +438,32 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
         gcodeField.isEnabled = !appConfiguration.appLocked()
     }
     
-    @objc fileprivate func addNumber(sender: UIBarButtonItem) {
-        if let title = sender.title {
-            gcodeField.text!.append(title)
+    private func makeDigitBar() -> UIView {
+        let bar = UIInputView(frame: CGRect(x: 0, y: 0, width: 0, height: 44), inputViewStyle: .default)
+        let digits = UIStackView()
+        digits.distribution = .fillEqually
+        digits.semanticContentAttribute = .forceLeftToRight
+        digits.translatesAutoresizingMaskIntoConstraints = false
+        let digitFont = UIFont.monospacedDigitSystemFont(ofSize: 17, weight: .medium)
+        for digit in "1234567890" {
+            let title = String(digit)
+            let button = UIButton(type: .system)
+            button.setTitle(title, for: .normal)
+            button.titleLabel?.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: digitFont, maximumPointSize: 24)
+            button.titleLabel?.adjustsFontForContentSizeCategory = true
+            button.addAction(UIAction { [weak self] _ in
+                self?.gcodeField.text?.append(title)
+            }, for: .touchUpInside)
+            digits.addArrangedSubview(button)
         }
+        bar.addSubview(digits)
+        NSLayoutConstraint.activate([
+            digits.leadingAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.leadingAnchor, constant: 8),
+            digits.trailingAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.trailingAnchor, constant: -8),
+            digits.topAnchor.constraint(equalTo: bar.topAnchor),
+            digits.bottomAnchor.constraint(equalTo: bar.bottomAnchor)
+        ])
+        return bar
     }
     
     // Make sure to call this function from main thread
@@ -480,8 +494,8 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
 
     fileprivate func themeLabels() {
         let theme = Theme.currentTheme()
-        let textLabelColor = theme.labelColor()
-        let textColor = theme.textColor()
+        let textLabelColor = theme.secondaryContentColor()
+        let textColor = theme.primaryContentColor()
         let tintColor = theme.tintColor()
 
         view.backgroundColor = theme.backgroundColor()
@@ -489,6 +503,15 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
         refreshEnabledTextLabel.textColor = textLabelColor
         gcodeTextLabel.textColor = textLabelColor
         gcodeField.textColor = textColor
+        gcodeField.backgroundColor = theme.cellBackgroundColor()
+        if let placeholder = gcodeField.placeholder {
+            gcodeField.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [
+                .foregroundColor: theme.placeholderColor()
+            ])
+        }
+        gcodeField.inputAccessoryView?.backgroundColor = theme.backgroundColor()
+        gcodeField.inputAccessoryView?.tintColor = textColor
+        commandsHistoryView.backgroundColor = theme.cellBackgroundColor()
         popularGCodeButton.tintColor = tintColor
         sendGCodeButton.tintColor = tintColor
         

@@ -3,9 +3,9 @@ import UIKit
 // It happens that 3 plugins were done by the same developer and share the same API. We can reuse this
 // class to control any of the these 3 plugins (and maybe more from the same developer)
 // Plugins that use an IPPlug (IP Address and Label) can use this VC
-class IPPlugViewController: ThemedDynamicUITableViewController, SubpanelViewController, OctoPrintSettingsDelegate, OctoPrintPluginsDelegate {
-    let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
-    let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
+class IPPlugViewController: SubpanelTableViewController, SubpanelViewController, OctoPrintSettingsDelegate, OctoPrintPluginsDelegate {
+    lazy var printerManager: PrinterManager = (UIApplication.shared.delegate as! AppDelegate).printerManager!
+    lazy var octoprintClient: OctoPrintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
 
     var ipPlugPlugin: String!
     

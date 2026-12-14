@@ -33,11 +33,8 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         // from ThemedStaticUITableViewController.
         let plainStaticTypes: [ThemedStaticUITableViewController.Type] = [
             ThemedStaticUITableViewController.self,
-            SetTargetTempViewController.self,
             PSUControlViewController.self,
             FileDetailsViewController.self,
-            FileUploadViewController.self,
-            AppKeyViewController.self,
             AddOctoEverywherePrinterViewController.self,
             AddTSDPrinterViewController.self,
             PrinterConnectionTypeTableViewController.self
@@ -50,7 +47,10 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }
 
         // Subclasses that override only heightForHeaderInSection keep UIKit's native footer.
-        for type in [ExtrudeSpeedViewController.self, PrinterDetailsViewController.self] as [ThemedStaticUITableViewController.Type] {
+        let customHeaders: [ThemedStaticUITableViewController.Type] = [
+            PrinterDetailsViewController.self, AppKeyViewController.self
+        ]
+        for type in customHeaders {
             XCTAssertNotEqual(class_getMethodImplementation(type, headerSelector), uiKitHeaderIMP,
                               "\(type) overrides heightForHeaderInSection:")
             XCTAssertEqual(class_getMethodImplementation(type, footerSelector), uiKitFooterIMP,
@@ -83,44 +83,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     // MARK: - Storyboard regressions
 
-    func testSetTargetTempPlainStaticTableHasNoPhantomFooter() throws {
-        let panel = try instantiateStoryboardViewController("PrinterSubpanelViewController", as: PrinterSubpanelViewController.self)
-        host(panel, size: CGSize(width: 375, height: 667))
-
-        panel.performSegue(withIdentifier: "set_target_temp_bed", sender: nil)
-        let vc = try XCTUnwrap((panel.presentedViewController ?? panel.parent?.presentedViewController) as? SetTargetTempViewController)
-        (panel.parent ?? panel).dismiss(animated: false)
-        host(vc, size: CGSize(width: 300, height: 115))
-        let table = try XCTUnwrap(vc.tableView)
-
-        XCTAssertEqual(table.style, .plain)
-        XCTAssertEqual(table.sectionHeaderHeight, 28)
-        XCTAssertEqual(table.sectionFooterHeight, 28)
-        XCTAssertEqual(table.numberOfSections, 1)
-        XCTAssertNil(vc.tableView(table, titleForHeaderInSection: 0))
-        XCTAssertNil(vc.tableView(table, titleForFooterInSection: 0))
-
-        table.layoutIfNeeded()
-
-        let currentRowsHeight = totalRowsHeight(in: table, section: 0)
-        XCTAssertGreaterThan(currentRowsHeight, 0)
-        XCTAssertEqual(table.rectForHeader(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(table.rectForFooter(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(table.contentSize.height, currentRowsHeight, accuracy: 0.5,
-                       "SetTargetTempViewController must not be inflated by a phantom footer at any Dynamic Type size")
-
-        applyContentSizeCategory(.large, to: vc)
-        table.reloadData()
-        table.layoutIfNeeded()
-
-        let defaultRowsHeight = totalRowsHeight(in: table, section: 0)
-        XCTAssertEqual(defaultRowsHeight, 114, accuracy: 0.5)
-        XCTAssertEqual(table.rectForHeader(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(table.rectForFooter(inSection: 0).height, 0, accuracy: 0.5)
-        XCTAssertEqual(table.contentSize.height, defaultRowsHeight, accuracy: 0.5,
-                       "SetTargetTempViewController must not be inflated from 114pt to 142pt by a phantom footer")
-    }
-
     func testPSUControlPlainStaticTableCollapsesUntitledHeaderAndFooter() throws {
         let vc = try instantiateStoryboardViewController("PSUControlViewController", as: PSUControlViewController.self)
         host(vc, size: CGSize(width: 320, height: 480))
@@ -141,75 +103,178 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertEqual(table.contentSize.height, rowsHeight, accuracy: 0.5)
     }
 
-    func testFileUploadPopoverContentSizeHasNoPhantomFooter() throws {
-        // 1. At the simulator's ambient Dynamic Type size (including accessibility sizes),
-        // verify the 1pt storyboard footer collapses to 0 and does not inflate table contentSize.
-        let (ambientTabBar, ambientFilesVC) = try findTabController(FilesTreeViewController.self)
-        host(ambientTabBar, size: CGSize(width: 375, height: 667))
+    func testUploadPopoverOpensFromFilesAndFitsBothDestinations() throws {
+        let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
 
-        ambientFilesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
-        let ambientVC = try XCTUnwrap(presentedViewController(from: ambientFilesVC, tabBar: ambientTabBar) as? FileUploadViewController)
-
-        // Before viewDidAppear runs, preferredContentSize comes from Main.storyboard (89pt).
-        XCTAssertEqual(ambientVC.preferredContentSize.height, 89, accuracy: 0.01)
-
-        if let coordinator = ambientVC.transitionCoordinator {
-            let appeared = expectation(description: "FileUploadViewController popover presentation finished")
-            coordinator.animate(alongsideTransition: nil) { _ in
-                appeared.fulfill()
-            }
+        filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
+        let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
+        if let coordinator = upload.transitionCoordinator {
+            let appeared = expectation(description: "Upload popover presentation finished")
+            coordinator.animate(alongsideTransition: nil) { _ in appeared.fulfill() }
             wait(for: [appeared], timeout: 2)
         }
 
-        let ambientTable = try XCTUnwrap(ambientVC.tableView)
-        ambientTable.layoutIfNeeded()
-
-        XCTAssertEqual(ambientTable.style, .plain)
-        XCTAssertEqual(ambientTable.sectionHeaderHeight, 20)
-        XCTAssertEqual(ambientTable.sectionFooterHeight, 1)
-        XCTAssertEqual(ambientTable.numberOfSections, 1)
-        XCTAssertNil(ambientVC.tableView(ambientTable, titleForHeaderInSection: 0))
-        XCTAssertNil(ambientVC.tableView(ambientTable, titleForFooterInSection: 0))
-
-        let ambientHeaderRect = ambientTable.rectForHeader(inSection: 0)
-        let ambientFooterRect = ambientTable.rectForFooter(inSection: 0)
-        let ambientRowsHeight = totalRowsHeight(in: ambientTable, section: 0)
-
-        XCTAssertGreaterThan(ambientRowsHeight, 0)
-        XCTAssertEqual(ambientHeaderRect.height, 0, accuracy: 0.01)
-        XCTAssertEqual(ambientFooterRect.height, 0, accuracy: 0.01)
-        XCTAssertEqual(ambientTable.contentSize.height, ambientRowsHeight, accuracy: 0.01)
-
-        // 2. At default (.large) text size, both rows fit inside the initial 89pt popover so
-        // viewDidAppear's preferredContentSize.height reflects the settled rows with no 1pt footer.
-        if !ambientVC.traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
-            XCTAssertEqual(ambientVC.preferredContentSize.height, ambientTable.contentSize.height, accuracy: 0.01)
-            XCTAssertEqual(ambientVC.preferredContentSize.height, ambientRowsHeight, accuracy: 0.01)
-        } else {
-            let (defaultTabBar, defaultFilesVC) = try findTabController(FilesTreeViewController.self)
-            host(defaultTabBar, size: CGSize(width: 375, height: 667))
-            applyContentSizeCategory(.large, to: defaultTabBar)
-
-            defaultFilesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
-            let defaultVC = try XCTUnwrap(presentedViewController(from: defaultFilesVC, tabBar: defaultTabBar) as? FileUploadViewController)
-            applyContentSizeCategory(.large, to: defaultVC)
-            if let coordinator = defaultVC.transitionCoordinator {
-                let appeared = expectation(description: "Default-size FileUploadViewController popover presentation finished")
-                coordinator.animate(alongsideTransition: nil) { _ in
-                    appeared.fulfill()
-                }
-                wait(for: [appeared], timeout: 2)
-            }
-
-            let defaultTable = try XCTUnwrap(defaultVC.tableView)
-            defaultTable.layoutIfNeeded()
-            let defaultRowsHeight = totalRowsHeight(in: defaultTable, section: 0)
-            XCTAssertEqual(defaultTable.rectForHeader(inSection: 0).height, 0, accuracy: 0.01)
-            XCTAssertEqual(defaultTable.rectForFooter(inSection: 0).height, 0, accuracy: 0.01)
-            XCTAssertEqual(defaultTable.contentSize.height, defaultRowsHeight, accuracy: 0.01)
-            XCTAssertEqual(defaultVC.preferredContentSize.height, defaultTable.contentSize.height, accuracy: 0.01)
-            XCTAssertEqual(defaultVC.preferredContentSize.height, defaultRowsHeight, accuracy: 0.01)
+        upload.view.layoutIfNeeded()
+        XCTAssertNil(upload.currentFolder)
+        XCTAssertTrue(upload.octoPrintButton.isEnabled)
+        if #available(iOS 26.0, *) {
+            let bar = try XCTUnwrap(filesVC.navigationController?.navigationBar)
+            let popover = try XCTUnwrap(upload.popoverPresentationController)
+            XCTAssertTrue(popover.sourceView === bar)
+            XCTAssertEqual(popover.sourceRect.maxY, bar.bounds.maxY, accuracy: 0.5)
+            XCTAssertEqual(popover.permittedArrowDirections, .up)
         }
+        XCTAssertEqual(upload.content.arrangedSubviews.suffix(2), [upload.octoPrintButton, upload.sdCardButton])
+        XCTAssertGreaterThanOrEqual(upload.octoPrintButton.bounds.height, 44)
+        XCTAssertGreaterThanOrEqual(upload.sdCardButton.bounds.height, 44)
+        XCTAssertGreaterThanOrEqual(upload.scrollView.contentSize.height + 1, upload.sdCardButton.frame.maxY)
+    }
+
+    func testUploadPopoverBlocksOutsideDismissalOnlyWhileTransferIsPending() throws {
+        let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
+        let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.viewIfLoaded?.window != nil && !upload.isBeingPresented
+        }, object: nil)
+        wait(for: [appeared], timeout: 5)
+
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
+        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+        upload.octoprintClient = client
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
+        try Data("; test file".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        XCTAssertFalse(upload.isModalInPresentation)
+        upload.uploadFile(at: url, to: .OctoPrint)
+        XCTAssertTrue(upload.isModalInPresentation)
+        XCTAssertFalse(upload.octoPrintButton.isEnabled)
+        XCTAssertTrue(upload.octoPrintButton.configuration?.showsActivityIndicator == true)
+        XCTAssertFalse(upload.sdCardButton.isEnabled)
+
+        let complete = try XCTUnwrap(client.completion)
+        let response = try XCTUnwrap(HTTPURLResponse(url: URL(string: "http://fixture.local/api/files/local")!,
+                                                   statusCode: 409, httpVersion: nil, headerFields: nil))
+        complete(false, nil, response)
+        let alertShown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentedViewController is UIAlertController
+        }, object: nil)
+        wait(for: [alertShown], timeout: 5)
+        XCTAssertFalse(upload.isModalInPresentation)
+        XCTAssertTrue(upload.octoPrintButton.isEnabled)
+        XCTAssertFalse(upload.octoPrintButton.configuration?.showsActivityIndicator == true)
+        XCTAssertFalse(upload.uploaded)
+
+        upload.presentedViewController?.dismiss(animated: false)
+        let alertGone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentedViewController == nil
+        }, object: nil)
+        wait(for: [alertGone], timeout: 5)
+        upload.uploadFile(at: url, to: .OctoPrint)
+        let responseURL = try XCTUnwrap(response.url)
+        let success = try XCTUnwrap(HTTPURLResponse(url: responseURL, statusCode: 201, httpVersion: nil, headerFields: nil))
+        try XCTUnwrap(client.completion)(true, nil, success)
+        let uploadGone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentingViewController == nil
+        }, object: nil)
+        wait(for: [uploadGone], timeout: 5)
+        XCTAssertTrue(upload.uploaded)
+        XCTAssertFalse(upload.isModalInPresentation)
+    }
+
+    func testImmediateUploadFailureAppearsAfterDocumentPickerDismisses() throws {
+        let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
+        let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.viewIfLoaded?.window != nil && !upload.isBeingPresented
+        }, object: nil)
+        wait(for: [appeared], timeout: 5)
+
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
+        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+        upload.octoprintClient = client
+        let responseURL = try XCTUnwrap(URL(string: "http://fixture.local/api/files/local"))
+        client.immediateFailure = try XCTUnwrap(HTTPURLResponse(url: responseURL, statusCode: 400, httpVersion: nil, headerFields: nil))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
+        try Data("; test file".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        upload.presentDocumentPicker(for: .OctoPrint)
+        let pickerAppeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let picker = upload.presentedViewController as? UIDocumentPickerViewController else { return false }
+            return picker.viewIfLoaded?.window != nil && !picker.isBeingPresented
+        }, object: nil)
+        wait(for: [pickerAppeared], timeout: 10)
+        let picker = try XCTUnwrap(upload.presentedViewController as? UIDocumentPickerViewController)
+        picker.delegate?.documentPicker?(picker, didPickDocumentsAt: [url])
+        let selectionDelivered = expectation(description: "The picker still covers the uploader after a main queue turn")
+        DispatchQueue.main.async {
+            XCTAssertNotNil(picker.presentingViewController)
+            XCTAssertNil(client.completion)
+            selectionDelivered.fulfill()
+        }
+        wait(for: [selectionDelivered], timeout: 5)
+
+        picker.dismiss(animated: true)
+        let alertShown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentedViewController is UIAlertController
+        }, object: nil)
+        wait(for: [alertShown], timeout: 5)
+        let alert = try XCTUnwrap(upload.presentedViewController as? UIAlertController)
+        XCTAssertEqual(alert.title, NSLocalizedString("Upload failed", comment: ""))
+        XCTAssertEqual(alert.message, NSLocalizedString("Invalid file type", comment: ""))
+        XCTAssertFalse(upload.isModalInPresentation)
+        XCTAssertTrue(upload.octoPrintButton.isEnabled)
+    }
+
+    private final class PendingUploadClient: OctoPrintClient {
+        var completion: ((Bool, Error?, HTTPURLResponse) -> Void)?
+        var immediateFailure: HTTPURLResponse?
+
+        override func uploadFileToOctoPrint(folder: PrintFile?, filename: String, fileContent: Data,
+                                           callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+            completion = callback
+            if let immediateFailure {
+                callback(false, nil, immediateFailure)
+            }
+        }
+    }
+
+    func testTimelapseRowsWrapNamesAndKeepRecordingDateVisible() throws {
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: TimelapseViewController.self))
+        let list = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "TimelapseViewController") as? TimelapseViewController)
+        list.loadViewIfNeeded()
+        let table = try XCTUnwrap(list.tableView)
+        let name = "ChangeFilament tempTower_220_235_20261211211236.mp4"
+        list.files = [Timelapse(name: name, size: "1.8 MB", bytes: 1880784, date: "2026-12-11 21:15:00", url: "/timelapse/example.mp4")]
+
+        let row = IndexPath(row: 0, section: 0)
+        let cell = list.tableView(table, cellForRowAt: row)
+        list.tableView(table, willDisplay: cell, forRowAt: row)
+        let configuration = try XCTUnwrap(cell.contentConfiguration as? UIListContentConfiguration)
+        XCTAssertEqual(configuration.text, name)
+        XCTAssertEqual(configuration.secondaryText, "2026-12-11 21:15:00\n1.8 MB")
+        XCTAssertEqual(configuration.textProperties.numberOfLines, 0)
+        XCTAssertEqual(configuration.textProperties.lineBreakMode, .byCharWrapping)
+        XCTAssertEqual(configuration.secondaryTextProperties.numberOfLines, 0)
+        XCTAssertTrue(configuration.textProperties.adjustsFontForContentSizeCategory)
+        XCTAssertTrue(configuration.secondaryTextProperties.adjustsFontForContentSizeCategory)
+        XCTAssertTrue(cell.backgroundView is SectionCardRowBackground)
+
+        list.displayFiles(list.files)
+        XCTAssertTrue(table.backgroundView?.isHidden == true)
+        list.displayFiles([])
+        XCTAssertEqual(table.numberOfRows(inSection: 0), 0)
+        XCTAssertTrue(table.backgroundView?.isHidden == false)
+        list.displayFiles(nil)
+        XCTAssertTrue(table.backgroundView?.isHidden == true)
     }
 
     func testFileDetailsPlainStaticTableCollapsesUntitledHeaderAndFooter() throws {
@@ -264,7 +329,9 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertGreaterThan(detailsTable.numberOfSections, 0)
         for section in 0..<detailsTable.numberOfSections {
             XCTAssertNil(printerDetails.tableView(detailsTable, titleForFooterInSection: section))
-            XCTAssertEqual(detailsTable.rectForHeader(inSection: section).height, detailsTable.sectionHeaderHeight, accuracy: 0.5)
+            if section > 0 {
+                XCTAssertEqual(detailsTable.rectForHeader(inSection: section).height, detailsTable.sectionHeaderHeight, accuracy: 0.5)
+            }
             XCTAssertEqual(detailsTable.rectForFooter(inSection: section).height, 18, accuracy: 0.5)
         }
 
@@ -298,6 +365,58 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }
     }
 
+    func testPrinterDetailsConnectionTitleFitsBelowNavigationBar() throws {
+        let (tabs, settings) = try findTabController(SettingsViewController.self)
+        let navigation = try XCTUnwrap(settings.navigationController)
+        let details = try instantiateStoryboardViewController("PrinterDetailsViewController", as: PrinterDetailsViewController.self)
+        let appKey = try instantiateStoryboardViewController("AppKeyViewController", as: AppKeyViewController.self)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+
+        ThemeUIUtils.applyTheme(navigationController: navigation, octoPrintColor: "green")
+        for form in [details as BasePrinterDetailsViewController, appKey] {
+            navigation.pushViewController(form, animated: false)
+            let table = try XCTUnwrap(form.tableView)
+            let categories: [UIContentSizeCategory] = [
+                .extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
+                .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge,
+                .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge
+            ]
+            for category in categories {
+                applyContentSizeCategory(category, to: form)
+                table.reloadData()
+                window.layoutIfNeeded()
+                table.layoutIfNeeded()
+
+                let header = try XCTUnwrap(table.headerView(forSection: 0))
+                let label = try XCTUnwrap(header.textLabel)
+                let displayedTitle = try XCTUnwrap(label.text)
+                let storyboardTitle = try XCTUnwrap(form.tableView(table, titleForHeaderInSection: 0))
+                if Locale.preferredLanguages.first?.hasPrefix("lt") == true {
+                    XCTAssertEqual(storyboardTitle, "Spausdintuvo prisijungimo informacija (Privaloma)")
+                }
+                XCTAssertEqual(displayedTitle.localizedCaseInsensitiveCompare(storyboardTitle), .orderedSame)
+                let title = label.convert(label.bounds, to: window)
+                let bar = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: window)
+                let firstRow = table.convert(table.rectForRow(at: IndexPath(row: 0, section: 0)), to: window)
+                XCTAssertGreaterThanOrEqual(title.minY, bar.maxY - 0.5, "\(category.rawValue): \(title), bar \(bar), header \(header.frame), font \(label.font.pointSize)")
+                XCTAssertLessThanOrEqual(title.maxY, firstRow.minY + 0.5, category.rawValue)
+                XCTAssertEqual(label.numberOfLines, 0)
+                XCTAssertLessThanOrEqual(title.maxX, window.bounds.maxX + 0.5)
+                let fittedTitle = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+                XCTAssertGreaterThanOrEqual(label.bounds.height + 0.5, fittedTitle.height, category.rawValue)
+            }
+            navigation.popViewController(animated: false)
+        }
+    }
+
     func testSettingsDynamicTypeFooterPreservesVersionTitle() throws {
         let (tabBar, settings) = try findTabController(SettingsViewController.self)
         XCTAssertTrue(settings is DynamicTypeStaticUITableViewController)
@@ -311,6 +430,214 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         let expected = try XCTUnwrap(SettingsDynamicTypeLayout.height(for: title, width: table.bounds.width, style: .footnote))
         XCTAssertEqual(settings.tableView(table, heightForFooterInSection: 0), expected, accuracy: 0.5)
         XCTAssertEqual(table.rectForFooter(inSection: 0).height, expected, accuracy: 0.5)
+    }
+
+    func testSettingsViewportStaysAboveFloatingTabBarAndCanScrollToVersion() throws {
+        guard #available(iOS 26.0, *) else { throw XCTSkip("Requires the floating tab bar layout guide") }
+        let (tabs, settings) = try findTabController(SettingsViewController.self)
+        let root = try XCTUnwrap(settings.parent as? SettingsTabViewController)
+        host(tabs, size: CGSize(width: 874, height: 402))
+        let table = try XCTUnwrap(settings.tableView)
+        let navigation = try XCTUnwrap(root.navigationController)
+        XCTAssertTrue(root.contentScrollView(for: .bottom) === table)
+
+        for category in [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityMedium] {
+            applyContentSizeCategory(category, to: settings)
+            table.reloadData()
+            tabs.view.layoutIfNeeded()
+            table.layoutIfNeeded()
+            let viewport = table.convert(table.bounds, to: tabs.view)
+            let bar = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: tabs.view)
+            let firstRow = table.convert(table.rectForRow(at: IndexPath(row: 0, section: 0)), to: tabs.view)
+            XCTAssertGreaterThanOrEqual(firstRow.minY, bar.maxY - 0.5)
+            XCTAssertLessThanOrEqual(viewport.maxY, tabs.contentLayoutGuide.layoutFrame.maxY - 4.5)
+
+            let bottomOffset = table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.height
+            table.setContentOffset(CGPoint(x: table.contentOffset.x, y: bottomOffset), animated: false)
+            table.layoutIfNeeded()
+            let footer = table.convert(table.rectForFooter(inSection: 0), to: tabs.view)
+            XCTAssertGreaterThan(footer.height, 0)
+            XCTAssertTrue(viewport.insetBy(dx: -0.5, dy: -0.5).contains(footer))
+            table.setContentOffset(CGPoint(x: table.contentOffset.x, y: -table.adjustedContentInset.top), animated: false)
+        }
+    }
+
+    func testTerminalCommandFieldKeepsItsTouchHeight() throws {
+        let (tabBar, terminal) = try findTabController(TerminalViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        terminal.loadViewIfNeeded()
+        terminal.view.layoutIfNeeded()
+
+        let field = try XCTUnwrap(terminal.gcodeField)
+        XCTAssertGreaterThanOrEqual(field.bounds.height, 44)
+        XCTAssertGreaterThanOrEqual(field.frame.minY, terminal.view.safeAreaLayoutGuide.layoutFrame.minY)
+    }
+
+    func testSectionCardAndSelectionStayInsideHorizontalSafeArea() throws {
+        let controller = ProgrammaticDynamicTypeTableController(style: .grouped, headerTitle: nil, footerTitle: nil)
+        controller.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 47, bottom: 0, right: 31)
+        host(controller, size: CGSize(width: 700, height: 375))
+        let table = controller.tableView!
+        table.layoutIfNeeded()
+        controller.viewDidLayoutSubviews()
+
+        let cell = try XCTUnwrap(table.cellForRow(at: IndexPath(row: 0, section: 0)))
+        try assertCardStaysInsideHorizontalSafeArea(cell, in: table)
+
+        let background = try XCTUnwrap(cell.backgroundView)
+        let selection = try XCTUnwrap(cell.selectedBackgroundView)
+        let surfaces = try [background, selection].map { try XCTUnwrap($0.subviews.first) }
+        let unshiftedFrames = surfaces.map(\.frame)
+
+        // Simulate the horizontal translation UIKit applies to a swiped cell on iOS 18.
+        cell.frame.origin.x -= 148
+        controller.viewDidLayoutSubviews()
+        for background in [background, selection] {
+            background.layoutIfNeeded()
+        }
+        XCTAssertEqual(surfaces.map(\.frame), unshiftedFrames)
+    }
+
+    func testFilesAndSubfolderCardsStayInsideHorizontalSafeArea() throws {
+        let (tabs, files) = try findTabController(FilesTreeViewController.self)
+        let file = PrintFile()
+        file.type = "machinecode"
+        file.display = "test.gcode"
+        let folder = PrintFile()
+        folder.type = "folder"
+        folder.display = "Subfolder"
+        folder.children = [file]
+        let row = IndexPath(row: 0, section: 0)
+
+        files.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 47, bottom: 0, right: 31)
+        host(tabs, size: CGSize(width: 700, height: 375))
+        files.files = [folder, file]
+        files.tableView.reloadData()
+        files.view.layoutIfNeeded()
+        files.tableView.layoutIfNeeded()
+        try assertCardStaysInsideHorizontalSafeArea(XCTUnwrap(files.tableView.cellForRow(at: row)), in: files.tableView)
+
+        let subfolder = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
+        subfolder.folder = folder
+        subfolder.filesTreeVC = files
+        subfolder.additionalSafeAreaInsets = files.additionalSafeAreaInsets
+        host(subfolder, size: CGSize(width: 700, height: 375))
+        subfolder.tableView.layoutIfNeeded()
+        subfolder.viewDidLayoutSubviews()
+        try assertCardStaysInsideHorizontalSafeArea(XCTUnwrap(subfolder.tableView.cellForRow(at: row)), in: subfolder.tableView)
+    }
+
+    func testFolderRowsKeepTheirMinimumHeightAndGrowWithText() throws {
+        let (tabs, files) = try findTabController(FilesTreeViewController.self)
+        let folder = PrintFile()
+        folder.type = "folder"
+        folder.display = "Print files"
+        let nestedFolder = PrintFile()
+        nestedFolder.type = "folder"
+        nestedFolder.display = "Calibrations"
+        folder.children = [nestedFolder]
+
+        let viewport = CGSize(width: 375, height: 667)
+        host(tabs, size: viewport)
+        files.files = [folder]
+        let subfolder = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
+        subfolder.folder = folder
+        subfolder.filesTreeVC = files
+        host(subfolder, size: viewport)
+
+        let row = IndexPath(row: 0, section: 0)
+        let categories: [UIContentSizeCategory] = [.extraSmall, .large, .extraExtraExtraLarge, .accessibilityLarge]
+        for (controller, table) in [(files as UIViewController, files.tableView),
+                                    (subfolder as UIViewController, subfolder.tableView)] {
+            let table = try XCTUnwrap(table)
+            let heights = try categories.map { category in
+                applyContentSizeCategory(category, to: controller)
+                table.reloadData()
+                controller.view.layoutIfNeeded()
+                table.layoutIfNeeded()
+
+                let context = "\(type(of: controller)), \(category.rawValue)"
+                let cell = try XCTUnwrap(table.cellForRow(at: row), context)
+                cell.layoutIfNeeded()
+                let title = try XCTUnwrap(cell.viewWithTag(100) as? UILabel, context)
+                let frame = title.convert(title.bounds, to: cell.contentView)
+                XCTAssertGreaterThanOrEqual(cell.bounds.height, 44 - 0.5, context)
+                XCTAssertGreaterThanOrEqual(frame.minY, 10 - 0.5, context)
+                XCTAssertGreaterThanOrEqual(cell.contentView.bounds.maxY - frame.maxY, 10 - 0.5, context)
+                XCTAssertEqual(frame.height, title.intrinsicContentSize.height, accuracy: 0.5, context)
+                return cell.bounds.height
+            }
+            XCTAssertGreaterThan(heights[2], heights[1])
+            XCTAssertGreaterThan(heights[3], heights[2])
+        }
+    }
+
+    func testFileSymbolsStayCompactAndPreviewsKeepTheirFullWidth() throws {
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let client = FilePreviewFixture(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
+        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+
+        let icon = FileThumbnailImageView()
+        let file = PrintFile()
+        file.type = "machinecode"
+        file.thumbnail = .printerReference("/previews/test.png")
+        icon.configure(for: file, client: client, tint: .secondaryLabel)
+        let documentSymbol = try XCTUnwrap(icon.image)
+        XCTAssertTrue(documentSymbol.isSymbolImage)
+        XCTAssertLessThan(documentSymbol.size.height, 32)
+        XCTAssertEqual(icon.contentMode, .center)
+
+        let preview = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 54)).image { context in
+            UIColor.systemOrange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 96, height: 54))
+        }
+        let data = try XCTUnwrap(preview.pngData())
+        let response = try XCTUnwrap(HTTPURLResponse(url: URL(string: "http://fixture.local/previews/test.png")!,
+                                                   statusCode: 200, httpVersion: nil, headerFields: nil))
+        try XCTUnwrap(client.completion)(data, nil, response)
+        let previewApplied = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in icon.contentMode == .scaleAspectFit },
+                                                       object: nil)
+        wait(for: [previewApplied], timeout: 2)
+        XCTAssertEqual(icon.image?.size, CGSize(width: 48, height: 27))
+        XCTAssertEqual(icon.image?.renderingMode, .alwaysOriginal)
+
+        icon.configure(for: file, client: client, tint: .secondaryLabel)
+        let pendingPreview = try XCTUnwrap(client.completion)
+        icon.configureFolder(tint: .systemBlue)
+        let folderSymbol = try XCTUnwrap(icon.image)
+        XCTAssertTrue(folderSymbol.isSymbolImage)
+        XCTAssertLessThan(folderSymbol.size.height, 32)
+        XCTAssertEqual(icon.contentMode, .center)
+        XCTAssertEqual(icon.tintColor, .systemBlue)
+        pendingPreview(data, nil, response)
+        let processed = expectation(description: "Queued preview callback processed")
+        DispatchQueue.main.async { processed.fulfill() }
+        wait(for: [processed], timeout: 2)
+        XCTAssertTrue(icon.image === folderSymbol)
+        XCTAssertEqual(icon.contentMode, .center)
+    }
+
+    private final class FilePreviewFixture: OctoPrintClient {
+        var completion: ((Data?, Error?, HTTPURLResponse) -> Void)?
+
+        override func getThumbnailImage(_ thumbnail: FileThumbnail,
+                                        callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+            completion = callback
+        }
+    }
+
+    private func assertCardStaysInsideHorizontalSafeArea(_ cell: UITableViewCell, in table: UITableView) throws {
+        let safeFrame = cell.convert(table.safeAreaLayoutGuide.layoutFrame, from: table)
+        XCTAssertGreaterThan(safeFrame.minX, 8)
+        XCTAssertLessThan(safeFrame.maxX, cell.bounds.width - 8)
+        for background in [cell.backgroundView, cell.selectedBackgroundView] {
+            let background = try XCTUnwrap(background)
+            background.frame = cell.bounds
+            background.layoutIfNeeded()
+            let surface = try XCTUnwrap(background.subviews.first)
+            XCTAssertEqual(surface.frame.minX, safeFrame.minX + 8, accuracy: 0.5)
+            XCTAssertEqual(surface.frame.maxX, safeFrame.maxX - 8, accuracy: 0.5)
+        }
     }
 
     // MARK: - Behavioral matrix
@@ -439,6 +766,14 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
             if let nav = child as? UINavigationController, let root = nav.viewControllers.first as? VC {
                 tabBar.selectedIndex = index
                 return (tabBar, root)
+            }
+            if let nav = child as? UINavigationController,
+               let settingsTab = nav.viewControllers.first as? SettingsTabViewController {
+                settingsTab.loadViewIfNeeded()
+                if let match = settingsTab.children.first as? VC {
+                    tabBar.selectedIndex = index
+                    return (tabBar, match)
+                }
             }
         }
         XCTFail("Could not locate \(type) in Main.storyboard tab bar")

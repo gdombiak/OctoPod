@@ -20,6 +20,8 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     var searching: Bool = false
     var searchedFiles: Array<PrintFile> = Array()
 
+    override var showsSectionCards: Bool { true }
+
     override func viewDidLoad() {
         super.viewDidLoad()        
         // Listen to search bar events
@@ -84,7 +86,10 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
             let cell = tableView.dequeueReusableCell(withIdentifier: "folder_cell", for: indexPath)
             if let fileLabel = cell.viewWithTag(100) as? UILabel {
                 fileLabel.text = file.display
-                fileLabel.textColor = textColor
+                fileLabel.textColor = theme.primaryContentColor()
+            }
+            if let icon = cell.viewWithTag(50) as? FileThumbnailImageView {
+                icon.configureFolder(tint: theme.tintColor())
             }
 
             return cell
@@ -97,7 +102,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
                 fileLabel.textColor = success ? UIColor(red: 70/255, green: 136/255, blue: 71/255, alpha: 1.0) : UIColor(red: 185/255, green: 74/255, blue: 72/255, alpha: 1.0)
             } else {
                 // Use theme color since there is no info about last successful print
-                fileLabel.textColor = textColor
+                fileLabel.textColor = theme.primaryContentColor()
             }
         }
         if let originLabel = cell.viewWithTag(200) as? UILabel {
@@ -117,19 +122,8 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
             sizeLabel.text = displaySize
             sizeLabel.textColor = textColor
         }
-        if let imageView = cell.viewWithTag(50) as? UIImageView {
-            imageView.image = UIImage(named: file.isModel() ? "Model_48" : "GCode_48")
-            if let thumbnailURL = file.thumbnail {
-                octoprintClient.getThumbnailImage(path: thumbnailURL) { (data: Data?, error: Error?, response: HTTPURLResponse) in
-                    if let data = data, let image = UIImage(data: data) {
-                        DispatchQueue.main.async {
-                            if let resizedImaged = image.resizeWithWidth(width: 48) {
-                                imageView.image = resizedImaged
-                            }
-                        }
-                    }
-                }
-            }
+        if let imageView = cell.viewWithTag(50) as? FileThumbnailImageView {
+            imageView.configure(for: file, client: octoprintClient, tint: textColor)
         }
 
         return cell
@@ -220,7 +214,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         } else if segue.identifier == "gotoUploadLocation" {
             if let controller = segue.destination as? FileUploadViewController {
                 controller.popoverPresentationController!.delegate = self
-                controller.currentFolder = folder // Indicate that it is being called from this folder
+                controller.prepareToPresent(from: self, in: folder)
             }
         }
     }
@@ -236,6 +230,16 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         return UIModalPresentationStyle.none
     }
     
+    func popoverPresentationController(_ popover: UIPopoverPresentationController,
+                                       willRepositionPopoverTo rect: UnsafeMutablePointer<CGRect>,
+                                       in view: AutoreleasingUnsafeMutablePointer<UIView>) {
+        if #available(iOS 26.0, *), popover.presentedViewController is FileUploadViewController,
+           let bar = navigationController?.navigationBar {
+            view.pointee = bar
+            rect.pointee = FileUploadViewController.anchorRect(in: bar)
+        }
+    }
+
     // MARK: - DefaultPrinterManagerDelegate
     
     func defaultPrinterChanged() {
@@ -271,13 +275,13 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     fileprivate func applyTheme() {
         let theme = Theme.currentTheme()
         let textLabelColor = theme.labelColor()
-        let textColor = theme.textColor()
 
+        tableView.backgroundColor = theme.backgroundColor()
         // Theme search bar
         searchBar.barTintColor = theme.backgroundColor()
         ThemeUIUtils.styleSearchBarButtons()
         let searchTextField = self.searchBar.searchTextField
-        searchTextField.textColor = textColor
+        searchTextField.textColor = theme.primaryContentColor()
         if let iconView = searchTextField.leftView {
             iconView.tintColor = textLabelColor
         }

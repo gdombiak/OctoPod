@@ -1,10 +1,10 @@
 import UIKit
 import AVFoundation
 
-class OctorelayViewController: ThemedDynamicUITableViewController, SubpanelViewController, OctoPrintPluginsDelegate {
+class OctorelayViewController: SubpanelTableViewController, SubpanelViewController, OctoPrintPluginsDelegate {
 
     let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
-    let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
+    lazy var octoprintClient: OctoPrintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
     
     var octorelay: [Octorelay] = []

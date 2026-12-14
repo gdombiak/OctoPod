@@ -2,8 +2,10 @@ import UIKit
 
 class Palette2ViewController: ThemedStaticUITableViewController, SubpanelViewController, OctoPrintPluginsDelegate, UIPopoverPresentationControllerDelegate {
 
+    override var showsSectionCards: Bool { true }
+
     let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
-    let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
+    lazy var octoprintClient: OctoPrintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
 
     @IBOutlet weak var connectionStatusLabel: UILabel!

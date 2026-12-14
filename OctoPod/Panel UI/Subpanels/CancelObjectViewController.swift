@@ -1,9 +1,9 @@
 import UIKit
 
-class CancelObjectViewController: ThemedDynamicUITableViewController, SubpanelViewController {
+class CancelObjectViewController: SubpanelTableViewController, SubpanelViewController {
 
     let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
-    let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
+    lazy var octoprintClient: OctoPrintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
 
     @IBOutlet weak var footerView: UIView!
@@ -16,7 +16,7 @@ class CancelObjectViewController: ThemedDynamicUITableViewController, SubpanelVi
         
         // Theme footer
         let theme = Theme.currentTheme()
-        footerView.backgroundColor = theme.cellBackgroundColor()
+        SectionCardRowBackground.apply(to: footerView)
         footerLabel.textColor = theme.labelColor()
         // Set color (and text) to refresh control
         if let refreshControl = refreshControl {

@@ -8,6 +8,11 @@ enum axis {
     case ALL
 }
 
+enum FileThumbnail: Equatable {
+    case pluginPath(String)
+    case printerReference(String)
+}
+
 class OctoPrintRESTClient {
 
     var httpClient: HTTPClient?
@@ -474,17 +479,23 @@ class OctoPrintRESTClient {
     /// Uploads file to the specified location in OctoPrint's local file system
     /// If no folder is specified then file will be uploaded to root folder in OctoPrint
     func uploadFileToOctoPrint(path: String?, filename: String, fileContent: Data , callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            let parameters: [String: String]? = path == nil ? nil : ["path": path!]
-            client.upload("/api/files/local", parameters: parameters, filename: filename, fileContent: fileContent, expected: 201, callback: callback)
-        }
+        uploadFile(to: "/api/files/local", parameters: path.map { ["path": $0] }, filename: filename,
+                   fileContent: fileContent, callback: callback)
     }
     
     /// Uploads file to the SD Card (OctoPrint will first upload to OctoPrint and then copy to SD Card so we will end up with a copy in OctoPrint as well)
     func uploadFileToSDCard(filename: String, fileContent: Data , callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.upload("/api/files/sdcard", parameters: nil, filename: filename, fileContent: fileContent, expected: 201, callback: callback)
+        uploadFile(to: "/api/files/sdcard", parameters: nil, filename: filename, fileContent: fileContent, callback: callback)
+    }
+
+    private func uploadFile(to service: String, parameters: [String: String]?, filename: String, fileContent: Data,
+                            callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        guard let client = httpClient else {
+            let (error, response) = unavailableClientFailure(for: service)
+            callback(false, error, response)
+            return
         }
+        client.upload(service, parameters: parameters, filename: filename, fileContent: fileContent, expected: 201, callback: callback)
     }
     
     // MARK: - SD Card operations
@@ -587,14 +598,17 @@ class OctoPrintRESTClient {
     
     /// Retrieve a list of timelapses
     func timelapses(callback: @escaping (Array<Timelapse>?, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.get("/api/timelapse") { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
-                // Check if there was an error
-                if let _ = error {
-                    NSLog("Error getting timelapses. Error: \(error!.localizedDescription)")
-                }
-                callback(self.parseTimelapses(json: result), error, response)
+        let service = "/api/timelapse"
+        guard let client = httpClient else {
+            let (error, response) = unavailableClientFailure(for: service)
+            callback(nil, error, response)
+            return
+        }
+        client.get(service) { result, error, response in
+            if let error {
+                NSLog("Error getting timelapses. Error: \(error.localizedDescription)")
             }
+            callback(self.parseTimelapses(json: result), error, response)
         }
     }
 
@@ -603,10 +617,16 @@ class OctoPrintRESTClient {
     ///     - timelapse: Timelapse to delete
     ///     - callback: callback to execute after HTTP request is done
     func deleteTimelapse(timelapse: Timelapse, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.delete("/api/timelapse/\(timelapse.name)") { (requested: Bool, error: Error?, response: HTTPURLResponse) in
-                callback(requested, error, response)
-            }
+        let service = "/api/timelapse/\(timelapse.name)"
+        guard let client = httpClient else {
+            let (error, response) = unavailableClientFailure(for: service)
+            callback(false, error, response)
+            return
+        }
+        client.delete(service) { _, error, response in
+            // OctoPrint returns 200 with the updated list of rendered timelapses.
+            let deleted = error == nil && (response.statusCode == 200 || response.statusCode == 204)
+            callback(deleted, error, response)
         }
     }
     
@@ -624,6 +644,8 @@ class OctoPrintRESTClient {
                 }
                 completion(data, error)
             }
+        } else {
+            completion(nil, unavailableClientError())
         }
     }
 
@@ -661,15 +683,30 @@ class OctoPrintRESTClient {
          - response: HTTP Response
      */
     func checkPluginUpdates(callback: @escaping (_ json: NSObject?, _ error: Error?, _ response: HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.get("/plugin/softwareupdate/check") { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
-                // Check if there was an error
-                if let _ = error {
-                    NSLog("Error checking plugin updates. Error: \(error!.localizedDescription)")
-                }
-                callback(result, error, response)
-            }
+        let service = "/plugin/softwareupdate/check"
+        guard let client = httpClient else {
+            let (error, response) = unavailableClientFailure(for: service)
+            callback(nil, error, response)
+            return
         }
+        client.get(service) { result, error, response in
+            if let error {
+                NSLog("Error checking plugin updates. Error: \(error.localizedDescription)")
+            }
+            callback(result, error, response)
+        }
+    }
+
+    private func unavailableClientFailure(for service: String) -> (URLError, HTTPURLResponse) {
+        let response = HTTPURLResponse(url: URL(fileURLWithPath: service), statusCode: 503,
+                                       httpVersion: nil, headerFields: nil)!
+        return (unavailableClientError(), response)
+    }
+
+    private func unavailableClientError() -> URLError {
+        URLError(.notConnectedToInternet, userInfo: [
+            NSLocalizedDescriptionKey: NSLocalizedString("Could not connect to the server", comment: "Connection to server failed")
+        ])
     }
 
 
@@ -1190,14 +1227,15 @@ class OctoPrintRESTClient {
         }
     }
     
-    // MARK: - PrusaSlicer Thumbnails & Ultimaker Format Package Plugins
+    // MARK: - File thumbnails
 
-    /// Returns content of thumbnail image. This informatin is only available when PrusaSlicer was configured properly
-    /// and PrusaSlicer Thumbnails plugin is installed
-    func getThumbnailImage(path: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            let correctedPath = path.starts(with: "/") ? path : "/\(path)"  // Old versions of plugins started with / 
-            client.getData(correctedPath, callback: callback)
+    func getThumbnailImage(_ thumbnail: FileThumbnail, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+        guard let client = httpClient else { return }
+        switch thumbnail {
+        case .pluginPath(let path):
+            client.getData(path.hasPrefix("/") ? path : "/\(path)", callback: callback)
+        case .printerReference(let reference):
+            client.getData(fromPrinterReference: reference, callback: callback)
         }
     }
 

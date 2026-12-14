@@ -846,8 +846,8 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     
     /// Returns content of thumbnail image. This informatin is only available when PrusaSlicer was configured properly
     /// and PrusaSlicer Thumbnails plugin is installed
-    func getThumbnailImage(path: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
-        octoPrintRESTClient.getThumbnailImage(path: path, callback: callback)
+    func getThumbnailImage(_ thumbnail: FileThumbnail, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+        octoPrintRESTClient.getThumbnailImage(thumbnail, callback: callback)
     }
     
     // MARK: - SpoolManager Plugin

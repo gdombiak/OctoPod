@@ -134,6 +134,126 @@ final class OctoPodURLTests: XCTestCase {
         )
     }
 
+    func testDownloadDeliversOneResultAfterURLSessionCompletes() throws {
+        let client = HTTPClient(serverURL: "http://test.local", apiKey: "", username: nil, password: nil, headers: nil)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let task = session.downloadTask(with: try XCTUnwrap(URL(string: "http://test.local/timelapse.mp4")))
+        let sample = Data([1, 2, 3])
+        let location = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try sample.write(to: location)
+        defer { try? FileManager.default.removeItem(at: location) }
+
+        var results: [Data?] = []
+        let delegate = WrappedDownloadTaskDelegate(httpClient: client, progress: { _, _ in }) { data, error in
+            XCTAssertNil(error)
+            results.append(data)
+        }
+        delegate.urlSession(session, downloadTask: task, didFinishDownloadingTo: location)
+        XCTAssertTrue(results.isEmpty)
+        delegate.urlSession(session, task: task, didCompleteWithError: nil)
+        XCTAssertEqual(results, [sample])
+
+        var errorCount = 0
+        let failingDelegate = WrappedDownloadTaskDelegate(httpClient: client, progress: { _, _ in }) { data, error in
+            XCTAssertNil(data)
+            XCTAssertEqual((error as? URLError)?.code, .networkConnectionLost)
+            errorCount += 1
+        }
+        failingDelegate.urlSession(session, task: task, didCompleteWithError: URLError(.networkConnectionLost))
+        XCTAssertEqual(errorCount, 1)
+    }
+
+    func testTimelapseDeleteRecognizesUpdatedListAndNoContentResponses() {
+        let client = OctoPrintRESTClient()
+        let recording = Timelapse(name: "test.mp4", size: "1 MB", bytes: 1_000_000, date: "", url: "/downloads/timelapse/test.mp4")
+        let cases: [(statusCode: Int, error: URLError?, deleted: Bool)] = [
+            (200, nil, true), (204, nil, true), (403, nil, false), (500, nil, false),
+            (200, URLError(.networkConnectionLost), false)
+        ]
+
+        for result in cases {
+            client.httpClient = TimelapseDeleteHTTPClient(statusCode: result.statusCode, error: result.error)
+            var callbackCount = 0
+            client.deleteTimelapse(timelapse: recording) { deleted, error, response in
+                callbackCount += 1
+                XCTAssertEqual(deleted, result.deleted)
+                XCTAssertEqual(response.statusCode, result.statusCode)
+                XCTAssertEqual((error as? URLError)?.code, result.error?.code)
+            }
+            XCTAssertEqual(callbackCount, 1)
+        }
+    }
+
+    func testTimelapseRequestsFinishWhenDisconnected() {
+        let client = OctoPrintRESTClient()
+        let recording = Timelapse(name: "test.mp4", size: "1 MB", bytes: 1_000_000, date: "", url: "/downloads/timelapse/test.mp4")
+        let connectionMessage = NSLocalizedString("Could not connect to the server", comment: "")
+
+        var listCount = 0
+        client.timelapses { recordings, error, response in
+            listCount += 1
+            XCTAssertNil(recordings)
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(error?.localizedDescription, connectionMessage)
+            XCTAssertEqual(response.statusCode, 503)
+        }
+        XCTAssertEqual(listCount, 1)
+
+        var deleteCount = 0
+        client.deleteTimelapse(timelapse: recording) { deleted, error, response in
+            deleteCount += 1
+            XCTAssertFalse(deleted)
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(error?.localizedDescription, connectionMessage)
+            XCTAssertEqual(response.statusCode, 503)
+        }
+        XCTAssertEqual(deleteCount, 1)
+
+        var downloadCount = 0
+        client.downloadTimelapse(timelapse: recording, progress: { _, _ in XCTFail("No download was started") }) { data, error in
+            downloadCount += 1
+            XCTAssertNil(data)
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(error?.localizedDescription, connectionMessage)
+        }
+        XCTAssertEqual(downloadCount, 1)
+    }
+
+    func testUploadsFinishWhenDisconnected() {
+        let client = OctoPrintRESTClient()
+        var responses: [String] = []
+        let callback: (Bool, Error?, HTTPURLResponse) -> Void = { uploaded, error, response in
+            XCTAssertFalse(uploaded)
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertEqual(response.statusCode, 503)
+            if let path = response.url?.path {
+                responses.append(path)
+            }
+        }
+
+        client.uploadFileToOctoPrint(path: "Folder", filename: "test.gcode", fileContent: Data(), callback: callback)
+        client.uploadFileToSDCard(filename: "test.gcode", fileContent: Data(), callback: callback)
+        XCTAssertEqual(responses, ["/api/files/local", "/api/files/sdcard"])
+    }
+
+    private final class TimelapseDeleteHTTPClient: HTTPClient {
+        let statusCode: Int
+        let error: URLError?
+
+        init(statusCode: Int, error: URLError?) {
+            self.statusCode = statusCode
+            self.error = error
+            super.init(serverURL: "http://test.local", apiKey: "", username: nil, password: nil, headers: nil)
+        }
+
+        override func delete(_ service: String, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+            XCTAssertEqual(service, "/api/timelapse/test.mp4")
+            let response = HTTPURLResponse(url: buildURL(service)!, statusCode: statusCode, httpVersion: nil, headerFields: nil)!
+            callback(statusCode == 204, error, response)
+        }
+    }
+
     func testAllHTTPClientEntryPointsInvokeCallbackOnceForInvalidBaseURLs() {
         let payload = ["command": "test"] as NSDictionary
 
@@ -254,6 +374,55 @@ final class OctoPodURLTests: XCTestCase {
         XCTAssertEqual(absoluteURL?.absoluteString, "http://octopi.local/plugin/prusaslicerthumbnails/thumbnail/CE5_cube%20%3E(1).gcode?20210812220714")
         XCTAssertEqual(absoluteURL?.path, "/plugin/prusaslicerthumbnails/thumbnail/CE5_cube >(1).gcode")
         XCTAssertEqual(absoluteURL?.query, "20210812220714")
+    }
+
+    func testPrintFileAcceptsNativeAndPluginThumbnails() {
+        let file = PrintFile()
+        let reference = "http://octopi.local/downloads/thumbs/local/a%20b.gcode?_cb=123"
+        file.parse(json: ["refs": ["thumbnail": reference]])
+        XCTAssertEqual(file.thumbnail, .printerReference(reference))
+
+        let pluginPath = "/plugin/prusaslicerthumbnails/thumbnail/a%20b.png"
+        file.parse(json: ["thumbnail": pluginPath, "refs": ["thumbnail": reference]])
+        XCTAssertEqual(file.thumbnail, .pluginPath("/plugin/prusaslicerthumbnails/thumbnail/a b.png"))
+
+        file.parse(json: ["refs": ["download": "http://octopi.local/downloads/files/local/a.gcode"]])
+        XCTAssertNil(file.thumbnail)
+    }
+
+    func testPrinterReferencesPreserveEncodingAndStayOnThePrinterOrigin() {
+        let client = HTTPClient(serverURL: "https://octopi.local/octoprint", apiKey: "test", username: nil, password: nil, headers: nil)
+        let relative = "downloads/thumbs/local/a%20%3F%23%25.gcode?size=32x32&_cb=123"
+        let resolved = "https://octopi.local/octoprint/" + relative
+        XCTAssertEqual(client.printerReferenceURL(relative)?.absoluteString, resolved)
+        XCTAssertEqual(client.printerReferenceURL(resolved)?.absoluteString, resolved)
+        XCTAssertEqual(client.printerReferenceURL("/octoprint/" + relative)?.absoluteString, resolved)
+        XCTAssertNotNil(client.printerReferenceURL("https://OCTOPI.local:443/octoprint/" + relative))
+        XCTAssertNil(client.printerReferenceURL("https://another-printer.local/" + relative))
+        XCTAssertNil(client.printerReferenceURL("//another-printer.local/" + relative))
+        XCTAssertNil(client.printerReferenceURL("http://octopi.local/" + relative))
+        XCTAssertNil(client.printerReferenceURL("https://octopi.local:8443/" + relative))
+    }
+
+    func testNestedFileKeepsItsEncodedNativeThumbnailReference() throws {
+        let reference = "http://octopi.local/downloads/thumbs/local/test%20sub_folder/a%20%23b.gcode?_cb=123"
+        let folder = PrintFile()
+        folder.parse(json: [
+            "name": "test sub_folder",
+            "type": "folder",
+            "children": [[
+                "name": "a #b.gcode",
+                "type": "machinecode",
+                "path": "test sub_folder/a #b.gcode",
+                "refs": ["thumbnail": reference]
+            ]]
+        ])
+
+        let file = try XCTUnwrap(folder.children?.first)
+        XCTAssertEqual(file.path, "test sub_folder/a #b.gcode")
+        XCTAssertEqual(file.thumbnail, .printerReference(reference))
+        let client = HTTPClient(serverURL: "http://octopi.local", apiKey: "test", username: nil, password: nil, headers: nil)
+        XCTAssertEqual(client.printerReferenceURL(reference)?.absoluteString, reference)
     }
 }
 
@@ -602,7 +771,7 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
         let tabBarController = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
         let navControllers = try XCTUnwrap(tabBarController.viewControllers as? [UINavigationController])
         let panelVC = try XCTUnwrap(navControllers.first?.viewControllers.first as? PanelViewController)
-        let settingsTabIndex = try XCTUnwrap(navControllers.firstIndex { $0.viewControllers.first is SettingsViewController })
+        let settingsTabIndex = try XCTUnwrap(navControllers.firstIndex { $0.viewControllers.first is SettingsTabViewController })
 
         panelVC.printerManager = printerManager
         panelVC.octoprintClient = octoPrintClient
@@ -636,8 +805,9 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
         tabBarController.selectedIndex = settingsTabIndex
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         let selectedNav = try XCTUnwrap(tabBarController.selectedViewController as? UINavigationController)
-        let settingsVC = try XCTUnwrap(selectedNav.viewControllers.first as? SettingsViewController)
+        let settingsTab = try XCTUnwrap(selectedNav.viewControllers.first as? SettingsTabViewController)
         XCTAssertEqual(tabBarController.selectedIndex, settingsTabIndex)
+        let settingsVC = try XCTUnwrap(settingsTab.children.first as? SettingsViewController)
         XCTAssertNotNil(settingsVC.view)
     }
 }

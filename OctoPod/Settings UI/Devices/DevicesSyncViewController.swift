@@ -30,7 +30,7 @@ class DevicesSyncViewController: DynamicTypeStaticUITableViewController {
         // Theme labels
         let theme = Theme.currentTheme()
         let tintColor = theme.tintColor()
-        syncEnabledLabel.textColor = theme.textColor()
+        syncEnabledLabel.textColor = theme.primaryContentColor()
         resetFromiCloudButton.tintColor = tintColor
         resetFromLocalButton.tintColor = tintColor
         viewActivityLogButton.tintColor = tintColor
@@ -63,20 +63,24 @@ class DevicesSyncViewController: DynamicTypeStaticUITableViewController {
     
     // Remove locally stored printers and import again printers stored in iCloud
     @IBAction func resetLocalPrinters(_ sender: Any) {
-        UIUtils.showConfirm(presenter: self, message: "Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?", yes: { (action) in
+        let message = NSLocalizedString("Printers stored in app will be deleted and replaced with ones stored in iCloud. Proceed?",
+                                        comment: "Confirm replacing the local printer list with the iCloud copy")
+        UIUtils.showConfirm(presenter: self, message: message, yes: { (action) in
             // Indicate that we are running a process to reset things
             self.resetting = true
             self.enableOrDisableButtons()
             self.cloudKitPrinterManager.resetLocalPrinters(completionHandler: {
                 // Done with no errors
-                UIUtils.showAlert(presenter: self, title: "Reset", message: "Operation finished", done: {
+                UIUtils.showAlert(presenter: self, title: NSLocalizedString("Reset", comment: "Printer sync reset alert title"),
+                                  message: NSLocalizedString("Operation finished", comment: "Printer sync reset completed"), done: {
                     // Indicate that we are no longer running a process to reset things
                     self.resetting = false
                     self.enableOrDisableButtons()
                 })
             }, errorHandler: {
                 // Some error happened
-                UIUtils.showAlert(presenter: self, title: "Reset", message: "Operation found errors. Go to activity log for more information", done: {
+                UIUtils.showAlert(presenter: self, title: NSLocalizedString("Reset", comment: "Printer sync reset alert title"),
+                                  message: NSLocalizedString("Operation found errors. Go to activity log for more information", comment: "Printer sync reset encountered errors"), done: {
                     // Indicate that we are no longer running a process to reset things
                     self.resetting = false
                     self.enableOrDisableButtons()
@@ -88,20 +92,24 @@ class DevicesSyncViewController: DynamicTypeStaticUITableViewController {
     }
     
     @IBAction func resetCloudKit(_ sender: Any) {
-        UIUtils.showConfirm(presenter: self, message: "Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?", yes: { (action) in
+        let message = NSLocalizedString("Printers stored in iCloud will be deleted and replaced with ones stored in the app. Proceed?",
+                                        comment: "Confirm replacing the iCloud printer list with the local copy")
+        UIUtils.showConfirm(presenter: self, message: message, yes: { (action) in
             // Indicate that we are running a process to reset things
             self.resetting = true
             self.enableOrDisableButtons()
             self.cloudKitPrinterManager.resetCloutKit(completionHandler: {
                 // Done with no errors
-                UIUtils.showAlert(presenter: self, title: "Reset", message: "Operation finished", done: {
+                UIUtils.showAlert(presenter: self, title: NSLocalizedString("Reset", comment: "Printer sync reset alert title"),
+                                  message: NSLocalizedString("Operation finished", comment: "Printer sync reset completed"), done: {
                     // Indicate that we are no longer running a process to reset things
                     self.resetting = false
                     self.enableOrDisableButtons()
                 })
             }, errorHandler: {
                 // Some error happened
-                UIUtils.showAlert(presenter: self, title: "Reset", message: "Operation found errors. Go to activity log for more information", done: {
+                UIUtils.showAlert(presenter: self, title: NSLocalizedString("Reset", comment: "Printer sync reset alert title"),
+                                  message: NSLocalizedString("Operation found errors. Go to activity log for more information", comment: "Printer sync reset encountered errors"), done: {
                     // Indicate that we are no longer running a process to reset things
                     self.resetting = false
                     self.enableOrDisableButtons()

@@ -104,7 +104,7 @@ class SponsorsViewController: UIViewController, UITableViewDataSource, UITableVi
         ThemeUIUtils.themeCell(cell: cell)
         
         if let cell = cell as? SponsorTableViewCell {
-            cell.sponsorNameLabel.textColor = Theme.currentTheme().textColor()
+            cell.sponsorNameLabel.textColor = Theme.currentTheme().primaryContentColor()
         }
     }
     
