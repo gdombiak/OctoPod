@@ -527,6 +527,105 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         try assertCardStaysInsideHorizontalSafeArea(XCTUnwrap(subfolder.tableView.cellForRow(at: row)), in: subfolder.tableView)
     }
 
+    func testFolderRowsKeepTheirMinimumHeightAndGrowWithText() throws {
+        let (tabs, files) = try findTabController(FilesTreeViewController.self)
+        let folder = PrintFile()
+        folder.type = "folder"
+        folder.display = "Print files"
+        let nestedFolder = PrintFile()
+        nestedFolder.type = "folder"
+        nestedFolder.display = "Calibrations"
+        folder.children = [nestedFolder]
+
+        let viewport = CGSize(width: 375, height: 667)
+        host(tabs, size: viewport)
+        files.files = [folder]
+        let subfolder = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
+        subfolder.folder = folder
+        subfolder.filesTreeVC = files
+        host(subfolder, size: viewport)
+
+        let row = IndexPath(row: 0, section: 0)
+        let categories: [UIContentSizeCategory] = [.extraSmall, .large, .extraExtraExtraLarge, .accessibilityLarge]
+        for (controller, table) in [(files as UIViewController, files.tableView),
+                                    (subfolder as UIViewController, subfolder.tableView)] {
+            let table = try XCTUnwrap(table)
+            let heights = try categories.map { category in
+                applyContentSizeCategory(category, to: controller)
+                table.reloadData()
+                controller.view.layoutIfNeeded()
+                table.layoutIfNeeded()
+
+                let context = "\(type(of: controller)), \(category.rawValue)"
+                let cell = try XCTUnwrap(table.cellForRow(at: row), context)
+                cell.layoutIfNeeded()
+                let title = try XCTUnwrap(cell.viewWithTag(100) as? UILabel, context)
+                let frame = title.convert(title.bounds, to: cell.contentView)
+                XCTAssertGreaterThanOrEqual(cell.bounds.height, 44 - 0.5, context)
+                XCTAssertGreaterThanOrEqual(frame.minY, 10 - 0.5, context)
+                XCTAssertGreaterThanOrEqual(cell.contentView.bounds.maxY - frame.maxY, 10 - 0.5, context)
+                XCTAssertEqual(frame.height, title.intrinsicContentSize.height, accuracy: 0.5, context)
+                return cell.bounds.height
+            }
+            XCTAssertGreaterThan(heights[2], heights[1])
+            XCTAssertGreaterThan(heights[3], heights[2])
+        }
+    }
+
+    func testFileSymbolsStayCompactAndPreviewsKeepTheirFullWidth() throws {
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let client = FilePreviewFixture(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
+        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+
+        let icon = FileThumbnailImageView()
+        let file = PrintFile()
+        file.type = "machinecode"
+        file.thumbnail = .printerReference("/previews/test.png")
+        icon.configure(for: file, client: client, tint: .secondaryLabel)
+        let documentSymbol = try XCTUnwrap(icon.image)
+        XCTAssertTrue(documentSymbol.isSymbolImage)
+        XCTAssertLessThan(documentSymbol.size.height, 32)
+        XCTAssertEqual(icon.contentMode, .center)
+
+        let preview = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 54)).image { context in
+            UIColor.systemOrange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 96, height: 54))
+        }
+        let data = try XCTUnwrap(preview.pngData())
+        let response = try XCTUnwrap(HTTPURLResponse(url: URL(string: "http://fixture.local/previews/test.png")!,
+                                                   statusCode: 200, httpVersion: nil, headerFields: nil))
+        try XCTUnwrap(client.completion)(data, nil, response)
+        let previewApplied = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in icon.contentMode == .scaleAspectFit },
+                                                       object: nil)
+        wait(for: [previewApplied], timeout: 2)
+        XCTAssertEqual(icon.image?.size, CGSize(width: 48, height: 27))
+        XCTAssertEqual(icon.image?.renderingMode, .alwaysOriginal)
+
+        icon.configure(for: file, client: client, tint: .secondaryLabel)
+        let pendingPreview = try XCTUnwrap(client.completion)
+        icon.configureFolder(tint: .systemBlue)
+        let folderSymbol = try XCTUnwrap(icon.image)
+        XCTAssertTrue(folderSymbol.isSymbolImage)
+        XCTAssertLessThan(folderSymbol.size.height, 32)
+        XCTAssertEqual(icon.contentMode, .center)
+        XCTAssertEqual(icon.tintColor, .systemBlue)
+        pendingPreview(data, nil, response)
+        let processed = expectation(description: "Queued preview callback processed")
+        DispatchQueue.main.async { processed.fulfill() }
+        wait(for: [processed], timeout: 2)
+        XCTAssertTrue(icon.image === folderSymbol)
+        XCTAssertEqual(icon.contentMode, .center)
+    }
+
+    private final class FilePreviewFixture: OctoPrintClient {
+        var completion: ((Data?, Error?, HTTPURLResponse) -> Void)?
+
+        override func getThumbnailImage(_ thumbnail: FileThumbnail,
+                                        callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+            completion = callback
+        }
+    }
+
     private func assertCardStaysInsideHorizontalSafeArea(_ cell: UITableViewCell, in table: UITableView) throws {
         let safeFrame = cell.convert(table.safeAreaLayoutGuide.layoutFrame, from: table)
         XCTAssertGreaterThan(safeFrame.minX, 8)
