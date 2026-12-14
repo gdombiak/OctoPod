@@ -5138,7 +5138,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="375" height="58.5"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" tag="50" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Folder_48" translatesAutoresizingMaskIntoConstraints="NO" id="mJt-5Z-ETG">
+                                                <imageView userInteractionEnabled="NO" tag="50" contentMode="center" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Folder_48" translatesAutoresizingMaskIntoConstraints="NO" id="mJt-5Z-ETG" customClass="FileThumbnailImageView" customModule="OctoPod" customModuleProvider="target">
                                                     <rect key="frame" x="15" y="5" width="48" height="48.5"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="48" id="4Cw-Nx-iDA"/>
@@ -5152,8 +5152,10 @@
                                                 </label>
                                             </subviews>
                                             <constraints>
-                                                <constraint firstAttribute="bottom" secondItem="mJt-5Z-ETG" secondAttribute="bottom" constant="5" id="TVu-0Q-CKU"/>
-                                                <constraint firstItem="mJt-5Z-ETG" firstAttribute="top" secondItem="jTh-yK-IWC" secondAttribute="top" constant="5" id="csT-h9-Jmj"/>
+                                                <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" priority="999" id="TVu-0Q-CKU"/>
+                                                <constraint firstItem="mJt-5Z-ETG" firstAttribute="top" relation="greaterThanOrEqual" secondItem="jTh-yK-IWC" secondAttribute="top" constant="5" id="csT-h9-Jmj"/>
+                                                <constraint firstItem="mJt-5Z-ETG" firstAttribute="centerY" secondItem="jTh-yK-IWC" secondAttribute="centerY" id="dE8-BC-oP1"/>
+                                                <constraint firstItem="3c8-06-MDo" firstAttribute="top" relation="greaterThanOrEqual" secondItem="jTh-yK-IWC" secondAttribute="top" constant="10" id="yT3-xM-ta7"/>
                                                 <constraint firstItem="3c8-06-MDo" firstAttribute="leading" secondItem="mJt-5Z-ETG" secondAttribute="trailing" constant="15" id="deF-kq-4QX"/>
                                                 <constraint firstItem="3c8-06-MDo" firstAttribute="centerY" secondItem="mJt-5Z-ETG" secondAttribute="centerY" id="hyw-i3-ZVf"/>
                                                 <constraint firstItem="mJt-5Z-ETG" firstAttribute="leading" secondItem="jTh-yK-IWC" secondAttribute="leading" constant="15" id="knn-kP-KEH"/>
@@ -5322,7 +5324,7 @@
                                     <rect key="frame" x="0.0" y="0.0" width="375" height="58.5"/>
                                     <autoresizingMask key="autoresizingMask"/>
                                     <subviews>
-                                        <imageView userInteractionEnabled="NO" tag="50" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Folder_48" translatesAutoresizingMaskIntoConstraints="NO" id="7ni-Ni-7ea">
+                                        <imageView userInteractionEnabled="NO" tag="50" contentMode="center" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Folder_48" translatesAutoresizingMaskIntoConstraints="NO" id="7ni-Ni-7ea" customClass="FileThumbnailImageView" customModule="OctoPod" customModuleProvider="target">
                                             <rect key="frame" x="15" y="5" width="48" height="48.5"/>
                                             <constraints>
                                                 <constraint firstAttribute="width" constant="48" id="C8M-Sz-BBa"/>
@@ -5336,12 +5338,14 @@
                                         </label>
                                     </subviews>
                                     <constraints>
-                                        <constraint firstItem="7ni-Ni-7ea" firstAttribute="top" secondItem="Jat-yc-64a" secondAttribute="top" constant="5" id="E12-CN-Jea"/>
+                                        <constraint firstItem="7ni-Ni-7ea" firstAttribute="top" relation="greaterThanOrEqual" secondItem="Jat-yc-64a" secondAttribute="top" constant="5" id="E12-CN-Jea"/>
                                         <constraint firstItem="7ni-Ni-7ea" firstAttribute="leading" secondItem="Jat-yc-64a" secondAttribute="leading" constant="15" id="I6Q-wV-A8i"/>
                                         <constraint firstAttribute="trailingMargin" secondItem="61C-mr-JBS" secondAttribute="trailing" constant="5" id="W0q-qU-OsY"/>
                                         <constraint firstItem="61C-mr-JBS" firstAttribute="centerY" secondItem="7ni-Ni-7ea" secondAttribute="centerY" id="ZyQ-6Z-dXv"/>
                                         <constraint firstItem="61C-mr-JBS" firstAttribute="leading" secondItem="7ni-Ni-7ea" secondAttribute="trailing" constant="15" id="f87-Mm-4Um"/>
-                                        <constraint firstAttribute="bottom" secondItem="7ni-Ni-7ea" secondAttribute="bottom" constant="5" id="qYg-uO-dzu"/>
+                                        <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" priority="999" id="qYg-uO-dzu"/>
+                                        <constraint firstItem="7ni-Ni-7ea" firstAttribute="centerY" secondItem="Jat-yc-64a" secondAttribute="centerY" id="Y2E-NR-39x"/>
+                                        <constraint firstItem="61C-mr-JBS" firstAttribute="top" relation="greaterThanOrEqual" secondItem="Jat-yc-64a" secondAttribute="top" constant="10" id="qC6-Lz-L4n"/>
                                     </constraints>
                                 </tableViewCellContentView>
                                 <connections>

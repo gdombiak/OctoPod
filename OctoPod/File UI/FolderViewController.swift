@@ -88,9 +88,8 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
                 fileLabel.text = file.display
                 fileLabel.textColor = theme.primaryContentColor()
             }
-            if let icon = cell.viewWithTag(50) as? UIImageView {
-                icon.image = UIImage(systemName: "folder") ?? UIImage(named: "Folder_48")
-                icon.tintColor = theme.tintColor()
+            if let icon = cell.viewWithTag(50) as? FileThumbnailImageView {
+                icon.configureFolder(tint: theme.tintColor())
             }
 
             return cell

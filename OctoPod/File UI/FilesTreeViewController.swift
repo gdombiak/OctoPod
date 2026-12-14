@@ -2,13 +2,16 @@ import UIKit
 
 /// A thumbnail request belongs to one configuration of a reused file-list row.
 final class FileThumbnailImageView: UIImageView {
+    private static let iconConfiguration = UIImage.SymbolConfiguration(pointSize: 24, weight: .regular)
     private var requestID: UUID?
 
+    func configureFolder(tint: UIColor) {
+        showIcon("folder", fallback: "Folder_48", tint: tint)
+    }
+
     func configure(for file: PrintFile, client: OctoPrintClient, tint: UIColor) {
-        tintColor = tint
-        image = UIImage(systemName: file.isModel() ? "cube" : "doc.text")
-            ?? UIImage(named: file.isModel() ? "Model_48" : "GCode_48")
-        requestID = nil
+        let isModel = file.isModel()
+        showIcon(isModel ? "cube" : "doc.text", fallback: isModel ? "Model_48" : "GCode_48", tint: tint)
         guard let thumbnail = file.thumbnail else { return }
 
         let currentRequest = UUID()
@@ -18,8 +21,21 @@ final class FileThumbnailImageView: UIImageView {
             DispatchQueue.main.async {
                 guard let self, self.requestID == currentRequest,
                       let resized = thumbnailImage.resizeWithWidth(width: 48) else { return }
+                self.contentMode = .scaleAspectFit
                 self.image = resized.withRenderingMode(.alwaysOriginal)
             }
+        }
+    }
+
+    private func showIcon(_ symbolName: String, fallback: String, tint: UIColor) {
+        requestID = nil
+        tintColor = tint
+        if let symbol = UIImage(systemName: symbolName, withConfiguration: Self.iconConfiguration) {
+            contentMode = .center
+            image = symbol
+        } else {
+            contentMode = .scaleAspectFit
+            image = UIImage(named: fallback)
         }
     }
 }
@@ -198,9 +214,8 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
                 fileLabel.text = file.display
                 fileLabel.textColor = theme.primaryContentColor()
             }
-            if let icon = cell.viewWithTag(50) as? UIImageView {
-                icon.image = UIImage(systemName: "folder") ?? UIImage(named: "Folder_48")
-                icon.tintColor = theme.tintColor()
+            if let icon = cell.viewWithTag(50) as? FileThumbnailImageView {
+                icon.configureFolder(tint: theme.tintColor())
             }
             
             return cell
