@@ -182,6 +182,10 @@ final class LayerNotificationFixture: OctoPrintClient {
     var existingLayers = ["18", "3", "27"]
     var commands: [(layer: String, add: Bool)] = []
     var statusCode = 200
+    var holdLayerList = false
+    var pendingLayerList: (() -> Void)?
+    var holdLayerChanges = false
+    var pendingLayerChange: (() -> Void)?
 
     override func connectToServer(printer: Printer) {}
 
@@ -191,14 +195,33 @@ final class LayerNotificationFixture: OctoPrintClient {
     }
 
     override func getLayerNotifications(callback: @escaping ([String]?, Error?, HTTPURLResponse) -> Void) {
-        callback(existingLayers, nil, response(200))
+        if holdLayerList {
+            let layers = existingLayers
+            let response = response(200)
+            pendingLayerList = { callback(layers, nil, response) }
+        } else {
+            callback(existingLayers, nil, response(200))
+        }
     }
 
     override func layerNotification(layer: String, add: Bool, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
         commands.append((layer, add))
-        if statusCode == 200 {
-            if add { existingLayers.append(layer) } else { existingLayers.removeAll { $0 == layer } }
+        let complete = { [weak self] in
+            guard let self else { return }
+            let succeeded = self.statusCode == 200
+            if succeeded {
+                if add {
+                    self.existingLayers.append(layer)
+                } else if let index = self.existingLayers.firstIndex(of: layer) {
+                    self.existingLayers.remove(at: index)
+                }
+            }
+            callback(succeeded, nil, self.response(succeeded ? 204 : self.statusCode))
         }
-        callback(statusCode == 200, nil, response(statusCode))
+        if holdLayerChanges {
+            pendingLayerChange = complete
+        } else {
+            complete()
+        }
     }
 }
