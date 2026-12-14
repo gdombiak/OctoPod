@@ -11,6 +11,13 @@ final class LayerNotificationsViewController: PanelGuidanceViewController, UITab
     private(set) var layers: [String] = []
     private let doneButton = UIButton(type: .system)
     private var listHeight: NSLayoutConstraint!
+    private var hasLoadedLayers = false
+
+    private var layerToAdd: String? {
+        guard hasLoadedLayers, let number = addLayerTextField.text.flatMap(Int.init),
+              !layers.contains(where: { Int($0) == number }) else { return nil }
+        return String(number)
+    }
 
     override var maximumWidth: CGFloat { 320 }
     override var footer: UIView? { doneButton }
@@ -98,7 +105,6 @@ final class LayerNotificationsViewController: PanelGuidanceViewController, UITab
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        enableOrDisableAddButton()
         refreshLayerNotifications()
     }
 
@@ -127,6 +133,7 @@ final class LayerNotificationsViewController: PanelGuidanceViewController, UITab
         tableView.isHidden = layers.isEmpty
         tableView.isScrollEnabled = layers.count > 4
         tableView.reloadData()
+        enableOrDisableAddButton()
         view.setNeedsLayout()
     }
 
@@ -171,7 +178,8 @@ final class LayerNotificationsViewController: PanelGuidanceViewController, UITab
 
             // Delete layer notification by letting OctoPod plugin for OctoPrint know
             self.octoprintClient.layerNotification(layer: layerToDelete, add: false) { (requested: Bool, error: Error?, response: HTTPURLResponse) in
-                if !requested {
+                guard !requested else { return }
+                DispatchQueue.main.async {
                     // Show alert in case of error and refetch layers from plugin
                     self.showAlert(NSLocalizedString("Warning", comment: ""), message: String(format: NSLocalizedString("Failed to delete layer notification", comment: ""), response.statusCode))
                     // Refresh list of layer notifications with existing ones on the server
@@ -188,7 +196,7 @@ final class LayerNotificationsViewController: PanelGuidanceViewController, UITab
     // MARK: Button actions
 
     @objc private func addLayerClicked(_ sender: Any) {
-        if let newLayer = addLayerTextField.text, Int(newLayer) != nil {
+        if let newLayer = layerToAdd {
             // Assume operation was successful
             layers.append(newLayer)
             layers = sortedLayers(input: layers)
@@ -197,7 +205,8 @@ final class LayerNotificationsViewController: PanelGuidanceViewController, UITab
 
             // Add layer notification by letting OctoPod plugin for OctoPrint know
             self.octoprintClient.layerNotification(layer: newLayer, add: true) { (requested: Bool, error: Error?, response: HTTPURLResponse) in
-                if !requested {
+                guard !requested else { return }
+                DispatchQueue.main.async {
                     // Show alert in case of error and refetch layers from plugin
                     self.showAlert(NSLocalizedString("Warning", comment: ""), message: String(format: NSLocalizedString("Failed to add new layer notification", comment: ""), response.statusCode))
                     // Refresh list of layer notifications with existing ones on the server
@@ -218,13 +227,16 @@ final class LayerNotificationsViewController: PanelGuidanceViewController, UITab
     // MARK: Private functions
     
     private func refreshLayerNotifications() {
+        hasLoadedLayers = false
+        enableOrDisableAddButton()
         octoprintClient.getLayerNotifications(callback: { (existingLayers: Array<String>?, error: Error?, response: HTTPURLResponse) in
             DispatchQueue.main.async {
                 self.layers = self.sortedLayers(input: existingLayers ?? [])
+                self.hasLoadedLayers = error == nil && response.statusCode == 200 && existingLayers != nil
                 self.updateList()
                 if let error {
                     self.showAlert(NSLocalizedString("Warning", comment: ""), message: error.localizedDescription)
-                } else if response.statusCode != 200 {
+                } else if !self.hasLoadedLayers {
                     self.showAlert(NSLocalizedString("Warning", comment: ""), message: String(format: NSLocalizedString("Failed to get list of layer notifications", comment: ""), response.statusCode))
                 }
             }
@@ -242,6 +254,6 @@ final class LayerNotificationsViewController: PanelGuidanceViewController, UITab
     }
 
     fileprivate func enableOrDisableAddButton() {
-        addLayerButton.isEnabled = addLayerTextField.text.flatMap(Int.init) != nil
+        addLayerButton.isEnabled = layerToAdd != nil
     }
 }

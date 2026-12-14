@@ -112,6 +112,8 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
 
         let configuration = AppConfiguration()
         let client = LayerNotificationFixture(printerManager: printerManager, appConfiguration: configuration)
+        client.existingLayers.append("18")
+        client.holdLayerList = true
         defer { configuration.remove(appConfigurationDelegate: client) }
 
         let remindersKey = "PANEL_REMINDERS_SHOWN_3_2"
@@ -184,8 +186,20 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
             (main.presentedViewController ?? panel.presentedViewController
                 ?? navigation.presentedViewController ?? tabs.presentedViewController) as? LayerNotificationsViewController
         }
-        waitUntil { presented()?.layers == ["3", "18", "27"] }
+        waitUntil { presented() != nil && client.pendingLayerList != nil }
         let notification = try XCTUnwrap(presented())
+        let done = try XCTUnwrap(notification.footer as? UIButton)
+        notification.addLayerTextField.text = "18"
+        notification.addLayerTextField.sendActions(for: .editingChanged)
+        XCTAssertFalse(notification.addLayerButton.isEnabled)
+        notification.addLayerButton.sendActions(for: .touchUpInside)
+        XCTAssertTrue(client.commands.isEmpty)
+        XCTAssertTrue(done.isEnabled)
+        let finishLoading = try XCTUnwrap(client.pendingLayerList)
+        client.pendingLayerList = nil
+        client.holdLayerList = false
+        finishLoading()
+        waitUntil { notification.layers == ["3", "18", "18", "27"] }
         XCTAssertTrue(notification.popoverPresentationController?.sourceView === main.layerNotificationsButton)
         notification.view.layoutIfNeeded()
         for control in [notification.addLayerTextField as UIView, notification.addLayerButton as UIView] {
@@ -198,21 +212,48 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         notification.addLayerTextField.text = "garbage"
         notification.addLayerTextField.sendActions(for: .editingChanged)
         XCTAssertFalse(notification.addLayerButton.isEnabled)
-        notification.addLayerTextField.text = "9"
+        notification.addLayerTextField.text = "018"
+        notification.addLayerTextField.sendActions(for: .editingChanged)
+        XCTAssertFalse(notification.addLayerButton.isEnabled)
+        notification.addLayerButton.sendActions(for: .touchUpInside)
+        XCTAssertTrue(client.commands.isEmpty)
+
+        client.holdLayerChanges = true
+        notification.addLayerTextField.text = "009"
         notification.addLayerTextField.sendActions(for: .editingChanged)
         XCTAssertTrue(notification.addLayerButton.isEnabled)
         notification.addLayerButton.sendActions(for: .touchUpInside)
-        XCTAssertEqual(notification.layers, ["3", "9", "18", "27"])
+        XCTAssertTrue(done.isEnabled)
+        XCTAssertFalse(notification.isModalInPresentation)
+        XCTAssertEqual(notification.layers, ["3", "9", "18", "18", "27"])
+
+        notification.addLayerTextField.text = "12"
+        notification.addLayerTextField.sendActions(for: .editingChanged)
+        XCTAssertTrue(notification.addLayerButton.isEnabled)
+        notification.addLayerTextField.text = "9"
+        notification.addLayerTextField.sendActions(for: .editingChanged)
+        notification.addLayerButton.sendActions(for: .touchUpInside)
         XCTAssertFalse(notification.addLayerButton.isEnabled)
+        XCTAssertEqual(client.commands.count, 1)
         XCTAssertEqual(client.commands.first?.layer, "9")
         XCTAssertEqual(client.commands.first?.add, true)
 
+        let finish = try XCTUnwrap(client.pendingLayerChange)
+        client.pendingLayerChange = nil
+        client.holdLayerChanges = false
+        finish()
+        XCTAssertEqual(notification.layers, ["3", "9", "18", "18", "27"])
+        XCTAssertFalse(notification.addLayerButton.isEnabled)
+
+        notification.tableView(notification.tableView, commit: .delete, forRowAt: IndexPath(row: 2, section: 0))
+        XCTAssertEqual(notification.layers, ["3", "9", "18", "27"])
+        XCTAssertEqual(client.existingLayers.filter { $0 == "18" }.count, 1)
         notification.tableView(notification.tableView, commit: .delete, forRowAt: IndexPath(row: 2, section: 0))
         XCTAssertEqual(notification.layers, ["3", "9", "27"])
+        XCTAssertFalse(client.existingLayers.contains("18"))
         XCTAssertEqual(client.commands.last?.layer, "18")
         XCTAssertEqual(client.commands.last?.add, false)
 
-        let done = try XCTUnwrap(notification.footer as? UIButton)
         done.sendActions(for: .touchUpInside)
         waitUntil { notification.presentingViewController == nil }
     }
