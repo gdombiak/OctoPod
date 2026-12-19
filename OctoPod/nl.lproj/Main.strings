@@ -149,7 +149,7 @@
 "8TL-hx-EDz.text" = "Label";
 
 /* Class = "UILabel"; text = "Bed"; ObjectID = "8U9-mV-fYc"; */
-"8U9-mV-fYc.text" = "Bed";
+"8U9-mV-fYc.text" = "Printbed";
 
 /* Class = "UITextField"; placeholder = "Password"; ObjectID = "9dR-Sn-lbP"; */
 "9dR-Sn-lbP.placeholder" = "Wachtwoord";
@@ -299,7 +299,7 @@
 "cQd-kb-e8D.placeholder" = "API Sleutel";
 
 /* Class = "UIButton"; normalTitle = "Print"; ObjectID = "Crn-wa-FLw"; */
-"Crn-wa-FLw.normalTitle" = "Print";
+"Crn-wa-FLw.normalTitle" = "Afdrukken";
 
 /* Class = "UITextField"; placeholder = "Username"; ObjectID = "cXP-Jq-eBP"; */
 "cXP-Jq-eBP.placeholder" = "Gebruikersnaam";
@@ -746,7 +746,7 @@
 "OTX-dw-fk4.normalTitle" = "Button";
 
 /* Class = "UITableViewSection"; headerTitle = "Print"; ObjectID = "Ow4-Mf-iWF"; */
-"Ow4-Mf-iWF.headerTitle" = "Print";
+"Ow4-Mf-iWF.headerTitle" = "Printtaak";
 
 /* Class = "UILabel"; text = "Tap for full screen"; ObjectID = "owv-oi-R6e"; */
 "owv-oi-R6e.text" = "Tik voor volledig scherm";
@@ -1046,7 +1046,7 @@
 "VkX-1W-xBG.text" = "%";
 
 /* Class = "UILabel"; text = "Printer status"; ObjectID = "VnD-Rc-TYw"; */
-"VnD-Rc-TYw.text" = "Printer status";
+"VnD-Rc-TYw.text" = "Printerstatus";
 
 /* Class = "UILabel"; text = "100.0%"; ObjectID = "vnu-ZQ-mJO"; */
 "vnu-ZQ-mJO.text" = "100.0%";
@@ -1109,7 +1109,7 @@
 "xC4-gH-ALO.text" = "0.0%";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer status"; ObjectID = "XCh-oS-weO"; */
-"XCh-oS-weO.headerTitle" = "Printer Status";
+"XCh-oS-weO.headerTitle" = "Printerstatus";
 
 /* Class = "UIButton"; normalTitle = "Delete"; ObjectID = "xE0-gE-Kuq"; */
 "xE0-gE-Kuq.normalTitle" = "Verwijderen";
@@ -1139,7 +1139,7 @@
 "xvl-wE-Mht.title" = "Printer Details";
 
 /* Class = "UIButton"; normalTitle = "Print"; ObjectID = "XYJ-kw-HRu"; */
-"XYJ-kw-HRu.normalTitle" = "Print";
+"XYJ-kw-HRu.normalTitle" = "Afdrukken";
 
 /* Class = "UILabel"; text = "#"; ObjectID = "Xzl-Xc-Ng0"; */
 "Xzl-Xc-Ng0.text" = "#";

@@ -1,5 +1,120 @@
 import UIKit
 
+final class FileMetadataView: UIView {
+    static let viewTag = 210
+
+    @IBOutlet private weak var originLabel: UILabel!
+    @IBOutlet private weak var dateLabel: UILabel!
+    @IBOutlet private weak var sizeLabel: UILabel!
+
+    private struct Layout: Equatable {
+        let stacked: Bool
+        let showsDate: Bool
+        let showsSize: Bool
+    }
+
+    private var layout: Layout?
+    private var labelConstraints: [NSLayoutConstraint] = []
+
+    override func awakeFromNib() {
+        super.awakeFromNib()
+        for label in [originLabel!, dateLabel!, sizeLabel!] {
+            label.translatesAutoresizingMaskIntoConstraints = false
+            label.clipsToBounds = true
+        }
+        originLabel.setContentCompressionResistancePriority(
+            UILayoutPriority(749), for: .horizontal
+        )
+        dateLabel.setContentCompressionResistancePriority(
+            UILayoutPriority(751), for: .horizontal
+        )
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+                (view: FileMetadataView, _: UITraitCollection) in
+                view.updateMetadataLayout()
+            }
+        }
+        updateMetadataLayout()
+    }
+
+    func configure(for file: PrintFile, color: UIColor) {
+        originLabel.text = file.displayOrigin()
+        dateLabel.text = file.date?.timeAgoDisplay()
+        sizeLabel.text = file.displaySize()
+        for label in [originLabel!, dateLabel!, sizeLabel!] {
+            label.textColor = color
+        }
+        updateMetadataLayout()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if #unavailable(iOS 17.0), originLabel != nil {
+            updateMetadataLayout()
+        }
+    }
+
+    private func updateMetadataLayout() {
+        let nextLayout = Layout(
+            stacked: traitCollection.preferredContentSizeCategory.isAccessibilityCategory,
+            showsDate: dateLabel.text?.isEmpty == false,
+            showsSize: sizeLabel.text?.isEmpty == false
+        )
+        guard nextLayout != layout else { return }
+        layout = nextLayout
+
+        dateLabel.isHidden = !nextLayout.showsDate
+        sizeLabel.isHidden = !nextLayout.showsSize
+        let labels = [originLabel!, dateLabel!, sizeLabel!].filter { !$0.isHidden }
+        for label in labels {
+            label.numberOfLines = nextLayout.stacked ? 0 : 1
+            label.lineBreakMode = nextLayout.stacked ? .byWordWrapping : .byTruncatingTail
+        }
+        dateLabel.textAlignment = nextLayout.stacked ? .natural : .center
+        sizeLabel.textAlignment = nextLayout.stacked ? .natural : .right
+
+        NSLayoutConstraint.deactivate(labelConstraints)
+        if nextLayout.stacked {
+            labelConstraints = labels.flatMap { [
+                $0.leadingAnchor.constraint(equalTo: leadingAnchor),
+                $0.trailingAnchor.constraint(equalTo: trailingAnchor)
+            ] }
+            labelConstraints += zip(labels, labels.dropFirst()).map { previous, label in
+                label.topAnchor.constraint(equalTo: previous.bottomAnchor, constant: 2)
+            }
+            labelConstraints.append(labels.last!.bottomAnchor.constraint(equalTo: bottomAnchor))
+        } else {
+            labelConstraints = [
+                originLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
+                originLabel.bottomAnchor.constraint(equalTo: bottomAnchor),
+                originLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor)
+            ]
+            for label in labels.dropFirst() {
+                labelConstraints.append(label.centerYAnchor.constraint(equalTo: originLabel.centerYAnchor))
+            }
+            if nextLayout.showsDate {
+                labelConstraints += [
+                    dateLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+                    dateLabel.leadingAnchor.constraint(greaterThanOrEqualTo: originLabel.trailingAnchor, constant: 15),
+                    dateLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor)
+                ]
+            }
+            if nextLayout.showsSize {
+                let precedingLabel = nextLayout.showsDate ? dateLabel! : originLabel!
+                labelConstraints += [
+                    sizeLabel.leadingAnchor.constraint(
+                        greaterThanOrEqualTo: precedingLabel.trailingAnchor,
+                        constant: nextLayout.showsDate ? 5 : 15
+                    ),
+                    sizeLabel.trailingAnchor.constraint(equalTo: trailingAnchor)
+                ]
+            }
+        }
+        labelConstraints.append(originLabel.topAnchor.constraint(equalTo: topAnchor))
+        NSLayoutConstraint.activate(labelConstraints)
+    }
+}
+
 /// A thumbnail request belongs to one configuration of a reused file-list row.
 final class FileThumbnailImageView: UIImageView {
     private static let iconConfiguration = UIImage.SymbolConfiguration(pointSize: 24, weight: .regular)
@@ -78,6 +193,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         tableView.addSubview(refreshControl!)
         tableView.alwaysBounceVertical = true
         tableView.separatorStyle = .none
+        tableView.contentInsetAdjustmentBehavior = .never
         self.refreshControl?.addTarget(self, action: #selector(refreshFiles), for: UIControl.Event.valueChanged)
         
         // Listen to search bar events
@@ -119,8 +235,8 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         configureForCoreDataReadyAppearance()
     }
 
-    override func viewIsAppearing(_ animated: Bool) {
-        super.viewIsAppearing(animated)
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
         if #available(iOS 26.0, *), let tabs = tabBarController,
            sortControlsTabBarConstraint?.isActive != true, view.isDescendant(of: tabs.view) {
             let constraint = sortByControl.bottomAnchor.constraint(
@@ -231,23 +347,8 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
                 fileLabel.textColor = theme.primaryContentColor()
             }
         }
-        if let originLabel = cell.viewWithTag(200) as? UILabel {
-            originLabel.text = file.displayOrigin()
-            originLabel.textColor = textColor
-        }
-        if let dateLabel = cell.viewWithTag(201) as? UILabel {
-            dateLabel.text = file.date?.timeAgoDisplay()
-            dateLabel.textColor = textColor
-        }
-        if let sizeLabel = cell.viewWithTag(202) as? UILabel {
-            var displaySize = file.displaySize()
-            let textLength = displaySize.count
-            if textLength < 10 {
-                displaySize = String(repeating: " ", count: 10 - textLength) + displaySize
-            }
-            sizeLabel.text = displaySize
-            sizeLabel.textColor = textColor
-        }
+        let metadata = cell.viewWithTag(FileMetadataView.viewTag) as? FileMetadataView
+        metadata?.configure(for: file, color: textColor)
         if let imageView = cell.viewWithTag(50) as? FileThumbnailImageView {
             imageView.configure(for: file, client: octoprintClient, tint: textColor)
         }

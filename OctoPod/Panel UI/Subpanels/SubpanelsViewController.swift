@@ -6,7 +6,6 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
     lazy var octoprintClient: OctoPrintClient = (UIApplication.shared.delegate as! AppDelegate).octoprintClient
 
     @IBOutlet weak var pageControl: UIPageControl!
-    private var pageControlTabBarConstraint: NSLayoutConstraint?
     
     // The UIPageViewController
     private var pageContainer: UIPageViewController!
@@ -17,17 +16,6 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
     private var currentIndex: Int = 0
     
     var subpanelsVCDelegate: SubpanelsVCDelegate?
-
-    override func viewIsAppearing(_ animated: Bool) {
-        super.viewIsAppearing(animated)
-        if #available(iOS 26.0, *), let tabBarController,
-           pageControlTabBarConstraint?.isActive != true, view.isDescendant(of: tabBarController.view) {
-            let constraint = pageControl.bottomAnchor.constraint(
-                lessThanOrEqualTo: tabBarController.contentLayoutGuide.bottomAnchor, constant: -5)
-            constraint.isActive = true
-            pageControlTabBarConstraint = constraint
-        }
-    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -43,6 +31,7 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
 
         // Add it to the view
         let pageView = pageContainer.view!
+        pageView.clipsToBounds = true
         pageView.translatesAutoresizingMaskIntoConstraints = false
         view.insertSubview(pageView, belowSubview: pageControl)
         NSLayoutConstraint.activate([

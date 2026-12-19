@@ -80,7 +80,7 @@
 "Cancel" = "Zrušit";
 
 /* Siri suggested phrase */
-"Cancel current print job" = "Cancel current print job on %@";
+"Cancel current print job" = "Zrušit tisk na tiskárně %@";
 
 /* https://github.com/paukstelis/Octoprint-Cancelobject */
 "Cancel Objects" = "Zrušit Objekty";
@@ -161,13 +161,13 @@
 "Cool down heated chamber" = "Zchladit vyhřívanou komoru";
 
 /* Siri suggested phrase */
-"Cool down printer" = "Cool down printer";
+"Cool down printer" = "Zchladit tiskárnu";
 
 /* Siri suggested phrase */
-"Cool down printer bed" = "Cool down printer bed %@";
+"Cool down printer bed" = "Zchladit podložku tiskárny %@";
 
 /* Siri suggested phrase */
-"Cool down printer extruder" = "Cool down printer extruder %@";
+"Cool down printer extruder" = "Zchladit trysku tiskárny %@";
 
 /* Connection to server failed */
 "Could not connect to the server" = "Nelze se připojit k serveru";
@@ -536,7 +536,7 @@
 "Pause" = "Pozastavit";
 
 /* Siri suggested phrase */
-"Pause current print job" = "Pause current print job on %@";
+"Pause current print job" = "Pozastavit tisk na tiskárně %@";
 
 /* (No Comment) */
 "Pause Job" = "Pozastavit";
@@ -605,7 +605,7 @@
 "Recreate printer in OctoEverywhere and OctoPod" = "Znovu vytvořit tiskárnu v OctoEverywhere a OctoPodu";
 
 /* Siri suggested phrase */
-"Remaining time current print job" = "Time left on %@";
+"Remaining time current print job" = "Zbývající čas tisku na tiskárně %@";
 
 /* No comment provided by engineer. */
 "Reminders" = "Připomínky";
@@ -620,7 +620,7 @@
 "Restart" = "Restartovat";
 
 /* Siri suggested phrase */
-"Restart current print job" = "Restart current print job on %@";
+"Restart current print job" = "Spustit tisk znovu na tiskárně %@";
 
 /* (No Comment) */
 "Restart Job" = "Restartovat";
@@ -632,7 +632,7 @@
 "Resume" = "Obnovit";
 
 /* Siri suggested phrase */
-"Resume current print job" = "Resume current print job on %@";
+"Resume current print job" = "Pokračovat v tisku na tiskárně %@";
 
 /* (No Comment) */
 "Resume Job" = "Pokračovat";
@@ -793,10 +793,10 @@
 "Warm up heated chamber" = "Nahřát vyhřívanou komoru";
 
 /* Siri suggested phrase */
-"Warm up printer bed" = "Warm up printer bed %@";
+"Warm up printer bed" = "Předehřát podložku tiskárny %@";
 
 /* Siri suggested phrase */
-"Warm up printer extruder" = "Warm up printer extruder %@";
+"Warm up printer extruder" = "Předehřát trysku tiskárny %@";
 
 /* (No Comment) */
 "Warning" = "Varování";

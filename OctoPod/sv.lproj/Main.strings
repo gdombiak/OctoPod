@@ -791,7 +791,7 @@
 "pzg-aD-Irm.text" = "Offset";
 
 /* Class = "UIButton"; normalTitle = "Retract"; ObjectID = "Q2b-xf-a3O"; */
-"Q2b-xf-a3O.normalTitle" = "Retract";
+"Q2b-xf-a3O.normalTitle" = "Dra tillbaka";
 
 /* Class = "UILabel"; text = "Pinch to zoom"; ObjectID = "q4H-Sg-7Zd"; */
 "q4H-Sg-7Zd.text" = "Nyp för att zooma";
@@ -1100,7 +1100,7 @@
 "WKI-cg-0j7.text" = "SAKNAS";
 
 /* Class = "UIButton"; normalTitle = "Extrude"; ObjectID = "wnO-2K-s2I"; */
-"wnO-2K-s2I.normalTitle" = "Extrude";
+"wnO-2K-s2I.normalTitle" = "Extrudera";
 
 /* Class = "UIButton"; normalTitle = "URL Button"; ObjectID = "x8L-G5-sTU"; */
 "x8L-G5-sTU.normalTitle" = "Webbadressknapp";

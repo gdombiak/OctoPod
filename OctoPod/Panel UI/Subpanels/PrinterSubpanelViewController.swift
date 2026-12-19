@@ -107,6 +107,7 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
     private var enclosureInputs: Array<EnclosureInputData> = []
 
     private var tool0ActualLabelIsVisibile = true
+    private var temperatureTipAvailable = false
     
     override var showsSectionCards: Bool { true }
 
@@ -178,6 +179,11 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         checkTempLabelVisibility()
         
         getEnclosureInputsFromPrinter()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        showTemperatureTipIfVisible()
     }
     
     override func viewWillDisappear(_ animated: Bool) {
@@ -325,6 +331,16 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
         checkTempLabelVisibility()
+    }
+
+    override func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate {
+            showTemperatureTipIfVisible()
+        }
+    }
+
+    override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        showTemperatureTipIfVisible()
     }
     
     // MARK: - OctoPrintPluginsDelegate
@@ -567,6 +583,7 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
             }
             
             if let disconnected = event.closedOrError {
+                self.temperatureTipAvailable = !disconnected
                 self.bedSetTempButton.isEnabled = !disconnected
                 self.tool0SetTempButton.isEnabled = !disconnected
                 if disconnected {
@@ -576,9 +593,6 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
                     self.tool3SetTempButton.isEnabled = false
                     self.tool4SetTempButton.isEnabled = false
                 }
-
-                self.presentToolTip(tooltipKey: PrinterSubpanelViewController.TOOLTIP_TEMP_BED, segueIdentifier: "bed_tooltip", button: self.bedSetTempButton)
-                self.presentToolTip(tooltipKey: PrinterSubpanelViewController.TOOLTIP_TEMP_TOOL, segueIdentifier: "tool0_tooltip", button: self.tool0SetTempButton)
             }
             
             if reloadTable && self.view.window != nil {
@@ -586,6 +600,7 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
                 self.tableView.reloadData()
                 self.checkTempLabelVisibility()
             }
+            self.showTemperatureTipIfVisible()
         }
     }
     
@@ -889,17 +904,36 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         }
     }
     
-    fileprivate func presentToolTip(tooltipKey: String, segueIdentifier: String, button: UIButton) {
-        let tooltipShown = UserDefaults.standard.bool(forKey: tooltipKey)
-        let viewShown = view.window != nil
-        if viewShown && button.isEnabled && !tooltipShown && self.presentedViewController == nil {
-            UserDefaults.standard.set(true, forKey: tooltipKey)
-            self.performSegue(withIdentifier: segueIdentifier, sender: self)
+    private func showTemperatureTipIfVisible() {
+        guard temperatureTipAvailable, let window = viewIfLoaded?.window,
+              let navigation = navigationController,
+              let panel = navigation.topViewController as? PanelViewController,
+              panel.subpanelsView.isHidden == false,
+              let current = panel.subpanelsViewController?.currentSubpanelViewController() as? PrinterSubpanelViewController,
+              current === self,
+              navigation.tabBarController?.selectedViewController === navigation,
+              navigation.tabBarController?.presentedViewController == nil,
+              navigation.presentedViewController == nil, panel.presentedViewController == nil,
+              presentedViewController == nil, !tableView.isDragging, !tableView.isDecelerating else { return }
+
+        let viewport = tableView.bounds.inset(by: tableView.adjustedContentInset)
+        let tips: [(key: String, segue: String, button: UIButton)] = [
+            (Self.TOOLTIP_TEMP_BED, "bed_tooltip", bedSetTempButton),
+            (Self.TOOLTIP_TEMP_TOOL, "tool0_tooltip", tool0SetTempButton)
+        ]
+        for tip in tips {
+            guard !UserDefaults.standard.bool(forKey: tip.key),
+                  tip.button.isEnabled, !tip.button.isHidden, tip.button.window === window,
+                  viewport.contains(tip.button.convert(tip.button.bounds, to: tableView)) else { continue }
+            UserDefaults.standard.set(true, forKey: tip.key)
+            performSegue(withIdentifier: tip.segue, sender: self)
+            return
         }
     }
     
     fileprivate func clearValues() {
         DispatchQueue.main.async {
+            self.temperatureTipAvailable = false
             self.printerStatusLabel.text = NSLocalizedString("Offline", comment: "Printer is Offline")
             
             self.printingFileLabel.text = ""

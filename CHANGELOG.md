@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.0.0 (Unreleased)
+
+**Improvements**
+
+- Refresh the iPhone and iPad interface across Panel, Move, Terminal, Files, and Settings with updated icons, controls, and themes.
+- Show native OctoPrint G-code thumbnails and make the camera and Panel page indicators tappable.
+- Improve Dynamic Type layouts for printer setup, reminders, temperature presets, and other Panel controls.
+- Complete translations for the refreshed interface and update printer, print, and Siri labels.
+
+**Fixed bugs**
+
+- Keep Move and Panel controls reachable in short windows and above the floating tab bar. Keep Files scrolling clear of its sort controls.
+- Wait until the temperature controls are visible before showing their first-run tips.
+- Keep file upload progress visible until the transfer finishes and start uploads after the document picker closes.
+- Handle disconnected Timelapse requests and recognize successful deletions.
+- Validate layer numbers, prevent duplicate layer notifications, and keep plugin update prompts attached to the selected printer.
+
 ## 3.37 (2026-11-29)
 
 [Full Changelog](https://github.com/gdombiak/OctoPod/compare/3.36...9d14b9e0aea4a82cfc018a8799998f2b7e187ae2)
