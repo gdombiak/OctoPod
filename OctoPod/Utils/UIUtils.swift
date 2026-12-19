@@ -60,6 +60,25 @@ class UIUtils {
         (max(bounds.width, bounds.height), min(bounds.width, bounds.height))
     }
 
+    /// Give camera controls a usable scroll area in short windows while preserving
+    /// the preferred camera height when both fit.
+    static func reserveCameraControlsHeight(_ controls: UIView, in view: UIView) {
+        let safeArea = view.safeAreaLayoutGuide
+        let minimum = UILayoutGuide()
+        view.addLayoutGuide(minimum)
+
+        let preferredHeight = minimum.heightAnchor.constraint(equalToConstant: 220)
+        preferredHeight.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            minimum.topAnchor.constraint(equalTo: safeArea.topAnchor),
+            minimum.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
+            minimum.widthAnchor.constraint(equalToConstant: 0),
+            minimum.heightAnchor.constraint(lessThanOrEqualTo: safeArea.heightAnchor, multiplier: 0.65),
+            preferredHeight,
+            controls.heightAnchor.constraint(greaterThanOrEqualTo: minimum.heightAnchor)
+        ])
+    }
+
     /// Camera container heights for the Panel and Move camera panes.
     ///
     /// Known iPhone and iPad sizes keep their hand-tuned tuples. Unknown iPhones

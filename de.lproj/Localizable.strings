@@ -826,7 +826,7 @@
 "Speed value" = "Geschwindigkeit";
 "Default" = "Standard";
 "Custom" = "Benutzerdefiniert";
-"Proceed" = "Anwenden";
+"Proceed" = "Fortfahren";
 "Upload to OctoPrint" = "Zu OctoPrint hochladen";
 "Upload to SD Card (root)" = "Auf SD-Karte hochladen (Stammordner)";
 

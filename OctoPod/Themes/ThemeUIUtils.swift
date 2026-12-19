@@ -564,3 +564,22 @@ class ThemeUIUtils {
         refreshControl.attributedTitle = NSAttributedString(string: NSLocalizedString("Pull down to refresh", comment: ""), attributes: [.foregroundColor : textLabelColor])
     }
 }
+
+final class AccessibilityStackView: UIStackView {
+    override func awakeFromNib() {
+        super.awakeFromNib()
+        updateAxis()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        updateAxis()
+    }
+
+    private func updateAxis() {
+        let accessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        axis = accessibilitySize ? .vertical : .horizontal
+        alignment = accessibilitySize ? .fill : .firstBaseline
+        spacing = accessibilitySize ? 2 : 8
+    }
+}

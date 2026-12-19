@@ -826,7 +826,7 @@
 "Speed value" = "Значение скорости";
 "Default" = "Исходная";
 "Custom" = "Заданная";
-"Proceed" = "Установить";
+"Proceed" = "Продолжить";
 "Upload to OctoPrint" = "Загрузить в OctoPrint";
 "Upload to SD Card (root)" = "Загрузить в корень SD-карты";
 

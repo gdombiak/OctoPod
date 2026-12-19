@@ -838,8 +838,8 @@
 
 /* Printer request diagnostics */
 "The request was redirected to a different HTTP method, so its outcome is unknown." = "La requête a été redirigée et la méthode HTTP a changé. Le résultat est inconnu.";
-"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "OctoPrint n’a pas renvoyé l’état d’OctoLight. L’état de l’éclairage a peut-être changé.";
-"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "La commande d’éclairage a été redirigée et la méthode HTTP a changé. L’état de l’éclairage a peut-être changé. Utilisez l’URL de destination de l’imprimante.";
+"OctoPrint did not return an OctoLight status. Whether the light changed is unknown." = "OctoPrint n’a pas renvoyé l’état d’OctoLight. Impossible de savoir si l’état de l’éclairage a changé.";
+"The light command was redirected to a different HTTP method. Whether the light changed is unknown. Use the printer's final URL." = "La commande d’éclairage a été redirigée et la méthode HTTP a changé. Impossible de savoir si l’état de l’éclairage a changé. Utilisez l’URL de destination de l’imprimante.";
 
 /* Saved data recovery */
 "OctoPod could not open its saved data. Your saved data was not deleted. Please restart the app or check device storage and access settings." = "OctoPod n’a pas pu ouvrir ses données enregistrées. Elles n’ont pas été supprimées. Relancez l’app ou vérifiez l’espace de stockage et les autorisations.";

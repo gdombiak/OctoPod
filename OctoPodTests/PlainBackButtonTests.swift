@@ -38,7 +38,8 @@ final class PlainBackButtonTests: XCTestCase {
         XCTAssertTrue(ThemeUIUtils.isPlainBackControlProtected(button))
 
         let chevronOnly = NavigationController.plainBackControl(title: nil, tint: tint, traits: .current)
-        XCTAssertEqual(chevronOnly.accessibilityLabel, "Back")
+        XCTAssertEqual(chevronOnly.accessibilityLabel,
+                       NSLocalizedString("Back", bundle: Bundle(for: NavigationController.self), comment: ""))
         XCTAssertNil(chevronOnly.configuration?.title)
         XCTAssertEqual(chevronOnly.configuration?.image?.renderingMode, .alwaysOriginal)
     }

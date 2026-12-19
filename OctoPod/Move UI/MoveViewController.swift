@@ -17,6 +17,8 @@ class MoveViewController: UIViewController, OctoPrintClientDelegate, OctoPrintSe
     var cameral16_9HeightConstraintLandscape: CGFloat! = 330
     
     @IBOutlet weak var cameraHeightConstraint: NSLayoutConstraint!
+    @IBOutlet private weak var controlsContainer: UIView!
+    private var controlsTabBarConstraint: NSLayoutConstraint?
     
     // Gestures to switch between printers
     var swipeLeftGestureRecognizer : UISwipeGestureRecognizer!
@@ -29,6 +31,11 @@ class MoveViewController: UIViewController, OctoPrintClientDelegate, OctoPrintSe
 
         // Keep track of children controllers
         trackChildrenControllers()        
+
+        UIUtils.reserveCameraControlsHeight(controlsContainer, in: view)
+        if let controls = children.first(where: { $0 is MoveSubViewController }) as? MoveSubViewController {
+            setContentScrollView(controls.tableView, for: .bottom)
+        }
 
         // Listen to event when first image gets loaded so we can adjust UI based on aspect ratio of image
         camerasViewController?.embeddedCameraDelegate = self
@@ -91,6 +98,18 @@ class MoveViewController: UIViewController, OctoPrintClientDelegate, OctoPrintSe
     override func viewDidAppear(_ animated: Bool) {
         // Now that cameraVC has appeared, we can configure it to display print status info
         camerasViewController?.displayPrintStatus(enabled: true)
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        if #available(iOS 26.0, *), let tabs = tabBarController,
+           controlsTabBarConstraint?.isActive != true, view.isDescendant(of: tabs.view) {
+            let constraint = controlsContainer.bottomAnchor.constraint(
+                lessThanOrEqualTo: tabs.contentLayoutGuide.bottomAnchor, constant: -5
+            )
+            constraint.isActive = true
+            controlsTabBarConstraint = constraint
+        }
     }
     
     override func viewWillDisappear(_ animated: Bool) {

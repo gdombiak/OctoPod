@@ -473,6 +473,157 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(field.frame.minY, terminal.view.safeAreaLayoutGuide.layoutFrame.minY)
     }
 
+    func testMoveKeepsAUsableScrollViewportInLandscape() throws {
+        let (tabs, move) = try findTabController(MoveViewController.self)
+        host(tabs, size: CGSize(width: 874, height: 360))
+        let controls = try XCTUnwrap(move.children.compactMap { $0 as? MoveSubViewController }.first)
+        let table = try XCTUnwrap(controls.tableView)
+        let viewport = table.convert(table.bounds, to: tabs.view)
+        XCTAssertGreaterThan(viewport.height, 100)
+        if #available(iOS 26.0, *) {
+            XCTAssertLessThanOrEqual(viewport.maxY, tabs.contentLayoutGuide.layoutFrame.maxY - 4.5)
+        }
+        XCTAssertTrue(table.isScrollEnabled)
+    }
+
+    func testPanelAndMoveKeepTheirPreferredCameraHeightInPhonePortrait() throws {
+        let (panelTabs, panel) = try findTabController(PanelViewController.self)
+        let (moveTabs, move) = try findTabController(MoveViewController.self)
+        let portraitSize = CGSize(width: 402, height: 874)
+        host(panelTabs, size: portraitSize)
+        host(moveTabs, size: portraitSize)
+
+        let preferredHeight: CGFloat = 302
+        for (tabs, heightConstraint) in [(panelTabs, panel.cameraHeightConstraint), (moveTabs, move.cameraHeightConstraint)] {
+            let heightConstraint = try XCTUnwrap(heightConstraint)
+            let camera = try XCTUnwrap(heightConstraint.firstItem as? UIView)
+            heightConstraint.constant = preferredHeight
+            tabs.view.layoutIfNeeded()
+            XCTAssertEqual(camera.bounds.height, preferredHeight, accuracy: 0.5)
+        }
+    }
+
+    func testFilesKeepLastRowAndAccessibilityMetadataVisible() throws {
+        let (tabs, files) = try findTabController(FilesTreeViewController.self)
+        host(tabs, size: CGSize(width: 375, height: 667))
+        applyContentSizeCategory(.accessibilityExtraExtraExtraLarge, to: files)
+        let file = PrintFile()
+        file.type = "machinecode"
+        file.display = "A long print filename that needs to wrap.gcode"
+        file.origin = "local"
+        file.date = Date(timeIntervalSinceNow: -604_800)
+        file.size = 5_000_000
+        files.files = Array(repeating: file, count: 3)
+
+        let table = try XCTUnwrap(files.tableView)
+        let lastRow = IndexPath(row: files.files.count - 1, section: 0)
+        table.reloadData()
+        table.layoutIfNeeded()
+        table.scrollToRow(at: lastRow, at: .bottom, animated: false)
+        table.layoutIfNeeded()
+
+        let cell = try XCTUnwrap(table.cellForRow(at: lastRow))
+        let title = try XCTUnwrap(cell.viewWithTag(100) as? UILabel)
+        let origin = try XCTUnwrap(cell.viewWithTag(200) as? UILabel)
+        let size = try XCTUnwrap(cell.viewWithTag(202) as? UILabel)
+        XCTAssertGreaterThan(title.bounds.height, title.font.lineHeight)
+        XCTAssertGreaterThan(size.frame.minY, origin.frame.maxY)
+        let viewport = table.convert(table.bounds, to: files.view)
+        let row = table.convert(table.rectForRow(at: lastRow), to: files.view)
+        XCTAssertLessThanOrEqual(row.maxY, viewport.maxY + 0.5)
+        XCTAssertLessThan(viewport.maxY, files.sortByControl.frame.minY)
+    }
+
+    func testFileMetadataKeepsItsSpacingWhenRowsAreReconfigured() throws {
+        let (tabs, files) = try findTabController(FilesTreeViewController.self)
+        let file = PrintFile()
+        file.type = "machinecode"
+        file.display = "PETG mount_funnel_swivel.gcode"
+        file.origin = "local"
+        file.date = Date(timeIntervalSinceNow: -47_779_200)
+        file.size = 2_900_000
+        let folder = PrintFile()
+        folder.type = "folder"
+        folder.display = "Print files"
+        folder.children = [file]
+        let subfolder = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
+        subfolder.folder = folder
+        subfolder.filesTreeVC = files
+
+        let width: CGFloat = 375
+        host(tabs, size: CGSize(width: width, height: 667))
+        files.files = [file]
+        host(subfolder, size: CGSize(width: width, height: 667))
+        let row = IndexPath(row: 0, section: 0)
+        for candidate in [files.tableView, subfolder.tableView] {
+            let table = try XCTUnwrap(candidate)
+            table.reloadData()
+            table.layoutIfNeeded()
+            let cell = try XCTUnwrap(table.cellForRow(at: row))
+            let metadata = try XCTUnwrap(cell.viewWithTag(FileMetadataView.viewTag) as? FileMetadataView)
+            let origin = try XCTUnwrap(metadata.viewWithTag(200) as? UILabel)
+            let date = try XCTUnwrap(metadata.viewWithTag(201) as? UILabel)
+            let size = try XCTUnwrap(metadata.viewWithTag(202) as? UILabel)
+            let uploadDate = file.date
+            let metadataWidth = metadata.bounds.width
+            let sizingHost = UIViewController()
+            // Give the reused metadata view an independent fitting height for each configuration.
+            metadata.removeFromSuperview()
+            metadata.translatesAutoresizingMaskIntoConstraints = true
+            sizingHost.view.addSubview(metadata)
+            host(sizingHost, size: CGSize(width: width, height: 667))
+
+            // Reconfigure the same view so missing metadata cannot leave stale layout behind.
+            for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge, .extraExtraExtraLarge] {
+                if #available(iOS 17.0, *) {
+                    metadata.traitOverrides.preferredContentSizeCategory = category
+                    metadata.updateTraitsIfNeeded()
+                } else {
+                    applyContentSizeCategory(category, to: sizingHost)
+                    sizingHost.view.layoutIfNeeded()
+                }
+                XCTAssertEqual(metadata.traitCollection.preferredContentSizeCategory, category)
+                for (upload, bytes) in [(uploadDate, 2_900_000), (uploadDate, 153_000_000), (uploadDate, nil),
+                                       (nil, 2_900_000), (nil, nil), (uploadDate, 2_900_000)] as [(Date?, Int?)] {
+                    file.date = upload
+                    file.size = bytes
+                    metadata.configure(for: file, color: .label)
+                    let fittingSize = metadata.systemLayoutSizeFitting(
+                        CGSize(width: metadataWidth, height: UIView.layoutFittingCompressedSize.height),
+                        withHorizontalFittingPriority: .required,
+                        verticalFittingPriority: .fittingSizeLevel
+                    )
+                    metadata.frame = CGRect(origin: .zero, size: fittingSize)
+                    metadata.setNeedsLayout()
+                    metadata.layoutIfNeeded()
+                    XCTAssertEqual(date.isHidden, upload == nil)
+                    XCTAssertEqual(size.isHidden, bytes == nil)
+                    if !category.isAccessibilityCategory {
+                        if upload != nil {
+                            XCTAssertEqual(date.frame.midX, metadata.bounds.midX, accuracy: 0.5)
+                        }
+                        if bytes != nil {
+                            XCTAssertEqual(size.frame.maxX, metadata.bounds.maxX, accuracy: 0.5)
+                        }
+                    }
+                    let visibleLabels = [origin, date, size].filter { !$0.isHidden }
+                    for label in visibleLabels {
+                        XCTAssertFalse(label.frame.isEmpty, "\(category.rawValue): \(label.text ?? ""), \(label.frame), fitting size \(fittingSize)")
+                        XCTAssertTrue(metadata.bounds.insetBy(dx: -0.5, dy: -0.5).contains(label.frame))
+                    }
+                    for (previous, label) in zip(visibleLabels, visibleLabels.dropFirst()) {
+                        if category.isAccessibilityCategory {
+                            XCTAssertGreaterThanOrEqual(label.frame.minY, previous.frame.maxY + 1.5)
+                        } else {
+                            XCTAssertEqual(label.frame.midY, origin.frame.midY, accuracy: 0.5)
+                            XCTAssertGreaterThanOrEqual(label.frame.minX, previous.frame.maxX + 4.5)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     func testSectionCardAndSelectionStayInsideHorizontalSafeArea() throws {
         let controller = ProgrammaticDynamicTypeTableController(style: .grouped, headerTitle: nil, footerTitle: nil)
         controller.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 47, bottom: 0, right: 31)

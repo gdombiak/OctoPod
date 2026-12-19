@@ -896,7 +896,7 @@
 "RZc-hr-pTu.placeholder" = "Commande";
 
 /* Class = "UIButton"; normalTitle = "Dismiss"; ObjectID = "S0f-uX-rYI"; */
-"S0f-uX-rYI.normalTitle" = "Ignorer";
+"S0f-uX-rYI.normalTitle" = "Fermer";
 
 /* Class = "UITableViewSection"; headerTitle = "Complications Content"; ObjectID = "S1e-nz-awE"; */
 "S1e-nz-awE.headerTitle" = "Contenu Complications";

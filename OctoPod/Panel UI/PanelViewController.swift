@@ -38,6 +38,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     var camerasViewController: CamerasViewController?
     var subpanelsViewController: SubpanelsViewController?
     @IBOutlet weak var subpanelsView: UIView!
+    private var subpanelsTabBarConstraint: NSLayoutConstraint?
     
     var screenHeight: CGFloat!
     var imageAspectRatio16_9: Bool = false
@@ -69,6 +70,8 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
 
         // Keep track of children controllers
         trackChildrenControllers()
+
+        UIUtils.reserveCameraControlsHeight(subpanelsView, in: view)
         
         // Add a gesture recognizer to camera view so we can handle taps
         camerasViewController?.embeddedCameraTappedCallback = {(CameraEmbeddedViewController) in
@@ -185,6 +188,18 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         coreDataAppearanceSetupActive = false
     }
     
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        if #available(iOS 26.0, *), let tabs = tabBarController,
+           subpanelsTabBarConstraint?.isActive != true, view.isDescendant(of: tabs.view) {
+            let constraint = subpanelsView.bottomAnchor.constraint(
+                lessThanOrEqualTo: tabs.contentLayoutGuide.bottomAnchor, constant: -5
+            )
+            constraint.isActive = true
+            subpanelsTabBarConstraint = constraint
+        }
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         panelHasAppeared = true
@@ -1138,9 +1153,9 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
             // Show camera grid button only if printer has many cameras
             cameraGridButton.isHidden = !showCameraGridButton()
             // Switch constraints priority. Height matters again. Bottom constraint no longer matters
-            cameraHeightConstraint.priority = UILayoutPriority(rawValue: 999)      // Activate height of camera view
+            cameraHeightConstraint.priority = UILayoutPriority(rawValue: 998)       // Restore preferred camera height
             cameraToSubpanelConstraint.priority = UILayoutPriority(rawValue: 999)  // Activate relationship to subpanel
-            cameraToBottomConstraint.priority = UILayoutPriority(rawValue: 998)    // Ignore distance to bottom of screen
+            cameraToBottomConstraint.priority = UILayoutPriority(rawValue: 997)     // Ignore distance to bottom of screen
             updateFullscreenInterfaceOrientationSupport()
             // Flip orientation if needed
             if let orientation = uiOrientationBeforeFullScreen {

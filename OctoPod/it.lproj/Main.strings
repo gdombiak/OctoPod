@@ -254,7 +254,7 @@
 "Bld-AB-rzW.text" = "Subtitle";
 
 /* Class = "UILabel"; text = "Print Completion"; ObjectID = "blG-5R-gJE"; */
-"blG-5R-gJE.text" = "Stima completam.";
+"blG-5R-gJE.text" = "Fine prevista";
 
 /* Class = "UINavigationItem"; title = "Timelapse"; ObjectID = "blh-CP-v5H"; */
 "blh-CP-v5H.title" = "Timelapse";
@@ -1085,7 +1085,7 @@
 "Wcu-9D-QXt.text" = "Label";
 
 /* Class = "UILabel"; text = "Print Completion"; ObjectID = "weI-5t-9zz"; */
-"weI-5t-9zz.text" = "Stima completam.";
+"weI-5t-9zz.text" = "Fine prevista";
 
 /* Class = "UILabel"; text = "Confirm to pause"; ObjectID = "wff-HF-WSb"; */
 "wff-HF-WSb.text" = "Conferma per sospendere";

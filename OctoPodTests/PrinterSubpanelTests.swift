@@ -145,8 +145,9 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         if #available(iOS 26.0, *) {
             window.layoutIfNeeded()
             let control = try XCTUnwrap(subpanels.pageControl)
+            let viewport = try XCTUnwrap(panel.subpanelsView)
             let original = try XCTUnwrap(tabs.view.constraints.first {
-                $0.firstItem === control && $0.secondItem === tabs.contentLayoutGuide
+                $0.firstItem === viewport && $0.secondItem === tabs.contentLayoutGuide
             })
             // UIKit can remove the shared constraint when the Panel leaves the tab hierarchy.
             tabs.selectedIndex = 4
@@ -154,10 +155,12 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
             tabs.selectedIndex = 0
             window.layoutIfNeeded()
             XCTAssertTrue(tabs.view.constraints.contains {
-                $0.isActive && $0.firstItem === control && $0.secondItem === tabs.contentLayoutGuide
+                $0.isActive && $0.firstItem === viewport && $0.secondItem === tabs.contentLayoutGuide
             })
             let controlFrame = control.convert(control.bounds, to: tabs.view)
-            XCTAssertLessThanOrEqual(controlFrame.maxY, tabs.contentLayoutGuide.layoutFrame.maxY - 4.5)
+            let viewportFrame = viewport.convert(viewport.bounds, to: tabs.view)
+            XCTAssertLessThanOrEqual(controlFrame.maxY, viewportFrame.maxY + 0.5)
+            XCTAssertLessThanOrEqual(viewportFrame.maxY, tabs.contentLayoutGuide.layoutFrame.maxY - 4.5)
         }
         let main = try XCTUnwrap(subpanels.currentSubpanelViewController() as? PrinterSubpanelViewController)
         main.printerManager = printerManager
