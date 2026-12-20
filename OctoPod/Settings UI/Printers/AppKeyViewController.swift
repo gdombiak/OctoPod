@@ -76,28 +76,7 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
     }
     
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        section == 0 ? connectionHeaderHeight(in: tableView) : UITableView.automaticDimension
-    }
-
-    override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
-        super.tableView(tableView, willDisplayHeaderView: view, forSection: section)
-        if section == 0 { wrapConnectionHeader(view) }
-        // Remove old button from re-used header
-        if let lastView = view.subviews.last, lastView.isKind(of: UIButton.self) {
-            lastView.removeFromSuperview()
-        }
-
-        if (section == 2) {
-            let button = UIButton(type: .system)
-            button.setImage(UIImage(named: "Help"), for: .normal)
-            button.addTarget(self, action: #selector(openSafariOnCloudflareSetup), for: .touchUpInside)
-            view.addSubview(button)
-
-            // Place button on far right margin of header
-            button.translatesAutoresizingMaskIntoConstraints = false // use autolayout constraints instead
-            button.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor).isActive = true
-            button.bottomAnchor.constraint(equalTo: view.layoutMarginsGuide.bottomAnchor).isActive = true
-        }
+        sectionHeaderHeight(in: tableView, section: section)
     }
 
     // MARK: - Navigation

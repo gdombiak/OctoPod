@@ -330,7 +330,8 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         for section in 0..<detailsTable.numberOfSections {
             XCTAssertNil(printerDetails.tableView(detailsTable, titleForFooterInSection: section))
             if section > 0 {
-                XCTAssertEqual(detailsTable.rectForHeader(inSection: section).height, detailsTable.sectionHeaderHeight, accuracy: 0.5)
+                let expected = printerDetails.sectionHeaderHeight(in: detailsTable, section: section)
+                XCTAssertEqual(detailsTable.rectForHeader(inSection: section).height, expected, accuracy: 0.5)
             }
             XCTAssertEqual(detailsTable.rectForFooter(inSection: section).height, 18, accuracy: 0.5)
         }
@@ -342,11 +343,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
         XCTAssertTrue(printerDetails.traitCollection.preferredContentSizeCategory.isAccessibilityCategory)
         for section in 0..<detailsTable.numberOfSections {
-            let title = try XCTUnwrap(printerDetails.tableView(detailsTable, titleForHeaderInSection: section))
-            let expected = try XCTUnwrap(SettingsDynamicTypeLayout.height(
-                for: title,
-                width: detailsTable.bounds.width,
-                style: .footnote))
+            let expected = printerDetails.sectionHeaderHeight(in: detailsTable, section: section)
             let actual = detailsTable.rectForHeader(inSection: section).height
             XCTAssertGreaterThan(actual, 18)
             XCTAssertEqual(actual, expected, accuracy: 0.5)
@@ -396,7 +393,10 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
                 table.layoutIfNeeded()
 
                 let header = try XCTUnwrap(table.headerView(forSection: 0))
-                let label = try XCTUnwrap(header.textLabel)
+                let visibleLabel = header.contentView.subviews.compactMap { $0 as? UILabel }.first { !$0.isHidden && $0.text?.isEmpty == false }
+                let label = try XCTUnwrap(visibleLabel ?? header.textLabel)
+                let settingsHeaderFont = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: form.traitCollection)
+                XCTAssertEqual(label.font.pointSize, settingsHeaderFont.pointSize, accuracy: 0.1, category.rawValue)
                 let displayedTitle = try XCTUnwrap(label.text)
                 let storyboardTitle = try XCTUnwrap(form.tableView(table, titleForHeaderInSection: 0))
                 if Locale.preferredLanguages.first?.hasPrefix("lt") == true {
@@ -414,6 +414,40 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(label.bounds.height + 0.5, fittedTitle.height, category.rawValue)
             }
             navigation.popViewController(animated: false)
+        }
+    }
+
+    func testPrinterFormsExposeHeaderAndHelpAsSeparateAccessibilityElements() throws {
+        let details = try instantiateStoryboardViewController("PrinterDetailsViewController", as: PrinterDetailsViewController.self)
+        let appKey = try instantiateStoryboardViewController("AppKeyViewController", as: AppKeyViewController.self)
+        let missingLabel = "Missing Cloudflare help label"
+        let helpLabel = Bundle.main.localizedString(forKey: "Cloudflare Zero Trust setup help", value: missingLabel, table: nil)
+        XCTAssertNotEqual(helpLabel, missingLabel)
+
+        for form in [details as BasePrinterDetailsViewController, appKey] {
+            let navigation = UINavigationController(rootViewController: form)
+            host(navigation, size: CGSize(width: 375, height: 667))
+            let table = try XCTUnwrap(form.tableView)
+            for size in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+                applyContentSizeCategory(size, to: form)
+                table.reloadData()
+                table.scrollToRow(at: IndexPath(row: 0, section: 2), at: .middle, animated: false)
+                table.layoutIfNeeded()
+
+                let header = try XCTUnwrap(table.headerView(forSection: 2))
+                let elements = try XCTUnwrap(header.accessibilityElements)
+                XCTAssertFalse(header.isAccessibilityElement)
+                XCTAssertEqual(elements.count, 2)
+                let title = try XCTUnwrap(elements.first as? UILabel)
+                let help = try XCTUnwrap(elements.last as? UIButton)
+                XCTAssertTrue(title.isAccessibilityElement)
+                XCTAssertTrue(title.accessibilityTraits.contains(.header))
+                XCTAssertTrue(help.isAccessibilityElement)
+                XCTAssertTrue(help.accessibilityTraits.contains(.button))
+                XCTAssertEqual(help.accessibilityLabel, helpLabel)
+                let actions = help.actions(forTarget: form, forControlEvent: .touchUpInside)
+                XCTAssertEqual(actions, [NSStringFromSelector(#selector(BasePrinterDetailsViewController.openSafariOnCloudflareSetup))])
+            }
         }
     }
 

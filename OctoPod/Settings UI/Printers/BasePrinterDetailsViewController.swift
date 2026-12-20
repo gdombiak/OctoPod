@@ -12,17 +12,111 @@ class BasePrinterDetailsViewController: ThemedStaticUITableViewController {
     
     var newPrinterPosition: Int16!  // Will have a value only when adding a new printer
 
-    func connectionHeaderHeight(in tableView: UITableView) -> CGFloat {
-        SettingsDynamicTypeLayout.height(
-            for: self.tableView(tableView, titleForHeaderInSection: 0),
-            width: tableView.bounds.width, style: .footnote
-        ) ?? UITableView.automaticDimension
-    }
-
-    func wrapConnectionHeader(_ view: UIView) {
-        guard let label = (view as? UITableViewHeaderFooterView)?.textLabel else { return }
+    /// Size a titled printer-setup header to its wrapped text. Grouped headers
+    /// otherwise stay on one line and clip titles such as HTTP-godkjenning.
+    func sectionHeaderHeight(in tableView: UITableView, section: Int) -> CGFloat {
+        guard let title = displayedHeaderTitle(self.tableView(tableView, titleForHeaderInSection: section)),
+              !title.isEmpty,
+              tableView.bounds.width > 1 else {
+            return section == 0 ? UITableView.automaticDimension : tableView.sectionHeaderHeight
+        }
+        let label = UILabel()
         label.numberOfLines = 0
         label.lineBreakMode = .byWordWrapping
+        label.font = printerHeaderFont()
+        label.text = title
+        let textHeight = ceil(label.sizeThatFits(
+            CGSize(width: printerHeaderLabelWidth(in: tableView, section: section), height: .greatestFiniteMagnitude)
+        ).height)
+        let helpHeight = section == additionalHeadersSection ? printerHeaderHelpSize.height : 0
+        let insets = printerHeaderInsets(for: section)
+        return max(textHeight, helpHeight) + insets.top + insets.bottom
+    }
+
+    override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        guard let title = displayedHeaderTitle(self.tableView(tableView, titleForHeaderInSection: section)),
+              !title.isEmpty else {
+            return nil
+        }
+        let header = UITableViewHeaderFooterView()
+        header.textLabel?.isHidden = true
+        header.detailTextLabel?.isHidden = true
+        header.isAccessibilityElement = false
+        let label = UILabel()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.text = title
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+        label.font = printerHeaderFont()
+        label.textColor = Theme.currentTheme().tableHeaderFooterTextColor()
+        label.isAccessibilityElement = true
+        label.accessibilityTraits.insert(.header)
+        header.contentView.addSubview(label)
+        var accessibilityElements: [UIView] = [label]
+
+        let insets = printerHeaderInsets(for: section)
+        var constraints = [
+            label.leadingAnchor.constraint(equalTo: header.contentView.layoutMarginsGuide.leadingAnchor),
+            label.topAnchor.constraint(equalTo: header.contentView.topAnchor, constant: insets.top),
+            label.bottomAnchor.constraint(equalTo: header.contentView.bottomAnchor, constant: -insets.bottom)
+        ]
+        if section == additionalHeadersSection {
+            let button = UIButton(type: .system)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.setImage(UIImage(named: "Help"), for: .normal)
+            button.isAccessibilityElement = true
+            button.accessibilityLabel = NSLocalizedString("Cloudflare Zero Trust setup help", comment: "VoiceOver label for the Help button next to Additional Headers")
+            button.accessibilityTraits.insert(.button)
+            button.addTarget(self, action: #selector(openSafariOnCloudflareSetup), for: .touchUpInside)
+            header.contentView.addSubview(button)
+            accessibilityElements.append(button)
+            constraints += [
+                button.trailingAnchor.constraint(equalTo: header.contentView.layoutMarginsGuide.trailingAnchor),
+                button.centerYAnchor.constraint(equalTo: header.contentView.centerYAnchor),
+                label.trailingAnchor.constraint(equalTo: button.leadingAnchor, constant: -printerHeaderHelpSpacing)
+            ]
+        } else {
+            constraints.append(label.trailingAnchor.constraint(equalTo: header.contentView.layoutMarginsGuide.trailingAnchor))
+        }
+        NSLayoutConstraint.activate(constraints)
+        header.accessibilityElements = accessibilityElements
+        return header
+    }
+
+    private var additionalHeadersSection: Int { 2 }
+    private var printerHeaderHelpSpacing: CGFloat { 8 }
+    private var printerHeaderHelpSize: CGSize { UIImage(named: "Help")?.size ?? CGSize(width: 24, height: 24) }
+
+    private func printerHeaderInsets(for section: Int) -> (top: CGFloat, bottom: CGFloat) {
+        // Preserve the grouped Settings inset above the first section.
+        section == 0 ? (22, 6) : (4, 4)
+    }
+
+    private func displayedHeaderTitle(_ title: String?) -> String? {
+        title?.uppercased(with: Locale.current)
+    }
+
+    private func printerHeaderFont() -> UIFont {
+        UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            tableView.reloadData()
+        }
+    }
+
+    /// Width the wrapping header label actually gets, after margins and the Help button.
+    private func printerHeaderLabelWidth(in tableView: UITableView, section: Int) -> CGFloat {
+        let margins = tableView.directionalLayoutMargins
+        let leading = margins.leading > 0 ? margins.leading : 16
+        let trailing = margins.trailing > 0 ? margins.trailing : 16
+        var width = tableView.bounds.width - leading - trailing
+        if section == additionalHeadersSection {
+            width -= printerHeaderHelpSize.width + printerHeaderHelpSpacing
+        }
+        return max(width, 40)
     }
     
     func createPrinter(connectionType: PrinterConnectionType, name: String, hostname: String, apiKey: String, username: String?, password: String?, headers: String?, position: Int16, includeInDashboard: Bool, showCamera: Bool) {
