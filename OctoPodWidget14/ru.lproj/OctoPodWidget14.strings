@@ -1,5 +1,5 @@
 /* (No Comment) */
-"0S62mn" = "Printer Name";
+"0S62mn" = "Название принтера";
 
 /* (No Comment) */
 "9eyZ4N" = "false";
@@ -8,7 +8,7 @@
 "58usLm" = "Принтер 1";
 
 /* (No Comment) */
-"a8igcM" = "Select Printer";
+"a8igcM" = "Выбрать принтер";
 
 /* (No Comment) */
 "ah6f7u" = "Темная";
@@ -20,7 +20,7 @@
 "aV41ZJ" = "Принтер 4";
 
 /* (No Comment) */
-"B1OXyb" = "Printer Name";
+"B1OXyb" = "Название принтера";
 
 /* (No Comment) */
 "c53Z1c" = "Тема";
@@ -32,19 +32,19 @@
 "cQFZl2" = "Принтер 2";
 
 /* (No Comment) */
-"E6nibW" = "Widget Configuration";
+"E6nibW" = "Настройка виджета";
 
 /* (No Comment) */
-"errkUp" = "Username";
+"errkUp" = "Имя пользователя";
 
 /* (No Comment) */
-"GioA53" = "Api Key";
+"GioA53" = "Ключ API";
 
 /* (No Comment) */
-"gpCwrM" = "Widget Configuration";
+"gpCwrM" = "Настройка виджета";
 
 /* (No Comment) */
-"grfLTZ" = "Camera Orientation";
+"grfLTZ" = "Ориентация камеры";
 
 /* (No Comment) */
 "Gs9ttO" = "Светлая";
@@ -53,22 +53,22 @@
 "IHvqBt" = "Принтер 3";
 
 /* (No Comment) */
-"IWWISx" = "Widget Printer";
+"IWWISx" = "Принтер виджета";
 
 /* (No Comment) */
-"jORyUD" = "Widget Camera";
+"jORyUD" = "Камера виджета";
 
 /* (No Comment) */
 "JrlfVP" = "Принтер";
 
 /* (No Comment) */
-"k5QFXb" = "Name";
+"k5QFXb" = "Имя";
 
 /* (No Comment) */
-"KRElKI" = "Camera URL";
+"KRElKI" = "URL камеры";
 
 /* (No Comment) */
-"lZYSm5" = "Name";
+"lZYSm5" = "Имя";
 
 /* (No Comment) */
 "Mgaxsj" = "Тема";
@@ -80,7 +80,7 @@
 "O3EQKr" = "Url";
 
 /* (No Comment) */
-"owVY6J" = "Hostname";
+"owVY6J" = "Имя хоста";
 
 /* (No Comment) */
 "PGiusi" = "Заголовки";
@@ -89,83 +89,95 @@
 "RAswNt" = "Неизвестно";
 
 /* (No Comment) */
-"rgdtBN-ah6f7u" = "There are ${count} options matching ‘Dark’.";
+"rgdtBN-ah6f7u" = "Совпадений для «Темная»: ${count}.";
 
 /* (No Comment) */
-"rgdtBN-CpDQAE" = "There are ${count} options matching ‘System’.";
+"rgdtBN-CpDQAE" = "Совпадений для «Системная»: ${count}.";
 
 /* (No Comment) */
-"rgdtBN-Gs9ttO" = "There are ${count} options matching ‘Light’.";
+"rgdtBN-Gs9ttO" = "Совпадений для «Светлая»: ${count}.";
 
 /* (No Comment) */
-"rgdtBN-RAswNt" = "There are ${count} options matching ‘Unknown’.";
+"rgdtBN-RAswNt" = "Совпадений для «Неизвестно»: ${count}.";
 
 /* (No Comment) */
-"rgdtBN-yymMQg" = "There are ${count} options matching ‘Default’.";
+"rgdtBN-yymMQg" = "Совпадений для «Исходная»: ${count}.";
 
 /* (No Comment) */
 "RZDKSJ" = "Камера";
 
 /* (No Comment) */
-"S2nCmZ-ah6f7u" = "Just to confirm, you wanted ‘Dark’?";
+"S2nCmZ-ah6f7u" = "Подтвердите: вы имели в виду «Темная»?";
 
 /* (No Comment) */
-"S2nCmZ-CpDQAE" = "Just to confirm, you wanted ‘System’?";
+"S2nCmZ-CpDQAE" = "Подтвердите: вы имели в виду «Системная»?";
 
 /* (No Comment) */
-"S2nCmZ-Gs9ttO" = "Just to confirm, you wanted ‘Light’?";
+"S2nCmZ-Gs9ttO" = "Подтвердите: вы имели в виду «Светлая»?";
 
 /* (No Comment) */
-"S2nCmZ-RAswNt" = "Just to confirm, you wanted ‘Unknown’?";
+"S2nCmZ-RAswNt" = "Подтвердите: вы имели в виду «Неизвестно»?";
 
 /* (No Comment) */
-"S2nCmZ-yymMQg" = "Just to confirm, you wanted ‘Default’?";
+"S2nCmZ-yymMQg" = "Подтвердите: вы имели в виду «Исходная»?";
 
 /* (No Comment) */
-"SHDh7z" = "Password";
+"SHDh7z" = "Пароль";
 
 /* (No Comment) */
-"tQN4nr" = "Printer Name";
+"tQN4nr" = "Название принтера";
 
 /* (No Comment) */
-"trmH9n-ah6f7u" = "There are ${count} options matching ‘Dark’.";
+"trmH9n-ah6f7u" = "Совпадений для «Темная»: ${count}.";
 
 /* (No Comment) */
-"trmH9n-CpDQAE" = "There are ${count} options matching ‘System’.";
+"trmH9n-CpDQAE" = "Совпадений для «Системная»: ${count}.";
 
 /* (No Comment) */
-"trmH9n-Gs9ttO" = "There are ${count} options matching ‘Light’.";
+"trmH9n-Gs9ttO" = "Совпадений для «Светлая»: ${count}.";
 
 /* (No Comment) */
-"trmH9n-RAswNt" = "There are ${count} options matching ‘Unknown’.";
+"trmH9n-RAswNt" = "Совпадений для «Неизвестно»: ${count}.";
 
 /* (No Comment) */
-"trmH9n-yymMQg" = "There are ${count} options matching ‘Default’.";
+"trmH9n-yymMQg" = "Совпадений для «Исходная»: ${count}.";
 
 /* (No Comment) */
-"vCz6ng-ah6f7u" = "Just to confirm, you wanted ‘Dark’?";
+"vCz6ng-ah6f7u" = "Подтвердите: вы имели в виду «Темная»?";
 
 /* (No Comment) */
-"vCz6ng-CpDQAE" = "Just to confirm, you wanted ‘System’?";
+"vCz6ng-CpDQAE" = "Подтвердите: вы имели в виду «Системная»?";
 
 /* (No Comment) */
-"vCz6ng-Gs9ttO" = "Just to confirm, you wanted ‘Light’?";
+"vCz6ng-Gs9ttO" = "Подтвердите: вы имели в виду «Светлая»?";
 
 /* (No Comment) */
-"vCz6ng-RAswNt" = "Just to confirm, you wanted ‘Unknown’?";
+"vCz6ng-RAswNt" = "Подтвердите: вы имели в виду «Неизвестно»?";
 
 /* (No Comment) */
-"vCz6ng-yymMQg" = "Just to confirm, you wanted ‘Default’?";
+"vCz6ng-yymMQg" = "Подтвердите: вы имели в виду «Исходная»?";
 
 /* (No Comment) */
-"xaNGuB" = "Printer Name";
+"xaNGuB" = "Название принтера";
 
 /* (No Comment) */
 "xmeFlp" = "true";
 
 /* (No Comment) */
-"YJQXqa" = "Printer Name";
+"YJQXqa" = "Название принтера";
 
 /* (No Comment) */
 "yymMQg" = "Исходная";
 
+
+/* (No Comment) */
+"9L8C08" = "Подтвердите: вы имели в виду «${camera}»?";
+
+/* (No Comment) */
+"T9WSS8" = "Совпадений для «${printer}»: ${count}.";
+
+/* (No Comment) */
+"qInAGv" = "Совпадений для «${camera}»: ${count}.";
+
+/* (No Comment) */
+"tnE43G" = "Подтвердите: вы имели в виду «${printer}»?";

@@ -641,13 +641,13 @@
 "Retrieving printers information" = "Récupération des informations";
 
 /* Execute Command */
-"Run" = "Run";
+"Run" = "Exécuter";
 
 /* gcode name */
 "Save Settings" = "Enregistrer réglages";
 
 /* Origin is SD Card */
-"SD Card" = "SD Card";
+"SD Card" = "Carte SD";
 
 /* (No Comment) */
 "seconds ago" = "Il y a %d secondes";

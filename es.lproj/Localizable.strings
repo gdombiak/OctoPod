@@ -584,7 +584,7 @@
 "Printer is not connected to OctoEverywhere" = "La impresora no está conectada a OctoEverywhere";
 
 /* No comment provided by engineer. */
-"Printer Name (e.g. MK3)" = "Nombre Impresora (e.g. MK3)";
+"Printer Name (e.g. MK3)" = "Nombre de la impresora (p. ej., MK3)";
 
 /* (No Comment) */
 "Printer not operational" = "Impresora no operativa";

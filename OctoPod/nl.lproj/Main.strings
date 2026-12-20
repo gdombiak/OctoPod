@@ -44,7 +44,7 @@
 "3hn-5x-4xy.text" = "Foutmelding";
 
 /* Class = "UILabel"; text = "Flow rate"; ObjectID = "3IG-Y9-Ofi"; */
-"3IG-Y9-Ofi.text" = "Flow rate";
+"3IG-Y9-Ofi.text" = "Flow";
 
 /* Class = "UITableViewSection"; headerTitle = "Language"; ObjectID = "3JO-XH-cf3"; */
 "3JO-XH-cf3.headerTitle" = "Taal";
@@ -188,7 +188,7 @@
 "512-pk-AIB.text" = "Apparaten";
 
 /* Class = "UIButton"; normalTitle = "Scan API Key"; ObjectID = "a0P-GP-CQD"; */
-"a0P-GP-CQD.normalTitle" = "API Sleutel Scannen";
+"a0P-GP-CQD.normalTitle" = "API-sleutel scannen";
 
 /* Class = "UILabel"; text = "/"; ObjectID = "a12-vD-JUc"; */
 "a12-vD-JUc.text" = "/";
@@ -203,13 +203,13 @@
 "aaG-XM-gnj.normalTitle" = "Stel standaardopdrachten opnieuw in";
 
 /* Class = "UITextField"; placeholder = "Printer Name (e.g. MK3)"; ObjectID = "ABP-C8-pwj"; */
-"ABP-C8-pwj.placeholder" = "Printer Naam (b.v. MK3)";
+"ABP-C8-pwj.placeholder" = "Printernaam (b.v. MK3)";
 
 /* Class = "UIButton"; normalTitle = "Clear Palette 2"; ObjectID = "AcH-TF-NmP"; */
 "AcH-TF-NmP.normalTitle" = "Leeg Palette 2";
 
 /* Class = "UITextField"; placeholder = "Printer Name (e.g. MK3)"; ObjectID = "aFa-Qd-yIr"; */
-"aFa-Qd-yIr.placeholder" = "Printer Naam (b.v. MK3)";
+"aFa-Qd-yIr.placeholder" = "Printernaam (b.v. MK3)";
 
 /* Class = "UIButton"; normalTitle = "Suppress temp"; ObjectID = "AfS-HP-WTR"; */
 "AfS-HP-WTR.normalTitle" = "Onderdruk temperatuur";
@@ -296,7 +296,7 @@
 "CNq-uw-hM5.text" = "Subtitle";
 
 /* Class = "UITextField"; placeholder = "API Key"; ObjectID = "cQd-kb-e8D"; */
-"cQd-kb-e8D.placeholder" = "API Sleutel";
+"cQd-kb-e8D.placeholder" = "API-sleutel";
 
 /* Class = "UIButton"; normalTitle = "Print"; ObjectID = "Crn-wa-FLw"; */
 "Crn-wa-FLw.normalTitle" = "Afdrukken";
@@ -308,7 +308,7 @@
 "cYc-2L-RG7.headerTitle" = "HTTP Authentificatie";
 
 /* Class = "UINavigationItem"; title = "Cameras"; ObjectID = "cYo-7v-8Bn"; */
-"cYo-7v-8Bn.title" = "Cameras";
+"cYo-7v-8Bn.title" = "Camera's";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "daK-38-bWh"; */
 "daK-38-bWh.text" = "Label";
@@ -326,7 +326,7 @@
 "DUc-ra-F2o.title" = "Bestanden";
 
 /* Class = "UITableViewController"; title = "Application Key"; ObjectID = "dY2-wB-5s1"; */
-"dY2-wB-5s1.title" = "Applicatie Sleutel";
+"dY2-wB-5s1.title" = "Applicatiesleutel";
 
 /* Class = "UILabel"; text = "Max"; ObjectID = "dZG-uJ-BYF"; */
 "dZG-uJ-BYF.text" = "Max";
@@ -404,13 +404,13 @@
 "fNE-Hh-S8R.text" = "Label";
 
 /* Class = "UITextField"; placeholder = "API Key or Application Key"; ObjectID = "foG-IV-lL7"; */
-"foG-IV-lL7.placeholder" = "API Sleutel of Applicatie Sleutel";
+"foG-IV-lL7.placeholder" = "API-sleutel of applicatiesleutel";
 
 /* Class = "UITableViewSection"; headerTitle = "Temp Chart"; ObjectID = "GAt-su-C1i"; */
 "GAt-su-C1i.headerTitle" = "Temperatuur grafiek";
 
 /* Class = "UITextField"; placeholder = "API Key or Application Key"; ObjectID = "gBx-FC-XkE"; */
-"gBx-FC-XkE.placeholder" = "API Sleutel of Applicatie Sleutel";
+"gBx-FC-XkE.placeholder" = "API-sleutel of applicatiesleutel";
 
 /* Class = "UITableViewSection"; headerTitle = "Connection"; ObjectID = "gCt-Vk-Fgt"; */
 "gCt-Vk-Fgt.headerTitle" = "Verbinding";
@@ -566,7 +566,7 @@
 "jxG-8a-4b3.text" = "Stop en herstart de app om de nieuwe instellingen toe te passen";
 
 /* Class = "UILabel"; text = "OctoPrint - Global API Key"; ObjectID = "jxN-GW-tlu"; */
-"jxN-GW-tlu.text" = "OctoPrint - Globale API Sleutel";
+"jxN-GW-tlu.text" = "OctoPrint - Globale API-sleutel";
 
 /* Class = "UITableViewController"; title = "OctoEverywhere"; ObjectID = "JXO-le-4sU"; */
 "JXO-le-4sU.title" = "OctoEverywhere";
@@ -605,7 +605,7 @@
 "kPW-if-FGO.text" = "Status";
 
 /* Class = "UITextField"; placeholder = "Printer Name (e.g. MK3)"; ObjectID = "kWs-55-35e"; */
-"kWs-55-35e.placeholder" = "Printer Naam (b.v. MK3)";
+"kWs-55-35e.placeholder" = "Printernaam (b.v. MK3)";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "Kz7-Zj-MW0"; */
 "Kz7-Zj-MW0.text" = "Label";
@@ -803,7 +803,7 @@
 "QCe-zo-Ncw.title" = "QR code";
 
 /* Class = "UILabel"; text = "OctoPrint - Application Key"; ObjectID = "qdv-m8-Jgb"; */
-"qdv-m8-Jgb.text" = "OctoPrint - Applicatie Sleutel";
+"qdv-m8-Jgb.text" = "OctoPrint - Applicatiesleutel";
 
 /* Class = "UILabel"; text = "Print Time"; ObjectID = "Qfz-1j-Keo"; */
 "Qfz-1j-Keo.text" = "Print Tijd";
@@ -878,10 +878,10 @@
 "rNU-J7-i3n.text" = "Label";
 
 /* Class = "UITextField"; placeholder = "Printer Name (e.g. MK3)"; ObjectID = "rob-ry-eO0"; */
-"rob-ry-eO0.placeholder" = "Printer Naam (b.v. MK3)";
+"rob-ry-eO0.placeholder" = "Printernaam (b.v. MK3)";
 
 /* Class = "UITableViewController"; title = "Printer Details"; ObjectID = "RQs-UQ-7OZ"; */
-"RQs-UQ-7OZ.title" = "Printer Details";
+"RQs-UQ-7OZ.title" = "Printerdetails";
 
 /* Class = "UILabel"; text = "About 10m"; ObjectID = "rU9-EM-Hqq"; */
 "rU9-EM-Hqq.text" = "ongeveer 10m";
@@ -905,7 +905,7 @@
 "S2I-HR-qgE.text" = "/";
 
 /* Class = "UINavigationItem"; title = "Application Key"; ObjectID = "saA-I3-RLW"; */
-"saA-I3-RLW.title" = "Applicatie Sleutel";
+"saA-I3-RLW.title" = "Applicatiesleutel";
 
 /* Class = "UILabel"; text = "/"; ObjectID = "SAw-xr-VmY"; */
 "SAw-xr-VmY.text" = "/";
@@ -971,7 +971,7 @@
 "tgj-tb-vD5.text" = "Label";
 
 /* Class = "UIButton"; normalTitle = "Scan"; ObjectID = "tif-GP-Mj3"; */
-"tif-GP-Mj3.normalTitle" = "Scan";
+"tif-GP-Mj3.normalTitle" = "Scannen";
 
 /* Class = "UILabel"; text = "60.0 C"; ObjectID = "TJK-lR-D1v"; */
 "TJK-lR-D1v.text" = "60.0 C";
@@ -1136,7 +1136,7 @@
 "xsQ-V9-zzo.text" = "Ping";
 
 /* Class = "UINavigationItem"; title = "Printer Details"; ObjectID = "xvl-wE-Mht"; */
-"xvl-wE-Mht.title" = "Printer Details";
+"xvl-wE-Mht.title" = "Printerdetails";
 
 /* Class = "UIButton"; normalTitle = "Print"; ObjectID = "XYJ-kw-HRu"; */
 "XYJ-kw-HRu.normalTitle" = "Afdrukken";

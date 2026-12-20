@@ -1,5 +1,5 @@
 /* (No Comment) */
-"0S62mn" = "Printer Name";
+"0S62mn" = "Název tiskárny";
 
 /* (No Comment) */
 "9eyZ4N" = "false";
@@ -8,7 +8,7 @@
 "58usLm" = "Tiskárna 1";
 
 /* (No Comment) */
-"a8igcM" = "Select Printer";
+"a8igcM" = "Vybrat tiskárnu";
 
 /* (No Comment) */
 "ah6f7u" = "Tmavé";
@@ -20,7 +20,7 @@
 "aV41ZJ" = "Tiskárna 4";
 
 /* (No Comment) */
-"B1OXyb" = "Printer Name";
+"B1OXyb" = "Název tiskárny";
 
 /* (No Comment) */
 "c53Z1c" = "Téma";
@@ -32,19 +32,19 @@
 "cQFZl2" = "Tiskárna 2";
 
 /* (No Comment) */
-"E6nibW" = "Widget Configuration";
+"E6nibW" = "Nastavení widgetu";
 
 /* (No Comment) */
-"errkUp" = "Username";
+"errkUp" = "Uživatelské jméno";
 
 /* (No Comment) */
-"GioA53" = "Api Key";
+"GioA53" = "API klíč";
 
 /* (No Comment) */
-"gpCwrM" = "Widget Configuration";
+"gpCwrM" = "Nastavení widgetu";
 
 /* (No Comment) */
-"grfLTZ" = "Camera Orientation";
+"grfLTZ" = "Orientace kamery";
 
 /* (No Comment) */
 "Gs9ttO" = "Světlé";
@@ -53,22 +53,22 @@
 "IHvqBt" = "Tiskárna 3";
 
 /* (No Comment) */
-"IWWISx" = "Widget Printer";
+"IWWISx" = "Widget tiskárny";
 
 /* (No Comment) */
-"jORyUD" = "Widget Camera";
+"jORyUD" = "Widget kamery";
 
 /* (No Comment) */
 "JrlfVP" = "Tiskárna";
 
 /* (No Comment) */
-"k5QFXb" = "Name";
+"k5QFXb" = "Název";
 
 /* (No Comment) */
-"KRElKI" = "Camera URL";
+"KRElKI" = "URL kamery";
 
 /* (No Comment) */
-"lZYSm5" = "Name";
+"lZYSm5" = "Název";
 
 /* (No Comment) */
 "Mgaxsj" = "Téma";
@@ -80,7 +80,7 @@
 "O3EQKr" = "Url";
 
 /* (No Comment) */
-"owVY6J" = "Hostname";
+"owVY6J" = "Název hostitele";
 
 /* (No Comment) */
 "PGiusi" = "Hlavičky";
@@ -89,83 +89,95 @@
 "RAswNt" = "Neznámý";
 
 /* (No Comment) */
-"rgdtBN-ah6f7u" = "There are ${count} options matching ‘Dark’.";
+"rgdtBN-ah6f7u" = "Existuje ${count} možností odpovídajících ‚Tmavé‘.";
 
 /* (No Comment) */
-"rgdtBN-CpDQAE" = "There are ${count} options matching ‘System’.";
+"rgdtBN-CpDQAE" = "Existuje ${count} možností odpovídajících ‚Systém‘.";
 
 /* (No Comment) */
-"rgdtBN-Gs9ttO" = "There are ${count} options matching ‘Light’.";
+"rgdtBN-Gs9ttO" = "Existuje ${count} možností odpovídajících ‚Světlé‘.";
 
 /* (No Comment) */
-"rgdtBN-RAswNt" = "There are ${count} options matching ‘Unknown’.";
+"rgdtBN-RAswNt" = "Existuje ${count} možností odpovídajících ‚Neznámý‘.";
 
 /* (No Comment) */
-"rgdtBN-yymMQg" = "There are ${count} options matching ‘Default’.";
+"rgdtBN-yymMQg" = "Existuje ${count} možností odpovídajících ‚Výchozí‘.";
 
 /* (No Comment) */
 "RZDKSJ" = "Kamera";
 
 /* (No Comment) */
-"S2nCmZ-ah6f7u" = "Just to confirm, you wanted ‘Dark’?";
+"S2nCmZ-ah6f7u" = "Jen pro potvrzení, chtěli jste ‚Tmavé‘?";
 
 /* (No Comment) */
-"S2nCmZ-CpDQAE" = "Just to confirm, you wanted ‘System’?";
+"S2nCmZ-CpDQAE" = "Jen pro potvrzení, chtěli jste ‚Systém‘?";
 
 /* (No Comment) */
-"S2nCmZ-Gs9ttO" = "Just to confirm, you wanted ‘Light’?";
+"S2nCmZ-Gs9ttO" = "Jen pro potvrzení, chtěli jste ‚Světlé‘?";
 
 /* (No Comment) */
-"S2nCmZ-RAswNt" = "Just to confirm, you wanted ‘Unknown’?";
+"S2nCmZ-RAswNt" = "Jen pro potvrzení, chtěli jste ‚Neznámý‘?";
 
 /* (No Comment) */
-"S2nCmZ-yymMQg" = "Just to confirm, you wanted ‘Default’?";
+"S2nCmZ-yymMQg" = "Jen pro potvrzení, chtěli jste ‚Výchozí‘?";
 
 /* (No Comment) */
-"SHDh7z" = "Password";
+"SHDh7z" = "Heslo";
 
 /* (No Comment) */
-"tQN4nr" = "Printer Name";
+"tQN4nr" = "Název tiskárny";
 
 /* (No Comment) */
-"trmH9n-ah6f7u" = "There are ${count} options matching ‘Dark’.";
+"trmH9n-ah6f7u" = "Existuje ${count} možností odpovídajících ‚Tmavé‘.";
 
 /* (No Comment) */
-"trmH9n-CpDQAE" = "There are ${count} options matching ‘System’.";
+"trmH9n-CpDQAE" = "Existuje ${count} možností odpovídajících ‚Systém‘.";
 
 /* (No Comment) */
-"trmH9n-Gs9ttO" = "There are ${count} options matching ‘Light’.";
+"trmH9n-Gs9ttO" = "Existuje ${count} možností odpovídajících ‚Světlé‘.";
 
 /* (No Comment) */
-"trmH9n-RAswNt" = "There are ${count} options matching ‘Unknown’.";
+"trmH9n-RAswNt" = "Existuje ${count} možností odpovídajících ‚Neznámý‘.";
 
 /* (No Comment) */
-"trmH9n-yymMQg" = "There are ${count} options matching ‘Default’.";
+"trmH9n-yymMQg" = "Existuje ${count} možností odpovídajících ‚Výchozí‘.";
 
 /* (No Comment) */
-"vCz6ng-ah6f7u" = "Just to confirm, you wanted ‘Dark’?";
+"vCz6ng-ah6f7u" = "Jen pro potvrzení, chtěli jste ‚Tmavé‘?";
 
 /* (No Comment) */
-"vCz6ng-CpDQAE" = "Just to confirm, you wanted ‘System’?";
+"vCz6ng-CpDQAE" = "Jen pro potvrzení, chtěli jste ‚Systém‘?";
 
 /* (No Comment) */
-"vCz6ng-Gs9ttO" = "Just to confirm, you wanted ‘Light’?";
+"vCz6ng-Gs9ttO" = "Jen pro potvrzení, chtěli jste ‚Světlé‘?";
 
 /* (No Comment) */
-"vCz6ng-RAswNt" = "Just to confirm, you wanted ‘Unknown’?";
+"vCz6ng-RAswNt" = "Jen pro potvrzení, chtěli jste ‚Neznámý‘?";
 
 /* (No Comment) */
-"vCz6ng-yymMQg" = "Just to confirm, you wanted ‘Default’?";
+"vCz6ng-yymMQg" = "Jen pro potvrzení, chtěli jste ‚Výchozí‘?";
 
 /* (No Comment) */
-"xaNGuB" = "Printer Name";
+"xaNGuB" = "Název tiskárny";
 
 /* (No Comment) */
 "xmeFlp" = "true";
 
 /* (No Comment) */
-"YJQXqa" = "Printer Name";
+"YJQXqa" = "Název tiskárny";
 
 /* (No Comment) */
 "yymMQg" = "Výchozí";
 
+
+/* (No Comment) */
+"9L8C08" = "Jen pro potvrzení, chtěli jste ‚${camera}‘?";
+
+/* (No Comment) */
+"T9WSS8" = "Existuje ${count} možností odpovídajících ‚${printer}‘.";
+
+/* (No Comment) */
+"qInAGv" = "Existuje ${count} možností odpovídajících ‚${camera}‘.";
+
+/* (No Comment) */
+"tnE43G" = "Jen pro potvrzení, chtěli jste ‚${printer}‘?";

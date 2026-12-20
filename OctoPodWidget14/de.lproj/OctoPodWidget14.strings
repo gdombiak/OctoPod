@@ -1,5 +1,5 @@
 /* (No Comment) */
-"0S62mn" = "Printer Name";
+"0S62mn" = "Druckername";
 
 /* (No Comment) */
 "9eyZ4N" = "false";
@@ -8,7 +8,7 @@
 "58usLm" = "Drucker 1";
 
 /* (No Comment) */
-"a8igcM" = "Select Printer";
+"a8igcM" = "Drucker wählen";
 
 /* (No Comment) */
 "ah6f7u" = "Dunkel";
@@ -20,7 +20,7 @@
 "aV41ZJ" = "Drucker 4";
 
 /* (No Comment) */
-"B1OXyb" = "Printer Name";
+"B1OXyb" = "Druckername";
 
 /* (No Comment) */
 "c53Z1c" = "Benutzeroberfläche";
@@ -32,19 +32,19 @@
 "cQFZl2" = "Drucker 2";
 
 /* (No Comment) */
-"E6nibW" = "Widget Configuration";
+"E6nibW" = "Widget-Konfiguration";
 
 /* (No Comment) */
-"errkUp" = "Username";
+"errkUp" = "Benutzername";
 
 /* (No Comment) */
-"GioA53" = "Api Key";
+"GioA53" = "API-Schlüssel";
 
 /* (No Comment) */
-"gpCwrM" = "Widget Configuration";
+"gpCwrM" = "Widget-Konfiguration";
 
 /* (No Comment) */
-"grfLTZ" = "Camera Orientation";
+"grfLTZ" = "Kameraausrichtung";
 
 /* (No Comment) */
 "Gs9ttO" = "Hell";
@@ -53,10 +53,10 @@
 "IHvqBt" = "Drucker 3";
 
 /* (No Comment) */
-"IWWISx" = "Widget Printer";
+"IWWISx" = "Widget-Drucker";
 
 /* (No Comment) */
-"jORyUD" = "Widget Camera";
+"jORyUD" = "Widget-Kamera";
 
 /* (No Comment) */
 "JrlfVP" = "Drucker";
@@ -65,7 +65,7 @@
 "k5QFXb" = "Name";
 
 /* (No Comment) */
-"KRElKI" = "Camera URL";
+"KRElKI" = "Kamera-URL";
 
 /* (No Comment) */
 "lZYSm5" = "Name";
@@ -89,83 +89,95 @@
 "RAswNt" = "Unbekannt";
 
 /* (No Comment) */
-"rgdtBN-ah6f7u" = "There are ${count} options matching ‘Dark’.";
+"rgdtBN-ah6f7u" = "Es gibt ${count} Optionen für ‚Dunkel‘.";
 
 /* (No Comment) */
-"rgdtBN-CpDQAE" = "There are ${count} options matching ‘System’.";
+"rgdtBN-CpDQAE" = "Es gibt ${count} Optionen für ‚System‘.";
 
 /* (No Comment) */
-"rgdtBN-Gs9ttO" = "There are ${count} options matching ‘Light’.";
+"rgdtBN-Gs9ttO" = "Es gibt ${count} Optionen für ‚Hell‘.";
 
 /* (No Comment) */
-"rgdtBN-RAswNt" = "There are ${count} options matching ‘Unknown’.";
+"rgdtBN-RAswNt" = "Es gibt ${count} Optionen für ‚Unbekannt‘.";
 
 /* (No Comment) */
-"rgdtBN-yymMQg" = "There are ${count} options matching ‘Default’.";
+"rgdtBN-yymMQg" = "Es gibt ${count} Optionen für ‚Standard‘.";
 
 /* (No Comment) */
 "RZDKSJ" = "Kamera";
 
 /* (No Comment) */
-"S2nCmZ-ah6f7u" = "Just to confirm, you wanted ‘Dark’?";
+"S2nCmZ-ah6f7u" = "Zur Bestätigung: Sie wollten ‚Dunkel‘?";
 
 /* (No Comment) */
-"S2nCmZ-CpDQAE" = "Just to confirm, you wanted ‘System’?";
+"S2nCmZ-CpDQAE" = "Zur Bestätigung: Sie wollten ‚System‘?";
 
 /* (No Comment) */
-"S2nCmZ-Gs9ttO" = "Just to confirm, you wanted ‘Light’?";
+"S2nCmZ-Gs9ttO" = "Zur Bestätigung: Sie wollten ‚Hell‘?";
 
 /* (No Comment) */
-"S2nCmZ-RAswNt" = "Just to confirm, you wanted ‘Unknown’?";
+"S2nCmZ-RAswNt" = "Zur Bestätigung: Sie wollten ‚Unbekannt‘?";
 
 /* (No Comment) */
-"S2nCmZ-yymMQg" = "Just to confirm, you wanted ‘Default’?";
+"S2nCmZ-yymMQg" = "Zur Bestätigung: Sie wollten ‚Standard‘?";
 
 /* (No Comment) */
-"SHDh7z" = "Password";
+"SHDh7z" = "Passwort";
 
 /* (No Comment) */
-"tQN4nr" = "Printer Name";
+"tQN4nr" = "Druckername";
 
 /* (No Comment) */
-"trmH9n-ah6f7u" = "There are ${count} options matching ‘Dark’.";
+"trmH9n-ah6f7u" = "Es gibt ${count} Optionen für ‚Dunkel‘.";
 
 /* (No Comment) */
-"trmH9n-CpDQAE" = "There are ${count} options matching ‘System’.";
+"trmH9n-CpDQAE" = "Es gibt ${count} Optionen für ‚System‘.";
 
 /* (No Comment) */
-"trmH9n-Gs9ttO" = "There are ${count} options matching ‘Light’.";
+"trmH9n-Gs9ttO" = "Es gibt ${count} Optionen für ‚Hell‘.";
 
 /* (No Comment) */
-"trmH9n-RAswNt" = "There are ${count} options matching ‘Unknown’.";
+"trmH9n-RAswNt" = "Es gibt ${count} Optionen für ‚Unbekannt‘.";
 
 /* (No Comment) */
-"trmH9n-yymMQg" = "There are ${count} options matching ‘Default’.";
+"trmH9n-yymMQg" = "Es gibt ${count} Optionen für ‚Standard‘.";
 
 /* (No Comment) */
-"vCz6ng-ah6f7u" = "Just to confirm, you wanted ‘Dark’?";
+"vCz6ng-ah6f7u" = "Zur Bestätigung: Sie wollten ‚Dunkel‘?";
 
 /* (No Comment) */
-"vCz6ng-CpDQAE" = "Just to confirm, you wanted ‘System’?";
+"vCz6ng-CpDQAE" = "Zur Bestätigung: Sie wollten ‚System‘?";
 
 /* (No Comment) */
-"vCz6ng-Gs9ttO" = "Just to confirm, you wanted ‘Light’?";
+"vCz6ng-Gs9ttO" = "Zur Bestätigung: Sie wollten ‚Hell‘?";
 
 /* (No Comment) */
-"vCz6ng-RAswNt" = "Just to confirm, you wanted ‘Unknown’?";
+"vCz6ng-RAswNt" = "Zur Bestätigung: Sie wollten ‚Unbekannt‘?";
 
 /* (No Comment) */
-"vCz6ng-yymMQg" = "Just to confirm, you wanted ‘Default’?";
+"vCz6ng-yymMQg" = "Zur Bestätigung: Sie wollten ‚Standard‘?";
 
 /* (No Comment) */
-"xaNGuB" = "Printer Name";
+"xaNGuB" = "Druckername";
 
 /* (No Comment) */
 "xmeFlp" = "true";
 
 /* (No Comment) */
-"YJQXqa" = "Printer Name";
+"YJQXqa" = "Druckername";
 
 /* (No Comment) */
 "yymMQg" = "Standard";
 
+
+/* (No Comment) */
+"9L8C08" = "Zur Bestätigung: Sie wollten ‚${camera}‘?";
+
+/* (No Comment) */
+"T9WSS8" = "Es gibt ${count} Optionen für ‚${printer}‘.";
+
+/* (No Comment) */
+"qInAGv" = "Es gibt ${count} Optionen für ‚${camera}‘.";
+
+/* (No Comment) */
+"tnE43G" = "Zur Bestätigung: Sie wollten ‚${printer}‘?";

@@ -14,7 +14,7 @@
 "1 week ago" = "1 uke siden";
 
 /* No comment provided by engineer. */
-"Account is no longer an OctoEverywhere supporter" = "Paskyra nebėra „OctoEverywhere“ rėmėja";
+"Account is no longer an OctoEverywhere supporter" = "Kontoen er ikke lenger en OctoEverywhere-støttespiller";
 
 /* (No Comment) */
 "Actual Bed" = "Faktisk Skriveflate";
@@ -41,16 +41,16 @@
 "Alert" = "Varsling";
 
 /* No comment provided by engineer. */
-"API Key" = "API raktas";
+"API Key" = "API-nøkkel";
 
 /* No comment provided by engineer. */
-"API Key or Application Key" = "API raktas arba programos raktas";
+"API Key or Application Key" = "API-nøkkel eller applikasjonsnøkkel";
 
 /* No comment provided by engineer. */
-"Application Key not enabled in OctoPrint." = "Programos raktas neįgalintas „OctoPrint“.";
+"Application Key not enabled in OctoPrint." = "Applikasjonsnøkkel er ikke aktivert i OctoPrint.";
 
 /* No comment provided by engineer. */
-"Application Key obtained. Click save to finish." = "Paraiškos raktas gautas. Norėdami baigti, spustelėkite išsaugoti.";
+"Application Key obtained. Click save to finish." = "Applikasjonsnøkkelen er mottatt. Lagre skriveren for å fullføre.";
 
 /* (No Comment) */
 "Apply" = "Bruk";
@@ -104,7 +104,7 @@
 "Command not executed. Script not found" = "Kommandoen ble ikke utført. Skriptet ikke funnet";
 
 /* No comment provided by engineer. */
-"Complete information and click save to finish." = "Užpildykite visą informaciją ir spustelėkite „Išsaugoti“.";
+"Complete information and click save to finish." = "Fyll ut all informasjon og lagre skriveren.";
 
 /* (No Comment) */
 "Confirm" = "Bekreft";
@@ -155,7 +155,7 @@
 "Connection failed" = "Tilkobling feilet";
 
 /* No comment provided by engineer. */
-"Contacting OctoPrint." = "Susisiekite su „OctoPrint“.";
+"Contacting OctoPrint." = "Kontakter OctoPrint.";
 
 /* Siri suggested phrase */
 "Cool down heated chamber" = "Avkjøl det oppvarmede kammeret";
@@ -224,7 +224,7 @@
 "Endstop States" = "Endstop tilstander";
 
 /* No comment provided by engineer. */
-"Error obtaining Application Key." = "Klaida gaunant programos raktą.";
+"Error obtaining Application Key." = "Kunne ikke hente applikasjonsnøkkelen.";
 
 /* Siri suggested phrase */
 "Execute System Command" = "Utfør systemkommando";
@@ -419,7 +419,7 @@
 "Install OctoPod plugin for OctoPrint to receive layer notifications" = "Installer OctoPod -plugin for OctoPrint for å motta lagvarsler";
 
 /* No comment provided by engineer. */
-"Internal OctoEverywhere error" = "Vidinė „OctoEverywhere“ klaida";
+"Internal OctoEverywhere error" = "Intern OctoEverywhere-feil";
 
 /* URL of camera is invalid */
 "Invalid camera URL" = "Ugyldig nettadresse for kamera";
@@ -449,7 +449,7 @@
 "Location no longer valid. Refresh files" = "Plassering er ikke lenger gyldig. Oppdater filene";
 
 /* No comment provided by engineer. */
-"Log into OctoPrint to approve access request." = "Prisijunkite prie „OctoPrint“, kad patvirtintumėte prieigos užklausą.";
+"Log into OctoPrint to approve access request." = "Logg inn på OctoPrint for å godkjenne tilgangsforespørselen.";
 
 /* (No Comment) */
 "minutes ago" = "%d minutter siden";
@@ -512,16 +512,16 @@
 "Obico Is Not Watching" = "Detektivet ser ikke på";
 
 /* Error message from OctoEverywhere */
-"OctoEverywhere: Webcam Limit Exceeded" = "„OctoEverywhere“: viršytas žiniatinklio kameros limitas";
+"OctoEverywhere: Webcam Limit Exceeded" = "OctoEverywhere: Grensen for webkamera er overskredet";
 
 /* No comment provided by engineer. */
-"OctoEverywhere's connection to OctoPrint timed out" = "Baigėsi skirtasis „OctoEverywhere“ ryšio su „OctoPrint“ laikas";
+"OctoEverywhere's connection to OctoPrint timed out" = "Tilkoblingen fra OctoEverywhere til OctoPrint ble tidsavbrutt";
 
 /* English translation for words in Swift files */
 "OctoPrint" = "OctoPrint";
 
 /* No comment provided by engineer. */
-"OctoPrint had an error using Global API Key. Remove and add printer again using 'Application Key' as a workaround" = "OctoPrint hadde en feil ved bruk av Global API Key. Fjern og legg til skriveren igjen ved å bruke 'Application Key' som en løsning";
+"OctoPrint had an error using Global API Key. Remove and add printer again using 'Application Key' as a workaround" = "OctoPrint kunne ikke bruke den globale API-nøkkelen. Fjern skriveren, og legg den til på nytt med en applikasjonsnøkkel.";
 
 /* https://github.com/bastienstefani/OctoRelay */
 "Octorelay" = "Octorelay";
@@ -581,7 +581,7 @@
 "Printer" = "Skriver";
 
 /* No comment provided by engineer. */
-"Printer is not connected to OctoEverywhere" = "Spausdintuvas neprijungtas prie „OctoEverywhere“";
+"Printer is not connected to OctoEverywhere" = "Skriveren er ikke koblet til OctoEverywhere";
 
 /* No comment provided by engineer. */
 "Printer Name (e.g. MK3)" = "Skrivernavn (f.eks. MK3)";
@@ -602,7 +602,7 @@
 "Pull down to refresh" = "Trekk ned for å oppdatere";
 
 /* No comment provided by engineer. */
-"Recreate printer in OctoEverywhere and OctoPod" = "Sukurkite spausdintuvą „OctoEverywhere“ ir „OctoPod“";
+"Recreate printer in OctoEverywhere and OctoPod" = "Opprett skriveren på nytt i OctoEverywhere og OctoPod";
 
 /* Siri suggested phrase */
 "Remaining time current print job" = "Tid igjen på %@";
@@ -611,7 +611,7 @@
 "Reminders" = "Påminnelser";
 
 /* No comment provided by engineer. */
-"Remove old OctoPod app from Apple Watch" = "Pašalinkite seną „OctoPod“ programą iš „Apple Watch“";
+"Remove old OctoPod app from Apple Watch" = "Fjern den gamle OctoPod-appen fra Apple Watch";
 
 /* gcode name */
 "Report Settings" = "Rapportinnstillinger";
@@ -656,7 +656,7 @@
 "Select printer from Obico." = "Velg Skriver fra Obico.";
 
 /* No comment provided by engineer. */
-"Select printer from OctoEverywhere." = "Pasirinkite spausdintuvą iš „OctoEverywhere“.";
+"Select printer from OctoEverywhere." = "Velg skriver fra OctoEverywhere.";
 
 /* DNS resolution failed. Cannot resolve hostname */
 "Server cannot be found" = "Server kunne ikke bli funnet";
@@ -701,7 +701,7 @@
 "System Commands" = "Systemkommandoer";
 
 /* Siri suggested phrase */
-"Take snapshot" = "Padarykite momentinę nuotrauką";
+"Take snapshot" = "Ta øyeblikksbilde";
 
 /* (No Comment) */
 "Target Bed" = "Mål Skriveflate";
@@ -784,7 +784,7 @@
 "Upload failed" = "Opplasting feilet";
 
 /* No comment provided by engineer. */
-"User declined or request timed out." = "Naudotojas atmetė arba užklausos skirtasis laikas baigėsi.";
+"User declined or request timed out." = "Brukeren avslo, eller forespørselen ble tidsavbrutt.";
 
 /* No comment provided by engineer. */
 "Username" = "Brukernavn";

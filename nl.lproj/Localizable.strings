@@ -41,16 +41,16 @@
 "Alert" = "Alert";
 
 /* No comment provided by engineer. */
-"API Key" = "API Sleutel";
+"API Key" = "API-sleutel";
 
 /* No comment provided by engineer. */
-"API Key or Application Key" = "API Sleutel of Applicatie sleutel";
+"API Key or Application Key" = "API-sleutel of applicatiesleutel";
 
 /* No comment provided by engineer. */
-"Application Key not enabled in OctoPrint." = "Applicatie Sleutel niet geactiveerd in OctoPrint";
+"Application Key not enabled in OctoPrint." = "Applicatiesleutel niet geactiveerd in OctoPrint";
 
 /* No comment provided by engineer. */
-"Application Key obtained. Click save to finish." = "Applicatie Sleutel opgehaald. Sla op om af te ronden";
+"Application Key obtained. Click save to finish." = "Applicatiesleutel opgehaald. Sla op om af te ronden";
 
 /* (No Comment) */
 "Apply" = "Toepassen";
@@ -224,7 +224,7 @@
 "Endstop States" = "Stopschakelaars status";
 
 /* No comment provided by engineer. */
-"Error obtaining Application Key." = "Fout bij ophalen Applicatie Sleutel";
+"Error obtaining Application Key." = "Fout bij ophalen applicatiesleutel";
 
 /* Siri suggested phrase */
 "Execute System Command" = "Voer Systeemcommando Uit";
@@ -584,7 +584,7 @@
 "Printer is not connected to OctoEverywhere" = "Printer is niet verbonden met OctoEverywhere";
 
 /* No comment provided by engineer. */
-"Printer Name (e.g. MK3)" = "Printer Naam (b.v. MK3)";
+"Printer Name (e.g. MK3)" = "Printernaam (b.v. MK3)";
 
 /* (No Comment) */
 "Printer not operational" = "Printer niet operationeel";

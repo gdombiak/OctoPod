@@ -182,7 +182,7 @@
 "65F-wx-fM4.normalTitle" = "Button";
 
 /* Class = "UILabel"; text = "About 10m"; ObjectID = "88V-gh-sQd"; */
-"88V-gh-sQd.text" = "Aprox 10m";
+"88V-gh-sQd.text" = "Aprox. 10 min";
 
 /* Class = "UILabel"; text = "Devices"; ObjectID = "512-pk-AIB"; */
 "512-pk-AIB.text" = "Dispositivos";
@@ -203,13 +203,13 @@
 "aaG-XM-gnj.normalTitle" = "Regenerar accesos directos predeterminados";
 
 /* Class = "UITextField"; placeholder = "Printer Name (e.g. MK3)"; ObjectID = "ABP-C8-pwj"; */
-"ABP-C8-pwj.placeholder" = "Nombre impresora (e.g. MK3)";
+"ABP-C8-pwj.placeholder" = "Nombre de la impresora (p. ej., MK3)";
 
 /* Class = "UIButton"; normalTitle = "Clear Palette 2"; ObjectID = "AcH-TF-NmP"; */
 "AcH-TF-NmP.normalTitle" = "Limpiar Palette 2";
 
 /* Class = "UITextField"; placeholder = "Printer Name (e.g. MK3)"; ObjectID = "aFa-Qd-yIr"; */
-"aFa-Qd-yIr.placeholder" = "Nombre impresora (e.g. MK3)";
+"aFa-Qd-yIr.placeholder" = "Nombre de la impresora (p. ej., MK3)";
 
 /* Class = "UIButton"; normalTitle = "Suppress temp"; ObjectID = "AfS-HP-WTR"; */
 "AfS-HP-WTR.normalTitle" = "Suprimir temp";
@@ -605,7 +605,7 @@
 "kPW-if-FGO.text" = "Estado";
 
 /* Class = "UITextField"; placeholder = "Printer Name (e.g. MK3)"; ObjectID = "kWs-55-35e"; */
-"kWs-55-35e.placeholder" = "Nombre Impresora (e.g. MK3)";
+"kWs-55-35e.placeholder" = "Nombre de la impresora (p. ej., MK3)";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "Kz7-Zj-MW0"; */
 "Kz7-Zj-MW0.text" = "Label";
@@ -614,7 +614,7 @@
 "L1Q-WE-63g.text" = "Archivo";
 
 /* Class = "UILabel"; text = "About 10m"; ObjectID = "l5I-fI-OCn"; */
-"l5I-fI-OCn.text" = "About 10m";
+"l5I-fI-OCn.text" = "Aprox. 10 min";
 
 /* Class = "UILabel"; text = " "; ObjectID = "L7b-hh-BO8"; */
 "L7b-hh-BO8.text" = " ";
@@ -698,7 +698,7 @@
 "nMR-mk-HWC.text" = "100";
 
 /* Class = "UILabel"; text = "About 10m"; ObjectID = "NQ5-25-ww1"; */
-"NQ5-25-ww1.text" = "About 10m";
+"NQ5-25-ww1.text" = "Aprox. 10 min";
 
 /* Class = "UILabel"; text = "Sort By"; ObjectID = "Nsg-5W-CuZ"; */
 "Nsg-5W-CuZ.text" = "Orden";
@@ -878,13 +878,13 @@
 "rNU-J7-i3n.text" = "Label";
 
 /* Class = "UITextField"; placeholder = "Printer Name (e.g. MK3)"; ObjectID = "rob-ry-eO0"; */
-"rob-ry-eO0.placeholder" = "Nombre Impresora (e.g. MK3)";
+"rob-ry-eO0.placeholder" = "Nombre de la impresora (p. ej., MK3)";
 
 /* Class = "UITableViewController"; title = "Printer Details"; ObjectID = "RQs-UQ-7OZ"; */
 "RQs-UQ-7OZ.title" = "Detalles impresora";
 
 /* Class = "UILabel"; text = "About 10m"; ObjectID = "rU9-EM-Hqq"; */
-"rU9-EM-Hqq.text" = "About 10m";
+"rU9-EM-Hqq.text" = "Aprox. 10 min";
 
 /* Class = "UILabel"; text = "1hr 25m 13sec"; ObjectID = "rwm-QC-qD1"; */
 "rwm-QC-qD1.text" = "1hr 25m 13sec";
