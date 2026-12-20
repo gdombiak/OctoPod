@@ -8,7 +8,7 @@
 "1dd-tF-khE.text" = "Inkluder i oversikt";
 
 /* Class = "UIButton"; normalTitle = "Request"; ObjectID = "1gP-AF-De1"; */
-"1gP-AF-De1.normalTitle" = "užklausimas";
+"1gP-AF-De1.normalTitle" = "Be om";
 
 /* Class = "UITextView"; text = "Lorem ipsum dolor sit er elit lamet, consectetaur cillium adipisicing pecu, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Nam liber te conscient to factor tum poen legum odioque civiuda."; ObjectID = "1pO-wB-zKj"; */
 "1pO-wB-zKj.text" = "Lorem ipsum dolor sit er elit lamet, consectetaur cillium adipisicing pecu, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Nam liber te conscient to factor tum poen legum odioque civiuda.";
@@ -89,7 +89,7 @@
 "4sv-CS-fGo.title" = "Utseende";
 
 /* Class = "UILabel"; text = "Connect directly by requesting an application key"; ObjectID = "4yc-YH-f8v"; */
-"4yc-YH-f8v.text" = "Prisijunkite tiesiogiai prašydami programos rakto";
+"4yc-YH-f8v.text" = "Be om en applikasjonsnøkkel for å koble til direkte.";
 
 /* Class = "UILabel"; text = "Show Camera"; ObjectID = "5BW-iP-ejE"; */
 "5BW-iP-ejE.text" = "Vis kamera";
@@ -236,7 +236,7 @@
 "AU8-zV-v3w.text" = "OctoPrint";
 
 /* Class = "UIButton"; normalTitle = "Scan QR Code Key"; ObjectID = "azq-J2-MuJ"; */
-"azq-J2-MuJ.normalTitle" = "Nuskaitykite QR kodo raktą";
+"azq-J2-MuJ.normalTitle" = "Skann QR-kodenøkkel";
 
 /* Class = "UIButton"; normalTitle = "Not refreshing"; ObjectID = "b0b-3X-MUJ"; */
 "b0b-3X-MUJ.normalTitle" = "Ikke oppfriskende";
@@ -260,7 +260,7 @@
 "blh-CP-v5H.title" = "Timelapse";
 
 /* Class = "UIButton"; normalTitle = "Scan QR Code Key"; ObjectID = "Bmx-Qj-DZg"; */
-"Bmx-Qj-DZg.normalTitle" = "Nuskaitykite QR kodo raktą";
+"Bmx-Qj-DZg.normalTitle" = "Skann QR-kodenøkkel";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "bNj-cj-oty"; */
 "bNj-cj-oty.text" = "Label";
@@ -326,7 +326,7 @@
 "DUc-ra-F2o.title" = "Filer";
 
 /* Class = "UITableViewController"; title = "Application Key"; ObjectID = "dY2-wB-5s1"; */
-"dY2-wB-5s1.title" = "Programos raktas";
+"dY2-wB-5s1.title" = "Applikasjonsnøkkel";
 
 /* Class = "UILabel"; text = "Max"; ObjectID = "dZG-uJ-BYF"; */
 "dZG-uJ-BYF.text" = "Max";
@@ -404,13 +404,13 @@
 "fNE-Hh-S8R.text" = "Lbael";
 
 /* Class = "UITextField"; placeholder = "API Key or Application Key"; ObjectID = "foG-IV-lL7"; */
-"foG-IV-lL7.placeholder" = "API raktas arba programos raktas";
+"foG-IV-lL7.placeholder" = "API-nøkkel eller applikasjonsnøkkel";
 
 /* Class = "UITableViewSection"; headerTitle = "Temp Chart"; ObjectID = "GAt-su-C1i"; */
 "GAt-su-C1i.headerTitle" = "TEMP DIAGRAM";
 
 /* Class = "UITextField"; placeholder = "API Key or Application Key"; ObjectID = "gBx-FC-XkE"; */
-"gBx-FC-XkE.placeholder" = "API raktas arba programos raktas";
+"gBx-FC-XkE.placeholder" = "API-nøkkel eller applikasjonsnøkkel";
 
 /* Class = "UITableViewSection"; headerTitle = "Connection"; ObjectID = "gCt-Vk-Fgt"; */
 "gCt-Vk-Fgt.headerTitle" = "Tilkobling";
@@ -566,7 +566,7 @@
 "jxG-8a-4b3.text" = "Avslutt og restart app for å ta i bruk";
 
 /* Class = "UILabel"; text = "OctoPrint - Global API Key"; ObjectID = "jxN-GW-tlu"; */
-"jxN-GW-tlu.text" = "„OctoPrint“ - visuotinis API raktas";
+"jxN-GW-tlu.text" = "OctoPrint – global API-nøkkel";
 
 /* Class = "UITableViewController"; title = "OctoEverywhere"; ObjectID = "JXO-le-4sU"; */
 "JXO-le-4sU.title" = "OctoEverywhere";
@@ -803,7 +803,7 @@
 "QCe-zo-Ncw.title" = "QR Code";
 
 /* Class = "UILabel"; text = "OctoPrint - Application Key"; ObjectID = "qdv-m8-Jgb"; */
-"qdv-m8-Jgb.text" = "„OctoPrint“ - programos raktas";
+"qdv-m8-Jgb.text" = "OctoPrint – applikasjonsnøkkel";
 
 /* Class = "UILabel"; text = "Print Time"; ObjectID = "Qfz-1j-Keo"; */
 "Qfz-1j-Keo.text" = "Utskriftstid";
@@ -857,7 +857,7 @@
 "RFS-Os-AC5.text" = "0.0%";
 
 /* Class = "UILabel"; text = "Connect easily from remote locations (over the internet)"; ObjectID = "rfV-rg-NxY"; */
-"rfV-rg-NxY.text" = "Lengvai prisijunkite iš atokių vietų (internetu)";
+"rfV-rg-NxY.text" = "Koble enkelt til fra andre steder (over internett)";
 
 /* Class = "UITableViewSection"; headerTitle = "QR Code"; ObjectID = "RIJ-UL-fxM"; */
 "RIJ-UL-fxM.headerTitle" = "QR Code";
@@ -872,7 +872,7 @@
 "Rml-IA-ght.text" = "100";
 
 /* Class = "UILabel"; text = "Connect easily from remote locations (over the internet)"; ObjectID = "rNP-Sb-Zba"; */
-"rNP-Sb-Zba.text" = "Lengvai prisijunkite iš atokių vietų (internetu)";
+"rNP-Sb-Zba.text" = "Koble enkelt til fra andre steder (over internett)";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "rNU-J7-i3n"; */
 "rNU-J7-i3n.text" = "Label";
@@ -905,7 +905,7 @@
 "S2I-HR-qgE.text" = "/";
 
 /* Class = "UINavigationItem"; title = "Application Key"; ObjectID = "saA-I3-RLW"; */
-"saA-I3-RLW.title" = "Programos raktas";
+"saA-I3-RLW.title" = "Applikasjonsnøkkel";
 
 /* Class = "UILabel"; text = "/"; ObjectID = "SAw-xr-VmY"; */
 "SAw-xr-VmY.text" = "/";
@@ -980,7 +980,7 @@
 "tMP-2W-Iam.placeholder" = "Vertsnavn (f.eks. http://octopi.local)";
 
 /* Class = "UITableViewSection"; headerTitle = "Select Connection Type"; ObjectID = "toN-uy-OtV"; */
-"toN-uy-OtV.headerTitle" = "Pasirinkite Ryšio tipas";
+"toN-uy-OtV.headerTitle" = "Velg tilkoblingstype";
 
 /* Class = "UITableViewSection"; headerTitle = "Palette 2"; ObjectID = "Tqi-wZ-CN5"; */
 "Tqi-wZ-CN5.headerTitle" = "Palette 2";
@@ -1124,13 +1124,13 @@
 "xMr-Bq-gSB.normalTitle" = "Dashboard";
 
 /* Class = "UILabel"; text = "Avg"; ObjectID = "XnW-dU-oxg"; */
-"XnW-dU-oxg.text" = "Avg";
+"XnW-dU-oxg.text" = "Sn.";
 
 /* Class = "UILabel"; text = "Confirm to connect"; ObjectID = "XOG-eU-T7f"; */
 "XOG-eU-T7f.text" = "Bekreft for å koble til";
 
 /* Class = "UILabel"; text = "Feed rate"; ObjectID = "Xs4-QQ-rLn"; */
-"Xs4-QQ-rLn.text" = "Skrivefart";
+"Xs4-QQ-rLn.text" = "Matehastighet";
 
 /* Class = "UILabel"; text = "Ping"; ObjectID = "xsQ-V9-zzo"; */
 "xsQ-V9-zzo.text" = "Ping";
@@ -1196,7 +1196,7 @@
 "ZF8-G0-f5Y.text" = "Detalj";
 
 /* Class = "UILabel"; text = "Connect directly using registered Global API key (deprecated)"; ObjectID = "Zgx-Ee-m6r"; */
-"Zgx-Ee-m6r.text" = "Prisijunkite tiesiogiai naudodami registruotą visuotinį API raktą (nebenaudojama)";
+"Zgx-Ee-m6r.text" = "Koble til direkte med registrert global API-nøkkel (utgått)";
 
 /* Class = "UILabel"; text = "Prompt Extrude Speed"; ObjectID = "zH4-HC-We7"; */
 "zH4-HC-We7.text" = "Be om ekstruderhastighet";

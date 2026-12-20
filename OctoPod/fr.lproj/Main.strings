@@ -416,7 +416,7 @@
 "gCt-Vk-Fgt.headerTitle" = "Connexion";
 
 /* Class = "UITableViewSection"; headerTitle = "Home"; ObjectID = "gHQ-Lu-mQ0"; */
-"gHQ-Lu-mQ0.headerTitle" = "Home";
+"gHQ-Lu-mQ0.headerTitle" = "Origine";
 
 /* Class = "UILabel"; text = "Record Siri phrase to use shortcuts"; ObjectID = "Ghq-m2-F0u"; */
 "Ghq-m2-F0u.text" = "Enregistrer une phrase Siri pour utiliser les raccourcis";
@@ -989,7 +989,7 @@
 "tTe-Q5-kkc.text" = "/";
 
 /* Class = "UIButton"; normalTitle = "Run"; ObjectID = "Tys-oi-RME"; */
-"Tys-oi-RME.normalTitle" = "Run";
+"Tys-oi-RME.normalTitle" = "Exécuter";
 
 /* Class = "UILabel"; text = "Printers"; ObjectID = "tzE-Y5-rVZ"; */
 "tzE-Y5-rVZ.text" = "Imprimantes";
@@ -1118,7 +1118,7 @@
 "Xhq-hp-2kd.headerTitle" = "Synchronisation";
 
 /* Class = "UILabel"; text = "System"; ObjectID = "xkQ-uy-Aw1"; */
-"xkQ-uy-Aw1.text" = "Dark Mode iOS";
+"xkQ-uy-Aw1.text" = "Système";
 
 /* Class = "UIButton"; normalTitle = "Dashboard"; ObjectID = "xMr-Bq-gSB"; */
 "xMr-Bq-gSB.normalTitle" = "Tableau de bord";
@@ -1136,7 +1136,7 @@
 "xsQ-V9-zzo.text" = "Ping";
 
 /* Class = "UINavigationItem"; title = "Printer Details"; ObjectID = "xvl-wE-Mht"; */
-"xvl-wE-Mht.title" = "Détails de l’imprimante";
+"xvl-wE-Mht.title" = "Détails";
 
 /* Class = "UIButton"; normalTitle = "Print"; ObjectID = "XYJ-kw-HRu"; */
 "XYJ-kw-HRu.normalTitle" = "Imprimer";
@@ -1154,7 +1154,7 @@
 "yOG-Yr-4xg.text" = "250.0 C";
 
 /* Class = "UILabel"; text = "Variance"; ObjectID = "yPh-Gc-fNd"; */
-"yPh-Gc-fNd.text" = "Variance";
+"yPh-Gc-fNd.text" = "Écart";
 
 /* Class = "UILabel"; text = "Control ATX/AUX power supply via PSU Control"; ObjectID = "Ysy-LO-1dL"; */
 "Ysy-LO-1dL.text" = "Contrôler l’alimentation ATX/AUX via le PSU";

@@ -182,7 +182,7 @@
 "65F-wx-fM4.normalTitle" = "Button";
 
 /* Class = "UILabel"; text = "About 10m"; ObjectID = "88V-gh-sQd"; */
-"88V-gh-sQd.text" = "Über 10m";
+"88V-gh-sQd.text" = "Ca. 10 Min";
 
 /* Class = "UILabel"; text = "Devices"; ObjectID = "512-pk-AIB"; */
 "512-pk-AIB.text" = "Geräte";
@@ -614,7 +614,7 @@
 "L1Q-WE-63g.text" = "Datei";
 
 /* Class = "UILabel"; text = "About 10m"; ObjectID = "l5I-fI-OCn"; */
-"l5I-fI-OCn.text" = "Über 10m";
+"l5I-fI-OCn.text" = "Ca. 10 Min";
 
 /* Class = "UILabel"; text = " "; ObjectID = "L7b-hh-BO8"; */
 "L7b-hh-BO8.text" = " ";
@@ -698,7 +698,7 @@
 "nMR-mk-HWC.text" = "100";
 
 /* Class = "UILabel"; text = "About 10m"; ObjectID = "NQ5-25-ww1"; */
-"NQ5-25-ww1.text" = "Über 10m";
+"NQ5-25-ww1.text" = "Ca. 10 Min";
 
 /* Class = "UILabel"; text = "Sort By"; ObjectID = "Nsg-5W-CuZ"; */
 "Nsg-5W-CuZ.text" = "Sortierung";
@@ -776,7 +776,7 @@
 "Po0-HZ-vzU.text" = "Bei iCloud einloggen, um zwischen Geräten zu synchronisieren";
 
 /* Class = "UITableViewSection"; headerTitle = "Enclosure"; ObjectID = "prd-VS-kgg"; */
-"prd-VS-kgg.headerTitle" = "Enclosure";
+"prd-VS-kgg.headerTitle" = "Gehäuse";
 
 /* Class = "UILabel"; text = "100"; ObjectID = "pWC-OR-Tvp"; */
 "pWC-OR-Tvp.text" = "100";
@@ -884,7 +884,7 @@
 "RQs-UQ-7OZ.title" = "Drucker Details";
 
 /* Class = "UILabel"; text = "About 10m"; ObjectID = "rU9-EM-Hqq"; */
-"rU9-EM-Hqq.text" = "Über 10m";
+"rU9-EM-Hqq.text" = "Ca. 10 Min";
 
 /* Class = "UILabel"; text = "1hr 25m 13sec"; ObjectID = "rwm-QC-qD1"; */
 "rwm-QC-qD1.text" = "1hr 25m 13sec";

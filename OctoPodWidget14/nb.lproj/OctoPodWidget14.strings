@@ -1,5 +1,5 @@
 /* (No Comment) */
-"0S62mn" = "Printer Name";
+"0S62mn" = "Skrivernavn";
 
 /* (No Comment) */
 "9eyZ4N" = "false";
@@ -8,7 +8,7 @@
 "58usLm" = "Skriver 1";
 
 /* (No Comment) */
-"a8igcM" = "Select Printer";
+"a8igcM" = "Velg skriver";
 
 /* (No Comment) */
 "ah6f7u" = "Mørk";
@@ -20,7 +20,7 @@
 "aV41ZJ" = "Skriver 4";
 
 /* (No Comment) */
-"B1OXyb" = "Printer Name";
+"B1OXyb" = "Skrivernavn";
 
 /* (No Comment) */
 "c53Z1c" = "Tema";
@@ -32,19 +32,19 @@
 "cQFZl2" = "Skriver 2";
 
 /* (No Comment) */
-"E6nibW" = "Widget Configuration";
+"E6nibW" = "Widget-konfigurasjon";
 
 /* (No Comment) */
-"errkUp" = "Username";
+"errkUp" = "Brukernavn";
 
 /* (No Comment) */
-"GioA53" = "Api Key";
+"GioA53" = "API-nøkkel";
 
 /* (No Comment) */
-"gpCwrM" = "Widget Configuration";
+"gpCwrM" = "Widget-konfigurasjon";
 
 /* (No Comment) */
-"grfLTZ" = "Camera Orientation";
+"grfLTZ" = "Kameraretning";
 
 /* (No Comment) */
 "Gs9ttO" = "Lys";
@@ -53,22 +53,22 @@
 "IHvqBt" = "Skriver 3";
 
 /* (No Comment) */
-"IWWISx" = "Widget Printer";
+"IWWISx" = "Widget-skriver";
 
 /* (No Comment) */
-"jORyUD" = "Widget Camera";
+"jORyUD" = "Widget-kamera";
 
 /* (No Comment) */
 "JrlfVP" = "Skriver";
 
 /* (No Comment) */
-"k5QFXb" = "Name";
+"k5QFXb" = "Navn";
 
 /* (No Comment) */
-"KRElKI" = "Camera URL";
+"KRElKI" = "Kamera-URL";
 
 /* (No Comment) */
-"lZYSm5" = "Name";
+"lZYSm5" = "Navn";
 
 /* (No Comment) */
 "Mgaxsj" = "Tema";
@@ -80,7 +80,7 @@
 "O3EQKr" = "Url";
 
 /* (No Comment) */
-"owVY6J" = "Hostname";
+"owVY6J" = "Vertsnavn";
 
 /* (No Comment) */
 "PGiusi" = "Headere";
@@ -89,83 +89,95 @@
 "RAswNt" = "Ukjent";
 
 /* (No Comment) */
-"rgdtBN-ah6f7u" = "There are ${count} options matching ‘Dark’.";
+"rgdtBN-ah6f7u" = "Det er ${count} valg som matcher ‘Mørk’.";
 
 /* (No Comment) */
-"rgdtBN-CpDQAE" = "There are ${count} options matching ‘System’.";
+"rgdtBN-CpDQAE" = "Det er ${count} valg som matcher ‘System’.";
 
 /* (No Comment) */
-"rgdtBN-Gs9ttO" = "There are ${count} options matching ‘Light’.";
+"rgdtBN-Gs9ttO" = "Det er ${count} valg som matcher ‘Lys’.";
 
 /* (No Comment) */
-"rgdtBN-RAswNt" = "There are ${count} options matching ‘Unknown’.";
+"rgdtBN-RAswNt" = "Det er ${count} valg som matcher ‘Ukjent’.";
 
 /* (No Comment) */
-"rgdtBN-yymMQg" = "There are ${count} options matching ‘Default’.";
+"rgdtBN-yymMQg" = "Det er ${count} valg som matcher ‘Standard’.";
 
 /* (No Comment) */
 "RZDKSJ" = "Kamera";
 
 /* (No Comment) */
-"S2nCmZ-ah6f7u" = "Just to confirm, you wanted ‘Dark’?";
+"S2nCmZ-ah6f7u" = "Bare for å bekrefte, ville du ha ‘Mørk’?";
 
 /* (No Comment) */
-"S2nCmZ-CpDQAE" = "Just to confirm, you wanted ‘System’?";
+"S2nCmZ-CpDQAE" = "Bare for å bekrefte, ville du ha ‘System’?";
 
 /* (No Comment) */
-"S2nCmZ-Gs9ttO" = "Just to confirm, you wanted ‘Light’?";
+"S2nCmZ-Gs9ttO" = "Bare for å bekrefte, ville du ha ‘Lys’?";
 
 /* (No Comment) */
-"S2nCmZ-RAswNt" = "Just to confirm, you wanted ‘Unknown’?";
+"S2nCmZ-RAswNt" = "Bare for å bekrefte, ville du ha ‘Ukjent’?";
 
 /* (No Comment) */
-"S2nCmZ-yymMQg" = "Just to confirm, you wanted ‘Default’?";
+"S2nCmZ-yymMQg" = "Bare for å bekrefte, ville du ha ‘Standard’?";
 
 /* (No Comment) */
-"SHDh7z" = "Password";
+"SHDh7z" = "Passord";
 
 /* (No Comment) */
-"tQN4nr" = "Printer Name";
+"tQN4nr" = "Skrivernavn";
 
 /* (No Comment) */
-"trmH9n-ah6f7u" = "There are ${count} options matching ‘Dark’.";
+"trmH9n-ah6f7u" = "Det er ${count} valg som matcher ‘Mørk’.";
 
 /* (No Comment) */
-"trmH9n-CpDQAE" = "There are ${count} options matching ‘System’.";
+"trmH9n-CpDQAE" = "Det er ${count} valg som matcher ‘System’.";
 
 /* (No Comment) */
-"trmH9n-Gs9ttO" = "There are ${count} options matching ‘Light’.";
+"trmH9n-Gs9ttO" = "Det er ${count} valg som matcher ‘Lys’.";
 
 /* (No Comment) */
-"trmH9n-RAswNt" = "There are ${count} options matching ‘Unknown’.";
+"trmH9n-RAswNt" = "Det er ${count} valg som matcher ‘Ukjent’.";
 
 /* (No Comment) */
-"trmH9n-yymMQg" = "There are ${count} options matching ‘Default’.";
+"trmH9n-yymMQg" = "Det er ${count} valg som matcher ‘Standard’.";
 
 /* (No Comment) */
-"vCz6ng-ah6f7u" = "Just to confirm, you wanted ‘Dark’?";
+"vCz6ng-ah6f7u" = "Bare for å bekrefte, ville du ha ‘Mørk’?";
 
 /* (No Comment) */
-"vCz6ng-CpDQAE" = "Just to confirm, you wanted ‘System’?";
+"vCz6ng-CpDQAE" = "Bare for å bekrefte, ville du ha ‘System’?";
 
 /* (No Comment) */
-"vCz6ng-Gs9ttO" = "Just to confirm, you wanted ‘Light’?";
+"vCz6ng-Gs9ttO" = "Bare for å bekrefte, ville du ha ‘Lys’?";
 
 /* (No Comment) */
-"vCz6ng-RAswNt" = "Just to confirm, you wanted ‘Unknown’?";
+"vCz6ng-RAswNt" = "Bare for å bekrefte, ville du ha ‘Ukjent’?";
 
 /* (No Comment) */
-"vCz6ng-yymMQg" = "Just to confirm, you wanted ‘Default’?";
+"vCz6ng-yymMQg" = "Bare for å bekrefte, ville du ha ‘Standard’?";
 
 /* (No Comment) */
-"xaNGuB" = "Printer Name";
+"xaNGuB" = "Skrivernavn";
 
 /* (No Comment) */
 "xmeFlp" = "true";
 
 /* (No Comment) */
-"YJQXqa" = "Printer Name";
+"YJQXqa" = "Skrivernavn";
 
 /* (No Comment) */
 "yymMQg" = "Standard";
 
+
+/* (No Comment) */
+"9L8C08" = "Bare for å bekrefte, ville du ha ‘${camera}’?";
+
+/* (No Comment) */
+"T9WSS8" = "Det er ${count} valg som matcher ‘${printer}’.";
+
+/* (No Comment) */
+"qInAGv" = "Det er ${count} valg som matcher ‘${camera}’.";
+
+/* (No Comment) */
+"tnE43G" = "Bare for å bekrefte, ville du ha ‘${printer}’?";
