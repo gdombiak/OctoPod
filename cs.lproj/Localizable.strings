@@ -858,3 +858,6 @@
 
 /* VoiceOver action for the printer light on Apple TV */
 "Toggle light" = "Zapnout nebo vypnout osvětlení";
+
+/* VoiceOver label for the Help button next to Additional Headers */
+"Cloudflare Zero Trust setup help" = "Nápověda k nastavení Cloudflare Zero Trust";

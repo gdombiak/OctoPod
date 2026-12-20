@@ -187,39 +187,7 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     // MARK: - UITableViewDelegate
 
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        if section == 0 { return connectionHeaderHeight(in: tableView) }
-        if traitCollection.preferredContentSizeCategory.isAccessibilityCategory,
-           let height = SettingsDynamicTypeLayout.height(
-               for: self.tableView(tableView, titleForHeaderInSection: section),
-               width: tableView.bounds.width, style: .footnote) {
-            return height
-        }
-        return tableView.sectionHeaderHeight
-    }
-
-    override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
-        super.tableView(tableView, willDisplayHeaderView: view, forSection: section)
-        if section == 0 {
-            wrapConnectionHeader(view)
-        } else if let header = view as? UITableViewHeaderFooterView {
-            header.textLabel?.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 0 : 1
-        }
-        // Remove old button from re-used header
-        if let lastView = view.subviews.last, lastView.isKind(of: UIButton.self) {
-            lastView.removeFromSuperview()
-        }
-
-        if (section == 2) {
-            let button = UIButton(type: .system)
-            button.setImage(UIImage(named: "Help"), for: .normal)
-            button.addTarget(self, action: #selector(openSafariOnCloudflareSetup), for: .touchUpInside)
-            view.addSubview(button)
-
-            // Place button on far right margin of header
-            button.translatesAutoresizingMaskIntoConstraints = false // use autolayout constraints instead
-            button.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor).isActive = true
-            button.bottomAnchor.constraint(equalTo: view.layoutMarginsGuide.bottomAnchor).isActive = true
-        }
+        sectionHeaderHeight(in: tableView, section: section)
     }
 
     // MARK: - Navigation
