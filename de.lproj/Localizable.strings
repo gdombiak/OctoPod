@@ -861,3 +861,8 @@
 
 /* VoiceOver label for the Help button next to Additional Headers */
 "Cloudflare Zero Trust setup help" = "Hilfe zur Einrichtung von Cloudflare Zero Trust";
+
+/* Local printer discovery popover */
+"Find OctoPrint" = "OctoPrint finden";
+"Searching your local network…" = "Suche im lokalen Netzwerk …";
+"No OctoPrint servers found. You can enter the address manually." = "Keine OctoPrint-Server gefunden. Du kannst die Adresse manuell eingeben.";
