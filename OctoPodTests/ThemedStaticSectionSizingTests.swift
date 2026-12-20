@@ -557,6 +557,33 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(field.frame.minY, terminal.view.safeAreaLayoutGuide.layoutFrame.minY)
     }
 
+    func testTerminalDigitBarUpdatesSendButton() throws {
+        let (tabs, terminal) = try findTabController(TerminalViewController.self)
+        host(tabs, size: CGSize(width: 375, height: 667))
+        let field = try XCTUnwrap(terminal.gcodeField)
+        let bar = try XCTUnwrap(field.inputAccessoryView)
+        let digits = try XCTUnwrap(bar.subviews.compactMap { $0 as? UIStackView }.first)
+        let one = try XCTUnwrap(digits.arrangedSubviews.compactMap { $0 as? UIButton }.first { $0.currentTitle == "1" })
+        let send = try XCTUnwrap(terminal.sendGCodeButton)
+
+        XCTAssertFalse(send.isEnabled)
+        one.sendActions(for: .touchUpInside)
+        XCTAssertEqual(field.text, "1")
+        XCTAssertTrue(send.isEnabled)
+    }
+
+    func testTerminalFiltersStayAboveFloatingTabBarInLandscape() throws {
+        guard #available(iOS 26.0, *) else { throw XCTSkip("Requires the floating tab bar layout guide") }
+        let (tabs, terminal) = try findTabController(TerminalViewController.self)
+        host(tabs, size: CGSize(width: 874, height: 402))
+        let filterButtons: [UIButton] = [terminal.tempFilterButton, terminal.sdFilterButton]
+        for button in filterButtons {
+            let frame = button.convert(button.bounds, to: tabs.view)
+            XCTAssertFalse(frame.isEmpty)
+            XCTAssertLessThanOrEqual(frame.maxY, tabs.contentLayoutGuide.layoutFrame.maxY - 4.5)
+        }
+    }
+
     func testMoveKeepsAUsableScrollViewportInLandscape() throws {
         let (tabs, move) = try findTabController(MoveViewController.self)
         host(tabs, size: CGSize(width: 874, height: 360))
