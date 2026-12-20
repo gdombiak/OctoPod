@@ -104,38 +104,11 @@ final class ScanInstallationsViewController: PanelGuidanceViewController, NetSer
     }
 
     private func makeResult(name: String, url: String) -> UIButton {
-        var configuration = UIButton.Configuration.filled()
-        configuration.baseBackgroundColor = theme.backgroundColor()
-        configuration.cornerStyle = .fixed
-        configuration.background.cornerRadius = 12
-        configuration.contentInsets = .zero
-        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+        makeChoiceButton(title: name, subtitle: url, subtitleLineBreakMode: .byCharWrapping) { [weak self] in
             guard let self else { return }
             self.selectedOctoPrint = (name, url)
             self.performSegue(withIdentifier: "backFromDiscoverOctoPrintInstances", sender: self)
-        })
-        button.accessibilityLabel = name
-        button.accessibilityValue = url
-
-        let nameLabel = makeLabel(name, style: .body)
-        let addressLabel = makeLabel(url, style: .footnote)
-        addressLabel.textColor = theme.primaryContentColor().withAlphaComponent(0.78)
-        addressLabel.lineBreakMode = .byCharWrapping
-        let labels = UIStackView(arrangedSubviews: [nameLabel, addressLabel])
-        labels.axis = .vertical
-        labels.spacing = 2
-        labels.isUserInteractionEnabled = false
-        labels.accessibilityElementsHidden = true
-        labels.translatesAutoresizingMaskIntoConstraints = false
-        button.addSubview(labels)
-        NSLayoutConstraint.activate([
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            labels.topAnchor.constraint(equalTo: button.topAnchor, constant: 10),
-            labels.bottomAnchor.constraint(equalTo: button.bottomAnchor, constant: -10),
-            labels.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: 12),
-            labels.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -12)
-        ])
-        return button
+        }
     }
 
     private func configureCancelButton() {

@@ -3530,29 +3530,32 @@
                                             <rect key="frame" x="0.0" y="0.0" width="375" height="70"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <textField opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="left" contentVerticalAlignment="center" borderStyle="roundedRect" placeholder="Hostname (e.g. http://octopi.local)" textAlignment="natural" minimumFontSize="17" translatesAutoresizingMaskIntoConstraints="NO" id="ATt-Oy-pFY">
-                                                    <rect key="frame" x="16" y="6" width="343" height="34"/>
-                                                    <fontDescription key="fontDescription" type="system" pointSize="14"/>
-                                                    <textInputTraits key="textInputTraits" autocorrectionType="no" spellCheckingType="no" keyboardType="URL" textContentType="url"/>
-                                                    <connections>
-                                                        <action selector="fieldChanged:" destination="dY2-wB-5s1" eventType="editingChanged" id="3G6-n0-v3X"/>
-                                                        <action selector="urlChanged:" destination="dY2-wB-5s1" eventType="editingDidEnd" id="2FD-lR-SsE"/>
-                                                    </connections>
-                                                </textField>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Enter a valid URL" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="RFe-LZ-cRa">
-                                                    <rect key="frame" x="20" y="42" width="335" height="17"/>
-                                                    <fontDescription key="fontDescription" type="system" pointSize="14"/>
-                                                    <color key="textColor" red="1" green="0.14913141730000001" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
+                                                <stackView opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="6" translatesAutoresizingMaskIntoConstraints="NO" id="AKH-UR-Stk">
+                                                    <rect key="frame" x="16" y="6" width="343" height="56"/>
+                                                    <subviews>
+                                                        <textField opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="left" contentVerticalAlignment="center" borderStyle="roundedRect" placeholder="Hostname (e.g. http://octopi.local)" textAlignment="natural" minimumFontSize="17" translatesAutoresizingMaskIntoConstraints="NO" id="ATt-Oy-pFY">
+                                                            <rect key="frame" x="0.0" y="0.0" width="343" height="34"/>
+                                                            <fontDescription key="fontDescription" type="system" pointSize="14"/>
+                                                            <textInputTraits key="textInputTraits" autocorrectionType="no" spellCheckingType="no" keyboardType="URL" textContentType="url"/>
+                                                            <connections>
+                                                                <action selector="fieldChanged:" destination="dY2-wB-5s1" eventType="editingChanged" id="3G6-n0-v3X"/>
+                                                                <action selector="urlChanged:" destination="dY2-wB-5s1" eventType="editingDidEnd" id="2FD-lR-SsE"/>
+                                                            </connections>
+                                                        </textField>
+                                                        <label hidden="YES" opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Enter a valid URL" textAlignment="natural" lineBreakMode="wordWrap" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="RFe-LZ-cRa">
+                                                            <rect key="frame" x="0.0" y="40" width="343" height="16"/>
+                                                            <fontDescription key="fontDescription" style="UICTFontTextStyleFootnote"/>
+                                                            <color key="textColor" systemColor="systemRedColor"/>
+                                                            <nil key="highlightedColor"/>
+                                                        </label>
+                                                    </subviews>
+                                                </stackView>
                                             </subviews>
                                             <constraints>
-                                                <constraint firstItem="ATt-Oy-pFY" firstAttribute="leading" secondItem="1MN-SI-FAR" secondAttribute="leading" constant="16" id="9b0-D0-X7H"/>
-                                                <constraint firstItem="ATt-Oy-pFY" firstAttribute="top" secondItem="1MN-SI-FAR" secondAttribute="top" constant="6" id="Hfn-gQ-JDI"/>
-                                                <constraint firstItem="RFe-LZ-cRa" firstAttribute="leading" secondItem="1MN-SI-FAR" secondAttribute="leadingMargin" constant="4" id="Tr0-iC-Nb0"/>
-                                                <constraint firstItem="RFe-LZ-cRa" firstAttribute="bottom" secondItem="1MN-SI-FAR" secondAttribute="bottomMargin" id="Wj7-dD-q4f"/>
-                                                <constraint firstAttribute="trailing" secondItem="ATt-Oy-pFY" secondAttribute="trailing" constant="16" id="fY6-aU-iOv"/>
-                                                <constraint firstAttribute="trailingMargin" secondItem="RFe-LZ-cRa" secondAttribute="trailing" constant="4" id="sB3-nO-7Rh"/>
+                                                <constraint firstItem="AKH-UR-Stk" firstAttribute="leading" secondItem="1MN-SI-FAR" secondAttribute="leading" constant="16" id="9b0-D0-X7H"/>
+                                                <constraint firstAttribute="trailing" secondItem="AKH-UR-Stk" secondAttribute="trailing" constant="16" id="fY6-aU-iOv"/>
+                                                <constraint firstItem="AKH-UR-Stk" firstAttribute="top" secondItem="1MN-SI-FAR" secondAttribute="top" constant="6" id="Hfn-gQ-JDI"/>
+                                                <constraint firstAttribute="bottom" secondItem="AKH-UR-Stk" secondAttribute="bottom" constant="7.5" id="Wj7-dD-q4f"/>
                                             </constraints>
                                         </tableViewCellContentView>
                                     </tableViewCell>
@@ -5445,187 +5448,53 @@
             </objects>
             <point key="canvasLocation" x="5228" y="2349.1754122938532"/>
         </scene>
-        <!--Printer Connection Type Table View Controller-->
+        <!--Printer Connection Type View Controller-->
         <scene sceneID="M4W-4m-Zzu">
             <objects>
-                <tableViewController id="S47-38-tJL" customClass="PrinterConnectionTypeTableViewController" customModule="OctoPod" customModuleProvider="target" sceneMemberID="viewController">
-                    <tableView key="view" clipsSubviews="YES" contentMode="scaleToFill" alwaysBounceVertical="YES" contentInsetAdjustmentBehavior="never" dataMode="static" style="grouped" separatorStyle="default" rowHeight="-1" estimatedRowHeight="-1" sectionHeaderHeight="-1" estimatedSectionHeaderHeight="-1" sectionFooterHeight="-1" estimatedSectionFooterHeight="-1" id="5LA-lm-8GL">
-                        <rect key="frame" x="0.0" y="0.0" width="395" height="315"/>
+                <viewController storyboardIdentifier="PrinterConnectionTypeViewController" id="S47-38-tJL" customClass="PrinterConnectionTypeViewController" customModule="OctoPod" customModuleProvider="target" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="5LA-lm-8GL">
+                        <rect key="frame" x="0.0" y="0.0" width="340" height="320"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <label hidden="YES" userInteractionEnabled="NO" text="Select Connection Type" id="toN-uy-OtV">
+                                <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+                                <autoresizingMask key="autoresizingMask"/>
+                            </label>
+                            <label hidden="YES" userInteractionEnabled="NO" text="OctoPrint - Application Key" id="qdv-m8-Jgb">
+                                <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+                                <autoresizingMask key="autoresizingMask"/>
+                            </label>
+                            <label hidden="YES" userInteractionEnabled="NO" text="Connect directly by requesting an application key" id="4yc-YH-f8v">
+                                <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+                                <autoresizingMask key="autoresizingMask"/>
+                            </label>
+                            <label hidden="YES" userInteractionEnabled="NO" text="OctoEverywhere" id="QgE-Ch-Ggw">
+                                <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+                                <autoresizingMask key="autoresizingMask"/>
+                            </label>
+                            <label hidden="YES" userInteractionEnabled="NO" text="Connect easily from remote locations (over the internet)" id="rNP-Sb-Zba">
+                                <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+                                <autoresizingMask key="autoresizingMask"/>
+                            </label>
+                            <label hidden="YES" userInteractionEnabled="NO" text="Obico" id="tbX-9q-HS1">
+                                <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+                                <autoresizingMask key="autoresizingMask"/>
+                            </label>
+                            <label hidden="YES" userInteractionEnabled="NO" text="Connect easily from remote locations (over the internet)" id="rfV-rg-NxY">
+                                <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+                                <autoresizingMask key="autoresizingMask"/>
+                            </label>
+                            <label hidden="YES" userInteractionEnabled="NO" text="OctoPrint - Global API Key" id="jxN-GW-tlu">
+                                <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+                                <autoresizingMask key="autoresizingMask"/>
+                            </label>
+                            <label hidden="YES" userInteractionEnabled="NO" text="Connect directly using registered Global API key (deprecated)" id="Zgx-Ee-m6r">
+                                <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+                                <autoresizingMask key="autoresizingMask"/>
+                            </label>
+                        </subviews>
                         <color key="backgroundColor" systemColor="systemBackgroundColor"/>
-                        <sections>
-                            <tableViewSection headerTitle="Select Connection Type" id="toN-uy-OtV">
-                                <cells>
-                                    <tableViewCell clipsSubviews="YES" contentMode="scaleToFill" preservesSuperviewLayoutMargins="YES" selectionStyle="default" indentationWidth="10" id="C13-SI-mfT">
-                                        <rect key="frame" x="0.0" y="55.5" width="395" height="52"/>
-                                        <autoresizingMask key="autoresizingMask"/>
-                                        <tableViewCellContentView key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" preservesSuperviewLayoutMargins="YES" insetsLayoutMarginsFromSafeArea="NO" tableViewCell="C13-SI-mfT" id="DkG-BW-8UC">
-                                            <rect key="frame" x="0.0" y="0.0" width="395" height="52"/>
-                                            <autoresizingMask key="autoresizingMask"/>
-                                            <subviews>
-                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="OctoPrint" translatesAutoresizingMaskIntoConstraints="NO" id="oRh-l7-NUe">
-                                                    <rect key="frame" x="20" y="10" width="32" height="32"/>
-                                                    <constraints>
-                                                        <constraint firstAttribute="height" constant="32" id="1Zh-yD-Ra2"/>
-                                                        <constraint firstAttribute="width" constant="32" id="eGd-Sl-ksa"/>
-                                                    </constraints>
-                                                </imageView>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="OctoPrint - Application Key" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="qdv-m8-Jgb">
-                                                    <rect key="frame" x="57" y="7" width="330" height="20.5"/>
-                                                    <fontDescription key="fontDescription" style="UICTFontTextStyleBody"/>
-                                                    <nil key="textColor"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" text="Connect directly by requesting an application key" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="2" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="4yc-YH-f8v">
-                                                    <rect key="frame" x="57" y="30.5" width="330" height="16.5"/>
-                                                    <fontDescription key="fontDescription" style="UICTFontTextStyleFootnote"/>
-                                                    <nil key="textColor"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
-                                            </subviews>
-                                            <constraints>
-                                                <constraint firstItem="qdv-m8-Jgb" firstAttribute="top" secondItem="DkG-BW-8UC" secondAttribute="top" constant="7" id="55i-M7-IuC"/>
-                                                <constraint firstItem="oRh-l7-NUe" firstAttribute="centerY" secondItem="DkG-BW-8UC" secondAttribute="centerY" id="Kr2-wm-xxL"/>
-                                                <constraint firstItem="qdv-m8-Jgb" firstAttribute="leading" secondItem="oRh-l7-NUe" secondAttribute="trailing" constant="5" id="RVg-F7-KPT"/>
-                                                <constraint firstItem="4yc-YH-f8v" firstAttribute="top" secondItem="qdv-m8-Jgb" secondAttribute="bottom" constant="3" id="e2r-HS-SJy"/>
-                                                <constraint firstItem="4yc-YH-f8v" firstAttribute="leading" secondItem="oRh-l7-NUe" secondAttribute="trailing" constant="5" id="exD-nl-VKN"/>
-                                                <constraint firstAttribute="bottom" secondItem="4yc-YH-f8v" secondAttribute="bottom" constant="5" id="nW1-0G-lGi"/>
-                                                <constraint firstItem="oRh-l7-NUe" firstAttribute="leading" secondItem="DkG-BW-8UC" secondAttribute="leadingMargin" id="paO-TN-EyV"/>
-                                                <constraint firstAttribute="trailing" secondItem="qdv-m8-Jgb" secondAttribute="trailing" constant="8" id="vis-7c-FIQ"/>
-                                                <constraint firstAttribute="trailing" secondItem="4yc-YH-f8v" secondAttribute="trailing" constant="8" id="xFI-sB-tBh"/>
-                                            </constraints>
-                                        </tableViewCellContentView>
-                                    </tableViewCell>
-                                    <tableViewCell clipsSubviews="YES" contentMode="scaleToFill" preservesSuperviewLayoutMargins="YES" selectionStyle="default" indentationWidth="10" id="0kV-p0-AdX">
-                                        <rect key="frame" x="0.0" y="107.5" width="395" height="70"/>
-                                        <autoresizingMask key="autoresizingMask"/>
-                                        <tableViewCellContentView key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" preservesSuperviewLayoutMargins="YES" insetsLayoutMarginsFromSafeArea="NO" tableViewCell="0kV-p0-AdX" id="WuL-AG-NG5">
-                                            <rect key="frame" x="0.0" y="0.0" width="395" height="70"/>
-                                            <autoresizingMask key="autoresizingMask"/>
-                                            <subviews>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="OctoEverywhere" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="QgE-Ch-Ggw">
-                                                    <rect key="frame" x="57" y="7" width="330" height="20.5"/>
-                                                    <fontDescription key="fontDescription" style="UICTFontTextStyleBody"/>
-                                                    <nil key="textColor"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" text="Connect easily from remote locations (over the internet)" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="2" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="rNP-Sb-Zba">
-                                                    <rect key="frame" x="57" y="30.5" width="330" height="34.5"/>
-                                                    <fontDescription key="fontDescription" style="UICTFontTextStyleFootnote"/>
-                                                    <nil key="textColor"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
-                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="OctoEverywhere" translatesAutoresizingMaskIntoConstraints="NO" id="UWc-FW-0t7">
-                                                    <rect key="frame" x="20" y="19" width="32" height="32"/>
-                                                    <constraints>
-                                                        <constraint firstAttribute="height" constant="32" id="ipc-wu-TZt"/>
-                                                        <constraint firstAttribute="width" constant="32" id="n0n-kn-ZVU"/>
-                                                    </constraints>
-                                                </imageView>
-                                            </subviews>
-                                            <constraints>
-                                                <constraint firstItem="UWc-FW-0t7" firstAttribute="leading" secondItem="WuL-AG-NG5" secondAttribute="leadingMargin" id="3bD-2G-KAx"/>
-                                                <constraint firstAttribute="bottom" secondItem="rNP-Sb-Zba" secondAttribute="bottom" constant="5" id="4zK-8S-Zp6"/>
-                                                <constraint firstAttribute="trailing" secondItem="rNP-Sb-Zba" secondAttribute="trailing" constant="8" id="HBJ-Xk-JvA"/>
-                                                <constraint firstItem="QgE-Ch-Ggw" firstAttribute="leading" secondItem="UWc-FW-0t7" secondAttribute="trailing" constant="5" id="Mkg-ms-Ypa"/>
-                                                <constraint firstItem="QgE-Ch-Ggw" firstAttribute="top" secondItem="WuL-AG-NG5" secondAttribute="top" constant="7" id="X3s-Oa-rFc"/>
-                                                <constraint firstItem="rNP-Sb-Zba" firstAttribute="leading" secondItem="UWc-FW-0t7" secondAttribute="trailing" constant="5" id="ato-p9-6Kd"/>
-                                                <constraint firstItem="rNP-Sb-Zba" firstAttribute="top" secondItem="QgE-Ch-Ggw" secondAttribute="bottom" constant="3" id="c0F-I8-1mC"/>
-                                                <constraint firstAttribute="trailing" secondItem="QgE-Ch-Ggw" secondAttribute="trailing" constant="8" id="v0I-3n-CpE"/>
-                                                <constraint firstItem="UWc-FW-0t7" firstAttribute="centerY" secondItem="WuL-AG-NG5" secondAttribute="centerY" id="wLL-HL-hOH"/>
-                                            </constraints>
-                                        </tableViewCellContentView>
-                                    </tableViewCell>
-                                    <tableViewCell clipsSubviews="YES" contentMode="scaleToFill" preservesSuperviewLayoutMargins="YES" selectionStyle="default" indentationWidth="10" id="68G-bu-GWv">
-                                        <rect key="frame" x="0.0" y="177.5" width="395" height="70"/>
-                                        <autoresizingMask key="autoresizingMask"/>
-                                        <tableViewCellContentView key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" preservesSuperviewLayoutMargins="YES" insetsLayoutMarginsFromSafeArea="NO" tableViewCell="68G-bu-GWv" id="VpL-72-15b">
-                                            <rect key="frame" x="0.0" y="0.0" width="395" height="70"/>
-                                            <autoresizingMask key="autoresizingMask"/>
-                                            <subviews>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Obico" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="tbX-9q-HS1">
-                                                    <rect key="frame" x="57" y="7" width="330" height="20.5"/>
-                                                    <fontDescription key="fontDescription" style="UICTFontTextStyleBody"/>
-                                                    <nil key="textColor"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
-                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Obico" translatesAutoresizingMaskIntoConstraints="NO" id="nMT-Dg-vBL">
-                                                    <rect key="frame" x="20" y="19" width="32" height="32"/>
-                                                    <constraints>
-                                                        <constraint firstAttribute="height" constant="32" id="cS3-Py-rgv"/>
-                                                        <constraint firstAttribute="width" constant="32" id="fmQ-pR-w6k"/>
-                                                    </constraints>
-                                                </imageView>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" text="Connect easily from remote locations (over the internet)" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="2" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="rfV-rg-NxY">
-                                                    <rect key="frame" x="57" y="30.5" width="330" height="34.5"/>
-                                                    <fontDescription key="fontDescription" style="UICTFontTextStyleFootnote"/>
-                                                    <nil key="textColor"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
-                                            </subviews>
-                                            <constraints>
-                                                <constraint firstItem="rfV-rg-NxY" firstAttribute="top" secondItem="tbX-9q-HS1" secondAttribute="bottom" constant="3" id="82T-5w-9ev"/>
-                                                <constraint firstItem="tbX-9q-HS1" firstAttribute="top" secondItem="VpL-72-15b" secondAttribute="top" constant="7" id="GUa-kd-gNq"/>
-                                                <constraint firstItem="rfV-rg-NxY" firstAttribute="leading" secondItem="nMT-Dg-vBL" secondAttribute="trailing" constant="5" id="OXu-7P-axy"/>
-                                                <constraint firstItem="nMT-Dg-vBL" firstAttribute="leading" secondItem="VpL-72-15b" secondAttribute="leadingMargin" id="QHy-rz-399"/>
-                                                <constraint firstItem="tbX-9q-HS1" firstAttribute="leading" secondItem="nMT-Dg-vBL" secondAttribute="trailing" constant="5" id="Tof-4c-kBC"/>
-                                                <constraint firstAttribute="trailing" secondItem="tbX-9q-HS1" secondAttribute="trailing" constant="8" id="WaF-m3-aB8"/>
-                                                <constraint firstItem="nMT-Dg-vBL" firstAttribute="centerY" secondItem="VpL-72-15b" secondAttribute="centerY" id="tpf-gi-J76"/>
-                                                <constraint firstAttribute="bottom" secondItem="rfV-rg-NxY" secondAttribute="bottom" constant="5" id="xxq-BZ-Kt1"/>
-                                                <constraint firstAttribute="trailing" secondItem="rfV-rg-NxY" secondAttribute="trailing" constant="8" id="zeX-Df-jMs"/>
-                                            </constraints>
-                                        </tableViewCellContentView>
-                                    </tableViewCell>
-                                    <tableViewCell clipsSubviews="YES" contentMode="scaleToFill" preservesSuperviewLayoutMargins="YES" selectionStyle="default" indentationWidth="10" id="spt-Jw-0ti">
-                                        <rect key="frame" x="0.0" y="247.5" width="395" height="70"/>
-                                        <autoresizingMask key="autoresizingMask"/>
-                                        <tableViewCellContentView key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" preservesSuperviewLayoutMargins="YES" insetsLayoutMarginsFromSafeArea="NO" tableViewCell="spt-Jw-0ti" id="SOD-PA-Kwx">
-                                            <rect key="frame" x="0.0" y="0.0" width="395" height="70"/>
-                                            <autoresizingMask key="autoresizingMask"/>
-                                            <subviews>
-                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="OctoPrint" translatesAutoresizingMaskIntoConstraints="NO" id="7Uo-bS-msq">
-                                                    <rect key="frame" x="20" y="-66" width="32" height="202"/>
-                                                    <constraints>
-                                                        <constraint firstAttribute="width" constant="32" id="hpZ-00-tve"/>
-                                                        <constraint firstAttribute="height" constant="201.5" id="sxs-Iv-Zqe"/>
-                                                    </constraints>
-                                                </imageView>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="OctoPrint - Global API Key" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="jxN-GW-tlu">
-                                                    <rect key="frame" x="57" y="7" width="330" height="20.5"/>
-                                                    <fontDescription key="fontDescription" style="UICTFontTextStyleBody"/>
-                                                    <nil key="textColor"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" text="Connect directly using registered Global API key (deprecated)" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="2" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Zgx-Ee-m6r">
-                                                    <rect key="frame" x="57" y="30.5" width="330" height="34.5"/>
-                                                    <fontDescription key="fontDescription" style="UICTFontTextStyleFootnote"/>
-                                                    <nil key="textColor"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
-                                            </subviews>
-                                            <constraints>
-                                                <constraint firstItem="7Uo-bS-msq" firstAttribute="leading" secondItem="SOD-PA-Kwx" secondAttribute="leadingMargin" id="DcC-N4-ZEA"/>
-                                                <constraint firstItem="7Uo-bS-msq" firstAttribute="centerY" secondItem="SOD-PA-Kwx" secondAttribute="centerY" id="I96-I5-pxw"/>
-                                                <constraint firstAttribute="bottom" secondItem="Zgx-Ee-m6r" secondAttribute="bottom" constant="5" id="JNn-p4-r8k"/>
-                                                <constraint firstAttribute="trailing" secondItem="Zgx-Ee-m6r" secondAttribute="trailing" constant="8" id="PfT-gr-XLz"/>
-                                                <constraint firstItem="jxN-GW-tlu" firstAttribute="leading" secondItem="7Uo-bS-msq" secondAttribute="trailing" constant="5" id="SN1-27-gRq"/>
-                                                <constraint firstItem="Zgx-Ee-m6r" firstAttribute="top" secondItem="jxN-GW-tlu" secondAttribute="bottom" constant="3" id="UJk-Nq-Qfd"/>
-                                                <constraint firstAttribute="trailing" secondItem="jxN-GW-tlu" secondAttribute="trailing" constant="8" id="mEn-Gb-VTV"/>
-                                                <constraint firstItem="Zgx-Ee-m6r" firstAttribute="leading" secondItem="7Uo-bS-msq" secondAttribute="trailing" constant="5" id="qNW-5N-1oc"/>
-                                                <constraint firstItem="jxN-GW-tlu" firstAttribute="top" secondItem="SOD-PA-Kwx" secondAttribute="top" constant="7" id="y4A-2L-HsR"/>
-                                            </constraints>
-                                        </tableViewCellContentView>
-                                    </tableViewCell>
-                                </cells>
-                            </tableViewSection>
-                        </sections>
-                        <connections>
-                            <outlet property="dataSource" destination="S47-38-tJL" id="n9g-fg-8X1"/>
-                            <outlet property="delegate" destination="S47-38-tJL" id="r02-C7-Wq3"/>
-                        </connections>
-                    </tableView>
-                    <value key="contentSizeForViewInPopover" type="size" width="395" height="315"/>
-                    <size key="freeformSize" width="395" height="315"/>
+                    </view>
                     <connections>
                         <outlet property="appKeyDetailsLabel" destination="4yc-YH-f8v" id="aed-yt-fky"/>
                         <outlet property="appKeyLabel" destination="qdv-m8-Jgb" id="gNZ-uk-1rN"/>
@@ -5639,8 +5508,9 @@
                         <segue destination="EVw-OO-ehB" kind="unwind" identifier="selectedOctoEverywhere" unwindAction="addNewPrinterOctoEverywhere:" id="Wt8-X1-zue"/>
                         <segue destination="EVw-OO-ehB" kind="unwind" identifier="selectedAppKey" unwindAction="addNewPrinterAppKey:" id="Mvz-31-8hX"/>
                         <segue destination="EVw-OO-ehB" kind="unwind" identifier="selectedTSD" unwindAction="addNewPrinterTSD:" id="3RS-0C-Iwc"/>
+                        <outlet property="headingLabel" destination="toN-uy-OtV" id="MkN-gP-vWV"/>
                     </connections>
-                </tableViewController>
+                </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="5Aq-RV-y8H" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder"/>
                 <exit id="EVw-OO-ehB" userLabel="Exit" sceneMemberID="exit"/>
             </objects>
@@ -5699,29 +5569,32 @@
                                             <rect key="frame" x="0.0" y="0.0" width="375" height="70"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <textField opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="left" contentVerticalAlignment="center" borderStyle="roundedRect" placeholder="Hostname (e.g. http://octopi.local)" textAlignment="natural" minimumFontSize="17" translatesAutoresizingMaskIntoConstraints="NO" id="tMP-2W-Iam">
-                                                    <rect key="frame" x="16" y="6" width="343" height="34"/>
-                                                    <fontDescription key="fontDescription" type="system" pointSize="14"/>
-                                                    <textInputTraits key="textInputTraits" autocorrectionType="no" spellCheckingType="no" keyboardType="URL" textContentType="url"/>
-                                                    <connections>
-                                                        <action selector="fieldChanged:" destination="RQs-UQ-7OZ" eventType="editingChanged" id="8kH-9p-Q2m"/>
-                                                        <action selector="urlChanged:" destination="RQs-UQ-7OZ" eventType="editingDidEnd" id="9ZV-zo-9FH"/>
-                                                    </connections>
-                                                </textField>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Enter a valid URL" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="K6d-lk-BaS">
-                                                    <rect key="frame" x="16" y="42" width="335" height="17"/>
-                                                    <fontDescription key="fontDescription" type="system" pointSize="14"/>
-                                                    <color key="textColor" red="1" green="0.14913141730000001" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                                                    <nil key="highlightedColor"/>
-                                                </label>
+                                                <stackView opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="6" translatesAutoresizingMaskIntoConstraints="NO" id="PDH-UR-Stk">
+                                                    <rect key="frame" x="16" y="6" width="343" height="56"/>
+                                                    <subviews>
+                                                        <textField opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="left" contentVerticalAlignment="center" borderStyle="roundedRect" placeholder="Hostname (e.g. http://octopi.local)" textAlignment="natural" minimumFontSize="17" translatesAutoresizingMaskIntoConstraints="NO" id="tMP-2W-Iam">
+                                                            <rect key="frame" x="0.0" y="0.0" width="343" height="34"/>
+                                                            <fontDescription key="fontDescription" type="system" pointSize="14"/>
+                                                            <textInputTraits key="textInputTraits" autocorrectionType="no" spellCheckingType="no" keyboardType="URL" textContentType="url"/>
+                                                            <connections>
+                                                                <action selector="fieldChanged:" destination="RQs-UQ-7OZ" eventType="editingChanged" id="8kH-9p-Q2m"/>
+                                                                <action selector="urlChanged:" destination="RQs-UQ-7OZ" eventType="editingDidEnd" id="9ZV-zo-9FH"/>
+                                                            </connections>
+                                                        </textField>
+                                                        <label hidden="YES" opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Enter a valid URL" textAlignment="natural" lineBreakMode="wordWrap" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="K6d-lk-BaS">
+                                                            <rect key="frame" x="0.0" y="40" width="343" height="16"/>
+                                                            <fontDescription key="fontDescription" style="UICTFontTextStyleFootnote"/>
+                                                            <color key="textColor" systemColor="systemRedColor"/>
+                                                            <nil key="highlightedColor"/>
+                                                        </label>
+                                                    </subviews>
+                                                </stackView>
                                             </subviews>
                                             <constraints>
-                                                <constraint firstAttribute="trailingMargin" secondItem="K6d-lk-BaS" secondAttribute="trailing" constant="8" id="3Fi-qL-NC4"/>
-                                                <constraint firstItem="K6d-lk-BaS" firstAttribute="bottom" secondItem="adQ-Zb-AdA" secondAttribute="bottomMargin" id="Fi2-kL-lxm"/>
-                                                <constraint firstAttribute="trailing" secondItem="tMP-2W-Iam" secondAttribute="trailing" constant="16" id="S3O-mx-HEU"/>
-                                                <constraint firstItem="tMP-2W-Iam" firstAttribute="top" secondItem="adQ-Zb-AdA" secondAttribute="top" constant="6" id="jaE-fV-Pmo"/>
-                                                <constraint firstItem="tMP-2W-Iam" firstAttribute="leading" secondItem="adQ-Zb-AdA" secondAttribute="leading" constant="16" id="nof-s2-cUU"/>
-                                                <constraint firstItem="K6d-lk-BaS" firstAttribute="leading" secondItem="adQ-Zb-AdA" secondAttribute="leadingMargin" id="pDP-ts-nZj"/>
+                                                <constraint firstItem="PDH-UR-Stk" firstAttribute="leading" secondItem="adQ-Zb-AdA" secondAttribute="leading" constant="16" id="nof-s2-cUU"/>
+                                                <constraint firstAttribute="trailing" secondItem="PDH-UR-Stk" secondAttribute="trailing" constant="16" id="S3O-mx-HEU"/>
+                                                <constraint firstItem="PDH-UR-Stk" firstAttribute="top" secondItem="adQ-Zb-AdA" secondAttribute="top" constant="6" id="jaE-fV-Pmo"/>
+                                                <constraint firstAttribute="bottom" secondItem="PDH-UR-Stk" secondAttribute="bottom" constant="7.5" id="Fi2-kL-lxm"/>
                                             </constraints>
                                         </tableViewCellContentView>
                                     </tableViewCell>
@@ -5852,14 +5725,6 @@
                                             </constraints>
                                         </tableViewCellContentView>
                                     </tableViewCell>
-                                    <tableViewCell clipsSubviews="YES" contentMode="scaleToFill" preservesSuperviewLayoutMargins="YES" selectionStyle="default" indentationWidth="10" rowHeight="17" id="qni-54-fN4">
-                                        <rect key="frame" x="0.0" y="501.5" width="375" height="17"/>
-                                        <autoresizingMask key="autoresizingMask"/>
-                                        <tableViewCellContentView key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" preservesSuperviewLayoutMargins="YES" insetsLayoutMarginsFromSafeArea="NO" tableViewCell="qni-54-fN4" id="XEf-fV-UrB">
-                                            <rect key="frame" x="0.0" y="0.0" width="375" height="17"/>
-                                            <autoresizingMask key="autoresizingMask"/>
-                                        </tableViewCellContentView>
-                                    </tableViewCell>
                                 </cells>
                             </tableViewSection>
                             <tableViewSection headerTitle="Settings" id="sym-Tb-zFM">
@@ -5943,19 +5808,18 @@
                                             <rect key="frame" x="0.0" y="0.0" width="375" height="44"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" ambiguous="YES" text="Include in Dashboard" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="2" baselineAdjustment="alignBaselines" minimumScaleFactor="0.59999999999999998" translatesAutoresizingMaskIntoConstraints="NO" id="KC4-pP-rEh">
-                                                    <rect key="frame" x="16" y="12" width="307" height="21"/>
+                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Include in Dashboard" textAlignment="natural" lineBreakMode="wordWrap" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="KC4-pP-rEh">
+                                                    <rect key="frame" x="16" y="12" width="295" height="21"/>
                                                     <fontDescription key="fontDescription" style="UICTFontTextStyleBody"/>
                                                     <nil key="textColor"/>
                                                     <nil key="highlightedColor"/>
                                                 </label>
-                                                <button opaque="NO" contentMode="scaleAspectFit" ambiguous="YES" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="jEE-83-Z9O">
-                                                    <rect key="frame" x="327" y="6" width="32" height="32"/>
+                                                <button opaque="NO" contentMode="scaleAspectFit" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="jEE-83-Z9O">
+                                                    <rect key="frame" x="315" y="0.0" width="44" height="44"/>
                                                     <constraints>
-                                                        <constraint firstAttribute="width" constant="32" id="BJ6-Tf-lHn"/>
-                                                        <constraint firstAttribute="height" constant="32" id="hcT-zv-Ql2"/>
+                                                        <constraint firstAttribute="width" constant="44" id="BJ6-Tf-lHn"/>
+                                                        <constraint firstAttribute="height" constant="44" id="hcT-zv-Ql2"/>
                                                     </constraints>
-                                                    <state key="normal" image="Share"/>
                                                     <connections>
                                                         <action selector="sharePrinterURLQRCode:" destination="RQs-UQ-7OZ" eventType="touchUpInside" id="zgZ-Z5-jvl"/>
                                                     </connections>
@@ -5963,10 +5827,12 @@
                                             </subviews>
                                             <constraints>
                                                 <constraint firstAttribute="trailing" secondItem="jEE-83-Z9O" secondAttribute="trailing" constant="16" id="9Ki-eH-whJ"/>
-                                                <constraint firstItem="KC4-pP-rEh" firstAttribute="top" secondItem="rHj-Tt-x2c" secondAttribute="topMargin" constant="1" id="HvI-6N-ITP"/>
+                                                <constraint firstItem="KC4-pP-rEh" firstAttribute="top" relation="greaterThanOrEqual" secondItem="rHj-Tt-x2c" secondAttribute="top" constant="10" id="HvI-6N-ITP"/>
+                                                <constraint firstItem="KC4-pP-rEh" firstAttribute="centerY" secondItem="rHj-Tt-x2c" secondAttribute="centerY" id="QRu-Dt-Y2K"/>
                                                 <constraint firstItem="jEE-83-Z9O" firstAttribute="centerY" secondItem="rHj-Tt-x2c" secondAttribute="centerY" id="SQs-Mj-hw9"/>
                                                 <constraint firstItem="jEE-83-Z9O" firstAttribute="leading" secondItem="KC4-pP-rEh" secondAttribute="trailing" constant="4" id="lwP-5v-Vr1"/>
-                                                <constraint firstItem="KC4-pP-rEh" firstAttribute="bottom" secondItem="rHj-Tt-x2c" secondAttribute="bottomMargin" id="t5m-29-iHb"/>
+                                                <constraint firstAttribute="bottom" relation="greaterThanOrEqual" secondItem="KC4-pP-rEh" secondAttribute="bottom" constant="10" id="t5m-29-iHb"/>
+                                                <constraint firstItem="jEE-83-Z9O" firstAttribute="top" relation="greaterThanOrEqual" secondItem="rHj-Tt-x2c" secondAttribute="top" id="QRb-F5-u6s"/>
                                                 <constraint firstItem="KC4-pP-rEh" firstAttribute="leading" secondItem="rHj-Tt-x2c" secondAttribute="leadingMargin" id="z6L-f1-bd9"/>
                                             </constraints>
                                         </tableViewCellContentView>
@@ -8934,7 +8800,6 @@
         <image name="Reorder" width="32" height="32"/>
         <image name="Security" width="32" height="32"/>
         <image name="Settings" width="24" height="24"/>
-        <image name="Share" width="32" height="32"/>
         <image name="Siri" width="32" height="32"/>
         <image name="Sponsors" width="32" height="32"/>
         <image name="Support" width="32" height="32"/>

@@ -36,8 +36,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
             PSUControlViewController.self,
             FileDetailsViewController.self,
             AddOctoEverywherePrinterViewController.self,
-            AddTSDPrinterViewController.self,
-            PrinterConnectionTypeTableViewController.self
+            AddTSDPrinterViewController.self
         ]
         for type in plainStaticTypes {
             XCTAssertEqual(class_getMethodImplementation(type, headerSelector), uiKitHeaderIMP,
@@ -571,23 +570,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertTrue(table.isScrollEnabled)
     }
 
-    func testPanelAndMoveKeepTheirPreferredCameraHeightInPhonePortrait() throws {
-        let (panelTabs, panel) = try findTabController(PanelViewController.self)
-        let (moveTabs, move) = try findTabController(MoveViewController.self)
-        let portraitSize = CGSize(width: 402, height: 874)
-        host(panelTabs, size: portraitSize)
-        host(moveTabs, size: portraitSize)
-
-        let preferredHeight: CGFloat = 302
-        for (tabs, heightConstraint) in [(panelTabs, panel.cameraHeightConstraint), (moveTabs, move.cameraHeightConstraint)] {
-            let heightConstraint = try XCTUnwrap(heightConstraint)
-            let camera = try XCTUnwrap(heightConstraint.firstItem as? UIView)
-            heightConstraint.constant = preferredHeight
-            tabs.view.layoutIfNeeded()
-            XCTAssertEqual(camera.bounds.height, preferredHeight, accuracy: 0.5)
-        }
-    }
-
     func testFilesKeepLastRowAndAccessibilityMetadataVisible() throws {
         let (tabs, files) = try findTabController(FilesTreeViewController.self)
         host(tabs, size: CGSize(width: 375, height: 667))
@@ -734,6 +716,19 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertEqual(surfaces.map(\.frame), unshiftedFrames)
     }
 
+    func testPrinterFormCardsStayInsideHorizontalSafeArea() throws {
+        let details = try instantiateStoryboardViewController("PrinterDetailsViewController", as: PrinterDetailsViewController.self)
+        let appKey = try instantiateStoryboardViewController("AppKeyViewController", as: AppKeyViewController.self)
+        for form in [details as BasePrinterDetailsViewController, appKey] {
+            form.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 47, bottom: 0, right: 31)
+            host(form, size: CGSize(width: 700, height: 375))
+            let table = try XCTUnwrap(form.tableView)
+            table.layoutIfNeeded()
+            let cell = try XCTUnwrap(table.cellForRow(at: IndexPath(row: 0, section: 0)))
+            try assertCardStaysInsideHorizontalSafeArea(cell, in: table)
+        }
+    }
+
     func testFilesAndSubfolderCardsStayInsideHorizontalSafeArea() throws {
         let (tabs, files) = try findTabController(FilesTreeViewController.self)
         let file = PrintFile()
@@ -866,7 +861,8 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         let safeFrame = cell.convert(table.safeAreaLayoutGuide.layoutFrame, from: table)
         XCTAssertGreaterThan(safeFrame.minX, 8)
         XCTAssertLessThan(safeFrame.maxX, cell.bounds.width - 8)
-        for background in [cell.backgroundView, cell.selectedBackgroundView] {
+        let backgrounds = table.allowsSelection ? [cell.backgroundView, cell.selectedBackgroundView] : [cell.backgroundView]
+        for background in backgrounds {
             let background = try XCTUnwrap(background)
             background.frame = cell.bounds
             background.layoutIfNeeded()

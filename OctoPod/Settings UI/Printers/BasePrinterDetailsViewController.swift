@@ -2,6 +2,9 @@ import UIKit
 import SafariServices
 
 class BasePrinterDetailsViewController: ThemedStaticUITableViewController {
+
+    @IBOutlet weak var hostnameField: UITextField!
+    @IBOutlet weak var urlErrorMessageLabel: UILabel!
     
     lazy var printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
@@ -11,6 +14,26 @@ class BasePrinterDetailsViewController: ThemedStaticUITableViewController {
     let notificationsManager: NotificationsManager = { return (UIApplication.shared.delegate as! AppDelegate).notificationsManager }()
     
     var newPrinterPosition: Int16!  // Will have a value only when adding a new printer
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        if let urlErrorMessageLabel {
+            setURLErrorVisible(!urlErrorMessageLabel.isHidden, updatesTableLayout: false)
+        }
+    }
+
+    func setURLErrorVisible(_ visible: Bool, updatesTableLayout: Bool = true) {
+        let shouldHide = !visible
+        let visibilityChanged = urlErrorMessageLabel.isHidden != shouldHide
+        urlErrorMessageLabel.isHidden = shouldHide
+        urlErrorMessageLabel.isAccessibilityElement = visible
+        let elements: [UIView] = visible ? [hostnameField, urlErrorMessageLabel] : [hostnameField]
+        hostnameField.superview?.accessibilityElements = elements
+        if visibilityChanged && updatesTableLayout {
+            tableView.beginUpdates()
+            tableView.endUpdates()
+        }
+    }
 
     /// Size a titled printer-setup header to its wrapped text. Grouped headers
     /// otherwise stay on one line and clip titles such as HTTP-godkjenning.

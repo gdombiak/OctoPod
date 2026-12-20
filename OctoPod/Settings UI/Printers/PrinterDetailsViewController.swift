@@ -2,13 +2,13 @@ import UIKit
 import CoreData
 
 class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPrinterDelegate, UIPopoverPresentationControllerDelegate {
+
+    override var showsSectionCards: Bool { true }
     
     var updatePrinter: Printer? = nil
     var scannedKey: String?
 
     @IBOutlet weak var printerNameField: UITextField!
-    @IBOutlet weak var hostnameField: UITextField!
-    @IBOutlet weak var urlErrorMessageLabel: UILabel!
     @IBOutlet weak var apiKeyField: UITextField!
     
     @IBOutlet weak var usernameField: UITextField!
@@ -32,9 +32,27 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        let shareSymbol = UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
+        shareQRCodeButton.setImage(UIImage(systemName: "square.and.arrow.up", withConfiguration: shareSymbol), for: .normal)
+        shareQRCodeButton.accessibilityLabel = NSLocalizedString("Share", comment: "Share button label")
         
         lockedSaveButton = UIBarButtonItem(image: UIImage(named: "AppLocked"), style: .plain, target: nil, action: nil)
         lockedSaveButton.isEnabled = false
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard #available(iOS 26.0, *), let tabs = tabBarController,
+              view.isDescendant(of: tabs.view), !tabs.contentLayoutGuide.layoutFrame.isEmpty else { return }
+
+        // Let the last row scroll clear of the floating tab bar.
+        let tabContent = tabs.view.convert(tabs.contentLayoutGuide.layoutFrame, to: view)
+        let systemBottomInset = view.safeAreaInsets.bottom - additionalSafeAreaInsets.bottom
+        let extraBottomInset = max(0, view.bounds.maxY - tabContent.maxY + 5 - systemBottomInset)
+        if abs(additionalSafeAreaInsets.bottom - extraBottomInset) > 0.5 {
+            additionalSafeAreaInsets.bottom = extraBottomInset
+        }
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -55,7 +73,7 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
             }
         } else {
             // Hide URL error message
-            urlErrorMessageLabel.isHidden = true
+            setURLErrorVisible(false)
             // Enable scanning for OctoPrint instances
             scanInstallationsButton.isEnabled = true
             // Calculate printer URL and enable/disable share QR Code button
@@ -150,13 +168,12 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     }
     
     override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
-        if indexPath.section == 3 {
+        if indexPath.section == 3 || indexPath.section == 4 {
             return UITableView.automaticDimension
         }
         if indexPath.section == 0 {
             if indexPath.row == 1 && !urlErrorMessageLabel.isHidden {
-                // Show higher row height so we can display error message
-                return 70
+                return UITableView.automaticDimension
             }
         }
         return 44
@@ -240,7 +257,7 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
         printerNameField.text = printer.name
         hostnameField.text = printer.hostname
         // Hide or show URL error message for the currently stored value
-        urlErrorMessageLabel.isHidden = PrinterUtils.isValidURL(inputURL: printer.hostname)
+        setURLErrorVisible(!PrinterUtils.isValidURL(inputURL: printer.hostname))
         apiKeyField.text = scannedKey == nil ? printer.apiKey : scannedKey
         usernameField.text = printer.username
         passwordField.text = printer.password
@@ -262,12 +279,19 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
     }
     
     fileprivate func updatePrinterURL() {
-        if let printerName = printerNameField.text, !printerName.isEmpty {
-            printerURLLabel.text = "octopod://\(printerName)"
-            shareQRCodeButton.isEnabled = true
-        } else {
-            printerURLLabel.text = "octopod://"
-            shareQRCodeButton.isEnabled = false
+        let printerName = printerNameField.text ?? ""
+        let url = "octopod://\(printerName)"
+        shareQRCodeButton.isEnabled = !printerName.isEmpty
+        guard printerURLLabel.text != url else { return }
+
+        let fittingSize = CGSize(width: printerURLLabel.bounds.width, height: .greatestFiniteMagnitude)
+        let oldHeight = printerURLLabel.sizeThatFits(fittingSize).height
+        printerURLLabel.text = url
+        if tableView.window != nil, printerURLLabel.sizeThatFits(fittingSize).height != oldHeight {
+            UIView.performWithoutAnimation {
+                tableView.beginUpdates()
+                tableView.endUpdates()
+            }
         }
     }
     
@@ -296,17 +320,6 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
         return PrinterUtils.normalizedValidURL(inputURL: inputURL)
     }
 
-    fileprivate func setURLErrorVisible(_ visible: Bool) {
-        let shouldHide = !visible
-        guard urlErrorMessageLabel.isHidden != shouldHide else {
-            return
-        }
-        urlErrorMessageLabel.isHidden = shouldHide
-        // Refresh row height that will handle error message
-        tableView.beginUpdates()
-        tableView.endUpdates()
-    }
-
     fileprivate func themeLabels() {
         // Theme labels
         let theme = Theme.currentTheme()
@@ -316,6 +329,7 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
         let placeHolderAttributes: [ NSAttributedString.Key : Any ] = [.foregroundColor: theme.placeholderColor()]
         scanAPIKeyButton.tintColor = tintColor
         scanInstallationsButton.tintColor = tintColor
+        shareQRCodeButton.tintColor = tintColor
         includeDashboardLabel.textColor = textColor
         showCameraLabel.textColor = textColor
         printerNameField.backgroundColor = backgroundColor
