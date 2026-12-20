@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import OctoPod
 
@@ -390,4 +391,83 @@ final class CameraHeightConstraintsTests: XCTestCase {
             line: line
         )
     }
+}
+
+final class EmbeddedCameraRotationTests: PrinterManagerTestCase {
+    func testPhoneCameraReturnsWhenPortraitContentIsShorterThanScreen() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("The iPhone hides the embedded camera in landscape")
+        }
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.isCoreDataReady }, object: nil)
+        wait(for: [ready], timeout: 5)
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://fixture.local")
+        let printer = try XCTUnwrap(printerManager.getDefaultPrinter())
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: PanelViewController.self))
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let controllers = try XCTUnwrap(tabs.viewControllers).map { ($0 as? UINavigationController)?.topViewController ?? $0 }
+        let panel = try XCTUnwrap(controllers.compactMap { $0 as? PanelViewController }.first)
+        let move = try XCTUnwrap(controllers.compactMap { $0 as? MoveViewController }.first)
+        panel.printerManager = printerManager
+        move.printerManager = printerManager
+        panel.loadViewIfNeeded()
+        move.loadViewIfNeeded()
+
+        let screen = UIUtils.cameraPortraitScreenDimensions(from: UIScreen.main.bounds)
+        let portrait = CGSize(width: screen.width, height: screen.height - 49)
+        let landscape = CGSize(width: screen.height, height: screen.width)
+        let transition = CameraRotationTransition()
+        let cases: [(UIViewController, NSLayoutConstraint, CGFloat)] = [
+            (panel, panel.cameraHeightConstraint, panel.camera4_3HeightConstraintPortrait),
+            (move, move.cameraHeightConstraint, move.camera4_3HeightConstraintPortrait)
+        ]
+
+        for (controller, height, portraitHeight) in cases {
+            let name = String(describing: type(of: controller))
+            printer.hideCamera = false
+            controller.viewWillTransition(to: landscape, with: transition)
+            XCTAssertEqual(height.constant, 0, name)
+            controller.viewWillTransition(to: portrait, with: transition)
+            XCTAssertGreaterThan(portraitHeight, 0, name)
+            XCTAssertEqual(height.constant, portraitHeight, name)
+
+            printer.hideCamera = true
+            controller.viewWillTransition(to: landscape, with: transition)
+            controller.viewWillTransition(to: portrait, with: transition)
+            XCTAssertEqual(height.constant, 0, name)
+        }
+    }
+}
+
+private final class CameraRotationTransition: NSObject, UIViewControllerTransitionCoordinator {
+    let isAnimated = false
+    let presentationStyle: UIModalPresentationStyle = .none
+    let initiallyInteractive = false
+    let isInterruptible = false
+    let isInteractive = false
+    let isCancelled = false
+    let transitionDuration: TimeInterval = 0
+    let percentComplete: CGFloat = 1
+    let completionVelocity: CGFloat = 1
+    let completionCurve: UIView.AnimationCurve = .linear
+    let containerView = UIView()
+    let targetTransform = CGAffineTransform.identity
+
+    func viewController(forKey key: UITransitionContextViewControllerKey) -> UIViewController? { nil }
+    func view(forKey key: UITransitionContextViewKey) -> UIView? { nil }
+
+    func animate(alongsideTransition animation: ((UIViewControllerTransitionCoordinatorContext) -> Void)?,
+                 completion: ((UIViewControllerTransitionCoordinatorContext) -> Void)? = nil) -> Bool {
+        animation?(self)
+        completion?(self)
+        return true
+    }
+
+    func animateAlongsideTransition(in view: UIView?, animation: ((UIViewControllerTransitionCoordinatorContext) -> Void)?,
+                                    completion: ((UIViewControllerTransitionCoordinatorContext) -> Void)? = nil) -> Bool {
+        animate(alongsideTransition: animation, completion: completion)
+    }
+
+    func notifyWhenInteractionEnds(_ handler: @escaping (UIViewControllerTransitionCoordinatorContext) -> Void) {}
+    func notifyWhenInteractionChanges(_ handler: @escaping (UIViewControllerTransitionCoordinatorContext) -> Void) {}
 }

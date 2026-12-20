@@ -164,8 +164,9 @@ class MoveViewController: UIViewController, OctoPrintClientDelegate, OctoPrintSe
             return
         }
         if let printer = printerManager.getDefaultPrinter() {
-            // Update layout depending on camera orientation
-            updateForCameraOrientation(orientation: UIImage.Orientation(rawValue: Int(printer.cameraOrientation))!, devicePortrait: size.height == screenHeight)
+            // An opaque tab bar can shorten the iPhone's portrait content height.
+            let isPortrait = traitCollection.userInterfaceIdiom == .phone ? size.height >= size.width : size.height == screenHeight
+            updateForCameraOrientation(orientation: UIImage.Orientation(rawValue: Int(printer.cameraOrientation))!, devicePortrait: isPortrait)
         }
     }
     

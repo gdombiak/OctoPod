@@ -705,8 +705,9 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
             return
         }
         if let printer = printerManager.getDefaultPrinter() {
-            // Update layout depending on camera orientation
-            updateForCameraOrientation(orientation: UIImage.Orientation(rawValue: Int(printer.cameraOrientation))!, devicePortrait: size.height == screenHeight)
+            // An opaque tab bar can shorten the iPhone's portrait content height.
+            let isPortrait = traitCollection.userInterfaceIdiom == .phone ? size.height >= size.width : size.height == screenHeight
+            updateForCameraOrientation(orientation: UIImage.Orientation(rawValue: Int(printer.cameraOrientation))!, devicePortrait: isPortrait)
             // Hide/show camera grid button based on orientation
             if self.cameraGridButton != nil {
                 self.cameraGridButton.isHidden = !self.showCameraGridButton()
