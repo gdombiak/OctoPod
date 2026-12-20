@@ -72,7 +72,7 @@ final class PluginUpdatesViewController: PanelGuidanceViewController {
 
     private func configureAction(_ button: UIButton, configuration: UIButton.Configuration) {
         var configuration = configuration
-        configuration.title = button.title(for: .normal)
+        configuration.title = button.configuration?.title ?? button.title(for: .normal)
         configuration.baseForegroundColor = theme.primaryContentColor()
         configuration.baseBackgroundColor = theme.tintColor()
         configuration.cornerStyle = .large

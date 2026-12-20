@@ -277,6 +277,16 @@ final class PanelGuidanceTests: XCTestCase {
             XCTAssertTrue(updates.view.bounds.contains(button.convert(button.bounds, to: updates.view)))
             XCTAssertFalse(button.configuration?.title?.isEmpty ?? true)
         }
+
+        let titles = buttons.map { $0.configuration?.title }
+        updates.traitOverrides.preferredContentSizeCategory = .large
+        updates.updateTraitsIfNeeded()
+        XCTAssertEqual(footer.axis, .horizontal)
+        XCTAssertEqual(buttons.map { $0.configuration?.title }, titles)
+        updates.traitOverrides.preferredContentSizeCategory = .accessibilityMedium
+        updates.updateTraitsIfNeeded()
+        XCTAssertEqual(footer.axis, .vertical)
+        XCTAssertEqual(buttons.map { $0.configuration?.title }, titles)
     }
 
     private func withDefaults(_ test: (UserDefaults) -> Void) throws {

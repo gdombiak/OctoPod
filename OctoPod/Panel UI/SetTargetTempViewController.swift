@@ -46,7 +46,8 @@ class SetTargetTempViewController: PanelGuidanceViewController {
 
         let heading = makeLabel(temperatureTitle ?? newTemperatureLabel.text, style: .headline)
         heading.accessibilityTraits.insert(.header)
-        let header = UIStackView(arrangedSubviews: [iconBadge("thermometer.medium"), heading])
+        let thermometer = UIImage(systemName: "thermometer.medium") == nil ? "thermometer" : "thermometer.medium"
+        let header = UIStackView(arrangedSubviews: [iconBadge(thermometer), heading])
         header.alignment = .center
         header.spacing = 10
         content.addArrangedSubview(header)
