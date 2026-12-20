@@ -31,6 +31,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     private var restoredSavedFilters = false
     private var coreDataAppearanceDeferred = false
     private var coreDataAppearanceSetupActive = false
+    private var filtersTabBarConstraint: NSLayoutConstraint?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -69,6 +70,18 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
             return
         }
         configureForCoreDataReadyAppearance()
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        if #available(iOS 26.0, *), let tabs = tabBarController,
+           filtersTabBarConstraint?.isActive != true, view.isDescendant(of: tabs.view) {
+            let constraint = tempFilterButton.bottomAnchor.constraint(
+                lessThanOrEqualTo: tabs.contentLayoutGuide.bottomAnchor, constant: -5
+            )
+            constraint.isActive = true
+            filtersTabBarConstraint = constraint
+        }
     }
 
     @objc private func coreDataDidBecomeReady() {
@@ -452,7 +465,8 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
             button.titleLabel?.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: digitFont, maximumPointSize: 24)
             button.titleLabel?.adjustsFontForContentSizeCategory = true
             button.addAction(UIAction { [weak self] _ in
-                self?.gcodeField.text?.append(title)
+                guard let field = self?.gcodeField, field.isEnabled else { return }
+                field.insertText(title)
             }, for: .touchUpInside)
             digits.addArrangedSubview(button)
         }
