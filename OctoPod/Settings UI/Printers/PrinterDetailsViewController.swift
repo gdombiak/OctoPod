@@ -194,12 +194,11 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
 
     // In a storyboard-based application, you will often want to do a little preparation before navigation
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
-        if segue.identifier == "goto_scan_installations" {
-            segue.destination.popoverPresentationController!.delegate = self
-            // Make the popover appear at the middle of the button
-            segue.destination.popoverPresentationController!.sourceRect = CGRect(x: 0, y: scanInstallationsButton.frame.size.height/2, width: 0, height: 0)
-            // Adjust width of popover based on screen size
-            segue.destination.preferredContentSize = CGSize(width: tableView.frame.size.width * 0.80, height: 250)
+        if segue.identifier == "goto_scan_installations",
+           let scanner = segue.destination as? ScanInstallationsViewController {
+            scanner.popoverPresentationController?.delegate = self
+            scanner.popoverPresentationController?.sourceRect = scanInstallationsButton.bounds
+            scanner.prepareToPresent(from: self)
         }
     }
  

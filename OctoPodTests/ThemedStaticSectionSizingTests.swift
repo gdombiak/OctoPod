@@ -451,6 +451,57 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }
     }
 
+    func testScanPopoverReturnsDiscoveredPrinterToBothSetupForms() throws {
+        let details = try instantiateStoryboardViewController("PrinterDetailsViewController", as: PrinterDetailsViewController.self)
+        let appKey = try instantiateStoryboardViewController("AppKeyViewController", as: AppKeyViewController.self)
+        let fixtureName = "OctoPrint discovery fixture"
+        let expectedURL = "http://127.0.0.1:5000/octoprint"
+        details.loadViewIfNeeded()
+        appKey.loadViewIfNeeded()
+
+        for (form, name, hostname) in [
+            (details as BasePrinterDetailsViewController, try XCTUnwrap(details.printerNameField), try XCTUnwrap(details.hostnameField)),
+            (appKey as BasePrinterDetailsViewController, try XCTUnwrap(appKey.printerNameField), try XCTUnwrap(appKey.hostnameField))
+        ] {
+            let navigation = UINavigationController(rootViewController: form)
+            host(navigation, size: CGSize(width: 375, height: 667))
+            applyContentSizeCategory(.accessibilityExtraExtraExtraLarge, to: form)
+            form.performSegue(withIdentifier: "goto_scan_installations", sender: nil)
+            let scan = try XCTUnwrap(navigation.presentedViewController as? ScanInstallationsViewController)
+            let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                scan.viewIfLoaded?.window != nil && !scan.isBeingPresented
+            }, object: nil)
+            wait(for: [appeared], timeout: 5)
+
+            let browser = NetServiceBrowser()
+            scan.netServiceBrowser(browser, didNotSearch: [:])
+            let fixture = DiscoveredOctoPrintFixture(domain: "local.", type: "_octoprint._tcp.", name: fixtureName, port: 5000)
+            scan.netServiceBrowser(browser, didFind: fixture, moreComing: false)
+            scan.netServiceDidResolveAddress(fixture)
+            scan.netServiceDidResolveAddress(fixture)
+            scan.view.layoutIfNeeded()
+
+            let rows = scan.content.arrangedSubviews.compactMap { $0 as? UIStackView }
+                .flatMap(\.arrangedSubviews).compactMap { $0 as? UIButton }
+                .filter { $0.accessibilityLabel == fixtureName }
+            XCTAssertEqual(rows.count, 1)
+            let row = try XCTUnwrap(rows.first)
+            XCTAssertEqual(row.accessibilityValue, expectedURL)
+            XCTAssertGreaterThanOrEqual(row.bounds.height, 44)
+            let labels = try XCTUnwrap(row.subviews.compactMap { $0 as? UIStackView }.first)
+            for label in labels.arrangedSubviews.compactMap({ $0 as? UILabel }) {
+                let fit = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+                XCTAssertGreaterThanOrEqual(label.bounds.height + 1, fit.height)
+            }
+
+            row.sendActions(for: .primaryActionTriggered)
+            let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                name.text == fixtureName && hostname.text == expectedURL
+            }, object: nil)
+            wait(for: [returned], timeout: 5)
+        }
+    }
+
     func testSettingsDynamicTypeFooterPreservesVersionTitle() throws {
         let (tabBar, settings) = try findTabController(SettingsViewController.self)
         XCTAssertTrue(settings is DynamicTypeStaticUITableViewController)
@@ -1053,5 +1104,21 @@ private final class ProgrammaticDynamicTypeTableController: DynamicTypeStaticUIT
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         return footerTitle
+    }
+}
+
+private final class DiscoveredOctoPrintFixture: NetService {
+    override var addresses: [Data]? {
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+        return [withUnsafeBytes(of: &address) { Data($0) }]
+    }
+
+    override func resolve(withTimeout timeout: TimeInterval) {}
+
+    override func txtRecordData() -> Data? {
+        NetService.data(fromTXTRecord: ["path": Data("/octoprint/".utf8)])
     }
 }
