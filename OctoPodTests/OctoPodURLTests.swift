@@ -910,12 +910,17 @@ final class PrinterDetailsValidationRegressionTests: PrinterManagerTestCase {
         defer { editWindow.isHidden = true }
 
         XCTAssertFalse(editVC.urlErrorMessageLabel.isHidden)
+        XCTAssertTrue(editVC.urlErrorMessageLabel.isAccessibilityElement)
+        XCTAssertEqual(editVC.hostnameField.superview?.accessibilityElements as? [UIView],
+                       [editVC.hostnameField, editVC.urlErrorMessageLabel])
 
         // Correct with a bare hostname + port + reverse-proxy path + whitespace, tap Save without leaving field.
         editVC.hostnameField.text = "  octopi.local:5000/octoprint/ \n"
         editVC.hostnameField.sendActions(for: .editingChanged)
         XCTAssertTrue(editVC.saveButton.isEnabled)
         XCTAssertTrue(editVC.urlErrorMessageLabel.isHidden)
+        XCTAssertFalse(editVC.urlErrorMessageLabel.isAccessibilityElement)
+        XCTAssertEqual(editVC.hostnameField.superview?.accessibilityElements as? [UIView], [editVC.hostnameField])
 
         editVC.saveChanges(editVC.saveButton!)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))

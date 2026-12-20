@@ -262,13 +262,15 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
                 printerDetailsController.newPrinterPosition = Int16(printers.count)
             }
         } else if segue.identifier == "selectConnectivityType",
-                  let popover = segue.destination.popoverPresentationController {
+                  let picker = segue.destination as? PrinterConnectionTypeViewController,
+                  let popover = picker.popoverPresentationController {
             popover.delegate = self
             if let button = sender as? UIButton {
                 popover.barButtonItem = nil
                 popover.sourceView = button
                 popover.sourceRect = button.bounds
             }
+            picker.prepareToPresent(from: self)
         }
     }
     

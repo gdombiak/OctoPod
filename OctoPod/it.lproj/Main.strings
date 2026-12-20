@@ -979,8 +979,8 @@
 /* Class = "UITextField"; placeholder = "Hostname (e.g. http://octopi.local)"; ObjectID = "tMP-2W-Iam"; */
 "tMP-2W-Iam.placeholder" = "Hostname (ad es. http://octopi.local)";
 
-/* Class = "UITableViewSection"; headerTitle = "Select Connection Type"; ObjectID = "toN-uy-OtV"; */
-"toN-uy-OtV.headerTitle" = "Seleziona il tipo di connessione";
+/* Class = "UILabel"; text = "Select Connection Type"; ObjectID = "toN-uy-OtV"; */
+"toN-uy-OtV.text" = "Seleziona il tipo di connessione";
 
 /* Class = "UITableViewSection"; headerTitle = "Palette 2"; ObjectID = "Tqi-wZ-CN5"; */
 "Tqi-wZ-CN5.headerTitle" = "Palette 2";

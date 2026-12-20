@@ -979,8 +979,8 @@
 /* Class = "UITextField"; placeholder = "Hostname (e.g. http://octopi.local)"; ObjectID = "tMP-2W-Iam"; */
 "tMP-2W-Iam.placeholder" = "Vertsnavn (f.eks. http://octopi.local)";
 
-/* Class = "UITableViewSection"; headerTitle = "Select Connection Type"; ObjectID = "toN-uy-OtV"; */
-"toN-uy-OtV.headerTitle" = "Velg tilkoblingstype";
+/* Class = "UILabel"; text = "Select Connection Type"; ObjectID = "toN-uy-OtV"; */
+"toN-uy-OtV.text" = "Velg tilkoblingstype";
 
 /* Class = "UITableViewSection"; headerTitle = "Palette 2"; ObjectID = "Tqi-wZ-CN5"; */
 "Tqi-wZ-CN5.headerTitle" = "Palette 2";

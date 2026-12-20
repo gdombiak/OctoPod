@@ -45,7 +45,7 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
             "SetTargetTempViewController", "LayerNotificationsViewController", "PluginUpdatesViewController",
             "NotRefreshingReasonViewController", "SelectDefaultPrinterViewController", "RemindersViewController",
             "TemperatureTip", "SwitchPrintersTip", "ExtrudeSpeedViewController", "FileUploadViewController",
-            "ScanInstallationsViewController"
+            "ScanInstallationsViewController", "PrinterConnectionTypeViewController"
         ]
 
         for layout in layouts {
@@ -112,6 +112,8 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
         guard #available(iOS 17, *) else { throw XCTSkip("Requires per-controller Dynamic Type overrides") }
         let locale = try XCTUnwrap(Bundle(for: AppKeyViewController.self).preferredLocalizations.first)
         let message = NSLocalizedString("Invalid printer URL. Enter a valid HTTP or HTTPS address before opening OctoPrint.", comment: "")
+        let hostnameRow = IndexPath(row: 1, section: 0)
+        let usernameRow = IndexPath(row: 0, section: 1)
         let statusRow = IndexPath(row: 0, section: 4)
 
         for layout in layouts {
@@ -127,6 +129,9 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
             window.layoutIfNeeded()
             let table = try XCTUnwrap(form.tableView)
             let hostname = try XCTUnwrap(form.hostnameField)
+            let inlineError = try XCTUnwrap(form.urlErrorMessageLabel)
+            XCTAssertFalse(inlineError.isAccessibilityElement)
+            XCTAssertEqual(hostname.superview?.accessibilityElements as? [UIView], [hostname])
 
             for size in Self.textSizes {
                 form.traitOverrides.preferredContentSizeCategory = size
@@ -145,6 +150,29 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
                 verifyText(label, context: context)
                 let labelFrame = label.convert(label.bounds, to: cell.contentView)
                 XCTAssertTrue(cell.contentView.bounds.insetBy(dx: -1, dy: -1).contains(labelFrame), context)
+
+                table.scrollToRow(at: hostnameRow, at: .top, animated: false)
+                table.layoutIfNeeded()
+                let hostnameCell = try XCTUnwrap(table.cellForRow(at: hostnameRow))
+                XCTAssertFalse(inlineError.isHidden, context)
+                XCTAssertTrue(inlineError.isAccessibilityElement, context)
+                XCTAssertEqual(hostname.superview?.accessibilityElements as? [UIView], [hostname, inlineError], context)
+                verifyText(inlineError, context: context)
+                let errorFrame = inlineError.convert(inlineError.bounds, to: hostnameCell.contentView)
+                let fieldFrame = hostname.convert(hostname.bounds, to: hostnameCell.contentView)
+                XCTAssertEqual(errorFrame.minX, fieldFrame.minX, accuracy: 0.5, context)
+                XCTAssertGreaterThan(errorFrame.minY, fieldFrame.maxY, context)
+                XCTAssertTrue(hostnameCell.contentView.bounds.insetBy(dx: -0.5, dy: -0.5).contains(errorFrame), context)
+                let heightWithError = table.rectForRow(at: hostnameRow).height
+                hostname.text = "http://octopi.local"
+                hostname.sendActions(for: .editingChanged)
+                table.layoutIfNeeded()
+                XCTAssertTrue(inlineError.isHidden, context)
+                XCTAssertFalse(inlineError.isAccessibilityElement, context)
+                XCTAssertEqual(hostname.superview?.accessibilityElements as? [UIView], [hostname], context)
+                let compactHeight = table.rectForRow(at: hostnameRow).height
+                XCTAssertEqual(compactHeight, table.rectForRow(at: usernameRow).height, accuracy: 0.5, context)
+                XCTAssertLessThan(compactHeight, heightWithError, context)
             }
         }
     }
@@ -156,6 +184,9 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
             XCTAssertGreaterThanOrEqual(button.bounds.height + 1, 44, context)
             if let label = button.titleLabel, label.bounds.width > 1, !(label.text?.isEmpty ?? true) {
                 verifyText(label, context: context)
+            }
+            for row in button.subviews.compactMap({ $0 as? UIStackView }) {
+                verifyContent(in: row, context: context)
             }
             return
         }

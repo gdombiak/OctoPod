@@ -3,12 +3,12 @@ import SafariServices
 
 class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentationControllerDelegate {
 
+    override var showsSectionCards: Bool { true }
+
     /// Application Key that was obtained from OctoPrint after user clicked "Request" button
     var appKey: String?
 
     @IBOutlet weak var printerNameField: UITextField!
-    @IBOutlet weak var hostnameField: UITextField!
-    @IBOutlet weak var urlErrorMessageLabel: UILabel!
     
     @IBOutlet weak var usernameField: UITextField!
     @IBOutlet weak var passwordField: UITextField!
@@ -40,7 +40,7 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
 
         if !navigatedToOctoPrintWeb {
             // Hide URL error message
-            urlErrorMessageLabel.isHidden = true
+            setURLErrorVisible(false)
             requestStatusLabel.text = nil
             // Enable scanning for OctoPrint instances
             scanInstallationsButton.isEnabled = true
@@ -65,6 +65,9 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
     // MARK: - UITableViewDelegate
 
     override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
+        if indexPath.section == 0 && indexPath.row == 1 {
+            return urlErrorMessageLabel.isHidden ? 47.5 : UITableView.automaticDimension
+        }
         if indexPath.section == 3 {
             return UITableView.automaticDimension
         }
@@ -97,6 +100,9 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
             requestGeneration &+= 1
             requestedHostname = nil
             appKey = nil
+            if !urlErrorMessageLabel.isHidden && isValidURL() {
+                setURLErrorVisible(false)
+            }
         } else if (sender as AnyObject) === printerNameField {
             updateApprovedStatusMessage()
         }
@@ -114,11 +120,7 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
             requestedHostname = nil
             appKey = nil
         }
-        // Hide or show URL error message
-        urlErrorMessageLabel.isHidden = isValidURL()
-        // Refresh row height that will handle error message
-        tableView.beginUpdates()
-        tableView.endUpdates()
+        setURLErrorVisible(!isValidURL())
         updateNextButton()
         updateSaveButton()
     }
@@ -129,9 +131,7 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
               URLUtils.httpBaseURL(from: normalizedHostname) != nil else {
             requestGeneration &+= 1
             requestedHostname = nil
-            urlErrorMessageLabel.isHidden = false
-            tableView.beginUpdates()
-            tableView.endUpdates()
+            setURLErrorVisible(true)
             updateNextButton()
             return
         }
@@ -140,7 +140,7 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
         requestedHostname = normalizedHostname
         appKey = nil
         hostnameField.text = normalizedHostname
-        urlErrorMessageLabel.isHidden = true
+        setURLErrorVisible(false)
         self.displayRequestProgress(message: NSLocalizedString("Contacting OctoPrint.", comment: "")) {
             // Disable request button to prevent multiple requests
             self.requestKeyButton.isEnabled = false
@@ -383,7 +383,7 @@ class AppKeyViewController: BasePrinterDetailsViewController, UIPopoverPresentat
             self.appKey = nil
             self.requestStatusLabel.text = message
             self.requestStatusLabel.textColor = UIColor.red
-            self.urlErrorMessageLabel.isHidden = showURLError ? false : self.isValidURL()
+            self.setURLErrorVisible(showURLError || !self.isValidURL(), updatesTableLayout: false)
             // Enable changing URL of hostname and reverse proxy user/password
             self.hostnameField.isEnabled = true
             self.usernameField.isEnabled = true
