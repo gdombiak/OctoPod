@@ -6,7 +6,7 @@ class CameraEmbeddedViewController: UIViewController, OctoPrintSettingsDelegate,
 
     private static let CAMERA_INFO_GESTURES = "CAMERA_INFO_GESTURES"
 
-    let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
+    lazy var printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
     let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
     let octoLightHAService: OctoLightHAService = { return (UIApplication.shared.delegate as! AppDelegate).octoLightHAService }()
 

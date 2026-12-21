@@ -432,6 +432,7 @@ class CamerasViewController: UIViewController, UIPageViewControllerDataSource, U
             // Let's create a new one. Use one for HLS and another one for MJPEG
             controller = UIStoryboard(name: "Main", bundle: nil).instantiateViewController(withIdentifier: useHLS ? "CameraHLSEmbeddedViewController" : tsdPrinter ? "CameraTSDEmbeddedViewController" : "CameraMJPEGEmbeddedViewController") as! CameraEmbeddedViewController
         }
+        controller.printerManager = printerManager
         controller.cameraURL = url
         controller.cameraOrientation = cameraOrientation
         controller.infoGesturesAvailable = infoGesturesAvailable

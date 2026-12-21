@@ -17,6 +17,7 @@ class PrinterObserver: OctoPrintClientDelegate, OctoPrintPluginsDelegate {
     private var isDefaultPrinter: Bool = false
     
     private let printerIndex: Int // Position of printer in list of printers as defined by user (in Settings)
+    private let printerManager: PrinterManager?
     var printerName: String = ""
     var printerStatus: String = "--"
     var progress: String = "--%"
@@ -27,10 +28,11 @@ class PrinterObserver: OctoPrintClientDelegate, OctoPrintPluginsDelegate {
     var jobFile: String?
     var layer: String?
     
-    init(delegate: PrinterObserverDelegate, row: Int, printerIndex: Int) {
+    init(delegate: PrinterObserverDelegate, row: Int, printerIndex: Int, printerManager: PrinterManager? = nil) {
         self.delegate = delegate
         self.row = row
         self.printerIndex = printerIndex
+        self.printerManager = printerManager
     }
     
     // MARK: - Connection operations
@@ -39,10 +41,11 @@ class PrinterObserver: OctoPrintClientDelegate, OctoPrintPluginsDelegate {
         printerName = printer.name
         isDefaultPrinter = printer.defaultPrinter
 
-        if isDefaultPrinter {
-            self.octoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
+        let appDelegate = UIApplication.shared.delegate as! AppDelegate
+        if isDefaultPrinter && (self.printerManager == nil || self.printerManager === appDelegate.printerManager) {
+            self.octoPrintClient = appDelegate.octoprintClient
         } else {
-            let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
+            let printerManager: PrinterManager = self.printerManager ?? appDelegate.printerManager!
             let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
             self.octoPrintClient = OctoPrintClient(printerManager: printerManager, appConfiguration: appConfiguration)
         }

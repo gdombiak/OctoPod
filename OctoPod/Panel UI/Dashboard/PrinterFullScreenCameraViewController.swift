@@ -2,7 +2,7 @@ import UIKit
 
 class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDelegate, CameraViewDelegate {
 
-    let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
+    lazy var printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
 
     @IBOutlet weak var nextPrinterButton: UIButton!
     @IBOutlet weak var previousPrinterButton: UIButton!
@@ -18,10 +18,11 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         guard let camerasChild = children.last as? CamerasViewController else {
             fatalError("Check storyboard for missing CamerasViewController")
         }
+        camerasChild.printerManager = printerManager
         camerasViewController = camerasChild
         
         // Create printer observer that will listen to OctoPrint events
-        printerObserver = PrinterObserver(delegate: self, row: 0, printerIndex: 0)
+        printerObserver = PrinterObserver(delegate: self, row: 0, printerIndex: 0, printerManager: printerManager)
         
         // Add a gesture recognizer to camera view so we can handle taps
         camerasViewController?.embeddedCameraTappedCallback = {(CameraEmbeddedViewController) in
