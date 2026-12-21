@@ -34,6 +34,12 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         
         // Listen to event when new camera is selected so we can overlay print progres information
         camerasViewController?.embeddedCameraDelegate = self
+
+        let navSymbol = UIImage.SymbolConfiguration(pointSize: 24, weight: .medium)
+        previousPrinterButton.setImage(UIImage(systemName: "chevron.left.circle.fill", withConfiguration: navSymbol), for: .normal)
+        previousPrinterButton.accessibilityLabel = NSLocalizedString("Previous printer", comment: "VoiceOver label for switching to previous printer camera")
+        nextPrinterButton.setImage(UIImage(systemName: "chevron.right.circle.fill", withConfiguration: navSymbol), for: .normal)
+        nextPrinterButton.accessibilityLabel = NSLocalizedString("Next printer", comment: "VoiceOver label for switching to next printer camera")
     }
     
 
@@ -44,6 +50,8 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         let currentTheme = Theme.currentTheme()
         view.backgroundColor = currentTheme.backgroundColor()
         printerPositionLabel.textColor = currentTheme.textColor()
+        previousPrinterButton.tintColor = currentTheme.tintColor()
+        nextPrinterButton.tintColor = currentTheme.tintColor()
 
         // Hide tab bar (located at the bottom)
         self.tabBarController?.tabBar.isHidden = true

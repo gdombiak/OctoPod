@@ -17,15 +17,18 @@ class EnclosureGPIOViewCell: UITableViewCell {
     }
 
     func setPowerState(isPowerOn: Bool?) {
+        let symbol = UIImage.SymbolConfiguration(pointSize: 22, weight: .medium)
         if let on = isPowerOn {
             // Enable power button
             powerButton.isEnabled = !appConfiguration.appLocked() // Enable button only if app is not locked
-            powerButton.setImage(UIImage(named: on ? "TPPowerOn" : "TPPowerOff"), for: .normal)
+            powerButton.setImage(UIImage(systemName: on ? "power.circle.fill" : "power.circle", withConfiguration: symbol), for: .normal)
+            powerButton.tintColor = on ? .systemGreen : Theme.currentTheme().secondaryContentColor()
         } else {
             // Disable power button since state is undefined
             powerButton.isEnabled = false
             // Assume power is off so render this image
-            powerButton.setImage(UIImage(named: "TPPowerOff"), for: .normal)
+            powerButton.setImage(UIImage(systemName: "power.circle", withConfiguration: symbol), for: .normal)
+            powerButton.tintColor = Theme.currentTheme().secondaryContentColor()
         }
         self.isPowerOn = isPowerOn
     }

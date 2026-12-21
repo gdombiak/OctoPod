@@ -86,7 +86,8 @@ class BasePrinterDetailsViewController: ThemedStaticUITableViewController {
         if section == additionalHeadersSection {
             let button = UIButton(type: .system)
             button.translatesAutoresizingMaskIntoConstraints = false
-            button.setImage(UIImage(named: "Help"), for: .normal)
+            button.setImage(printerHeaderHelpImage, for: .normal)
+            button.tintColor = Theme.currentTheme().tintColor()
             button.isAccessibilityElement = true
             button.accessibilityLabel = NSLocalizedString("Cloudflare Zero Trust setup help", comment: "VoiceOver label for the Help button next to Additional Headers")
             button.accessibilityTraits.insert(.button)
@@ -108,7 +109,10 @@ class BasePrinterDetailsViewController: ThemedStaticUITableViewController {
 
     private var additionalHeadersSection: Int { 2 }
     private var printerHeaderHelpSpacing: CGFloat { 8 }
-    private var printerHeaderHelpSize: CGSize { UIImage(named: "Help")?.size ?? CGSize(width: 24, height: 24) }
+    private var printerHeaderHelpImage: UIImage? {
+        UIImage(systemName: "questionmark.circle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .regular))
+    }
+    private var printerHeaderHelpSize: CGSize { printerHeaderHelpImage?.size ?? CGSize(width: 24, height: 24) }
 
     private func printerHeaderInsets(for section: Int) -> (top: CGFloat, bottom: CGFloat) {
         // Preserve the grouped Settings inset above the first section.

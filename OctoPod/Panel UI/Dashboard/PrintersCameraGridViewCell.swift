@@ -8,6 +8,34 @@ class PrintersCameraGridViewCell: UICollectionViewCell {
     @IBOutlet weak var filenameLabel: UILabel!
     @IBOutlet weak var progressLabel: UILabel!
     @IBOutlet weak var etaLabel: UILabel!
+    @IBOutlet weak var progressImageView: UIImageView!
+    @IBOutlet weak var etaImageView: UIImageView!
+    @IBOutlet weak var expandButton: UIButton!
+
+    override func awakeFromNib() {
+        super.awakeFromNib()
+        let metricSymbol = UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)
+        progressImageView?.image = UIImage(systemName: "chart.pie", withConfiguration: metricSymbol)
+        progressImageView?.contentMode = .center
+        etaImageView?.image = UIImage(systemName: "clock", withConfiguration: metricSymbol)
+        etaImageView?.contentMode = .center
+
+        let expandSymbol = UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
+        expandButton?.setImage(UIImage(systemName: "arrow.up.left.and.arrow.down.right", withConfiguration: expandSymbol), for: .normal)
+        expandButton?.contentHorizontalAlignment = .center
+        expandButton?.contentVerticalAlignment = .center
+        expandButton?.tintColor = .white
+        expandButton?.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+        expandButton?.layer.cornerRadius = 12
+        expandButton?.clipsToBounds = true
+        expandButton?.accessibilityLabel = NSLocalizedString("Full screen camera", comment: "VoiceOver label for expanding camera to full screen")
+    }
+
+    func applyTheme(_ theme: Theme.ThemeChoice) {
+        let iconTint = theme.secondaryContentColor()
+        progressImageView?.tintColor = iconTint
+        etaImageView?.tintColor = iconTint
+    }
     
     weak var delegate: PrintersCameraGridViewCellDelegate?
     

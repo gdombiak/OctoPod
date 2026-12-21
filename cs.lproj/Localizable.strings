@@ -870,3 +870,29 @@
 /* Terminal command dialogs */
 "Popular GCode Commands" = "Oblíbené příkazy GCode";
 "Recent Commands" = "Nedávné příkazy";
+
+/* Unified control labels and VoiceOver actions */
+"All" = "Vše";
+"Disable all motors" = "Vypnout všechny motory";
+"Home X" = "Domů X";
+"Home Y" = "Domů Y";
+"Home Z" = "Domů Z";
+"Home X Y Z" = "Domů X Y Z";
+"Show printer details" = "Zobrazit podrobnosti tiskárny";
+"Show cameras" = "Zobrazit kamery";
+"Cameras" = "Kamery";
+"Retry" = "Zkusit znovu";
+"Mute" = "Ztlumit";
+"Unmute" = "Zapnout zvuk";
+"Full screen camera" = "Kamera na celou obrazovku";
+"Previous printer" = "Předchozí tiskárna";
+"Next printer" = "Další tiskárna";
+"Show SoC temperature" = "Zobrazit teplotu SoC";
+"Show printer temperatures" = "Zobrazit teploty tiskárny";
+"Deploy probe" = "Vysunout sondu";
+"Stow probe" = "Zasunout sondu";
+"BLTouch self-test" = "Autotest BLTouch";
+"Release BLTouch alarm" = "Zrušit alarm BLTouch";
+"Probe bed" = "Změřit podložku";
+"Save BLTouch settings" = "Uložit nastavení BLTouch";
+"Open link" = "Otevřít odkaz";

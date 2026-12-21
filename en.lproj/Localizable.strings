@@ -244,3 +244,29 @@
 /* Terminal command dialogs */
 "Popular GCode Commands" = "Popular GCode Commands";
 "Recent Commands" = "Recent Commands";
+
+/* Unified control labels and VoiceOver actions */
+"All" = "All";
+"Disable all motors" = "Disable all motors";
+"Home X" = "Home X";
+"Home Y" = "Home Y";
+"Home Z" = "Home Z";
+"Home X Y Z" = "Home X Y Z";
+"Show printer details" = "Show printer details";
+"Show cameras" = "Show cameras";
+"Cameras" = "Cameras";
+"Retry" = "Retry";
+"Mute" = "Mute";
+"Unmute" = "Unmute";
+"Full screen camera" = "Full screen camera";
+"Previous printer" = "Previous printer";
+"Next printer" = "Next printer";
+"Show SoC temperature" = "Show SoC temperature";
+"Show printer temperatures" = "Show printer temperatures";
+"Deploy probe" = "Deploy probe";
+"Stow probe" = "Stow probe";
+"BLTouch self-test" = "BLTouch self-test";
+"Release BLTouch alarm" = "Release BLTouch alarm";
+"Probe bed" = "Probe bed";
+"Save BLTouch settings" = "Save BLTouch settings";
+"Open link" = "Open link";

@@ -870,3 +870,29 @@
 /* Terminal command dialogs */
 "Popular GCode Commands" = "常用GCode命令";
 "Recent Commands" = "最近命令";
+
+/* Unified control labels and VoiceOver actions */
+"All" = "全部";
+"Disable all motors" = "关闭所有电机";
+"Home X" = "X 轴归零";
+"Home Y" = "Y 轴归零";
+"Home Z" = "Z 轴归零";
+"Home X Y Z" = "X Y Z 轴归零";
+"Show printer details" = "显示打印机详情";
+"Show cameras" = "显示摄像头";
+"Cameras" = "摄像头";
+"Retry" = "重试";
+"Mute" = "静音";
+"Unmute" = "取消静音";
+"Full screen camera" = "全屏摄像头";
+"Previous printer" = "上一台打印机";
+"Next printer" = "下一台打印机";
+"Show SoC temperature" = "显示 SoC 温度";
+"Show printer temperatures" = "显示打印机温度";
+"Deploy probe" = "展开探针";
+"Stow probe" = "收回探针";
+"BLTouch self-test" = "BLTouch 自检";
+"Release BLTouch alarm" = "解除 BLTouch 警报";
+"Probe bed" = "探测热床";
+"Save BLTouch settings" = "保存 BLTouch 设置";
+"Open link" = "打开链接";

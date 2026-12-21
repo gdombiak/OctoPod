@@ -18,6 +18,7 @@ class PSUControlViewController: ThemedStaticUITableViewController, SubpanelViewC
         super.viewDidLoad()
         // Clean up message since we do not know PSU state
         controlPowerLabel.text = nil
+        applyPowerButtonIcon()
     }
 
     override func didReceiveMemoryWarning() {
@@ -38,6 +39,7 @@ class PSUControlViewController: ThemedStaticUITableViewController, SubpanelViewC
         
         // Enable power button only if app is not locked
         powerButton.isEnabled = !appConfiguration.appLocked()
+        applyPowerButtonIcon()
 
         // Fetch status now and refresh UI. Websockets will eventually send updates
         fetchPSUStatus()
@@ -113,13 +115,20 @@ class PSUControlViewController: ThemedStaticUITableViewController, SubpanelViewC
     
     // MARK: - Private functions
     
+    private func applyPowerButtonIcon() {
+        let symbol = UIImage.SymbolConfiguration(pointSize: 64, weight: .regular)
+        let symbolName = isPSUOn ? "power.circle.fill" : "power.circle"
+        powerButton.setImage(UIImage(systemName: symbolName, withConfiguration: symbol), for: .normal)
+        powerButton.tintColor = isPSUOn ? .systemGreen : Theme.currentTheme().secondaryContentColor()
+    }
+
     fileprivate func refreshButton() {
         if self.powerButton == nil {
             // UI is not initialized so do nothing
             return
         }
         DispatchQueue.main.async {
-            self.powerButton.setImage(UIImage(named: self.isPSUOn ? "PSUPowerOff" : "PSUPowerOn"), for: .normal)
+            self.applyPowerButtonIcon()
             self.controlPowerLabel.text =  self.isPSUOn ? NSLocalizedString("Turn Off", comment: "") : NSLocalizedString("Turn On", comment: "")
         }
     }

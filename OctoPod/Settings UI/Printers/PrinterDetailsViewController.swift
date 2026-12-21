@@ -37,7 +37,7 @@ class PrinterDetailsViewController: BasePrinterDetailsViewController, CloudKitPr
         shareQRCodeButton.setImage(UIImage(systemName: "square.and.arrow.up", withConfiguration: shareSymbol), for: .normal)
         shareQRCodeButton.accessibilityLabel = NSLocalizedString("Share", comment: "Share button label")
         
-        lockedSaveButton = UIBarButtonItem(image: UIImage(named: "AppLocked"), style: .plain, target: nil, action: nil)
+        lockedSaveButton = UIBarButtonItem(image: UIImage(systemName: "lock.fill"), style: .plain, target: nil, action: nil)
         lockedSaveButton.isEnabled = false
     }
 

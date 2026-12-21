@@ -521,16 +521,17 @@ class ThemeUIUtils {
             appearance.configureWithOpaqueBackground()
             appearance.backgroundColor = theme.tabBarColor()
         }
+        let unselectedColor = theme.tabBarUnselectedColor()
         for items in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
-            items.normal.iconColor = theme.textColor()
-            items.normal.titleTextAttributes = [.foregroundColor: theme.textColor()]
+            items.normal.iconColor = unselectedColor
+            items.normal.titleTextAttributes = [.foregroundColor: unselectedColor]
             items.selected.iconColor = theme.tintColor()
             items.selected.titleTextAttributes = [.foregroundColor: theme.tintColor()]
         }
         tabBar.standardAppearance = appearance
         tabBar.scrollEdgeAppearance = appearance
         tabBar.tintColor = theme.tintColor()
-        tabBar.unselectedItemTintColor = theme.textColor()
+        tabBar.unselectedItemTintColor = unselectedColor
         if #available(iOS 26.0, *) {
             tabBar.isTranslucent = true
             tabBar.backgroundColor = nil

@@ -870,3 +870,29 @@
 /* Terminal command dialogs */
 "Popular GCode Commands" = "Populära GCode-kommandon";
 "Recent Commands" = "Senaste kommandon";
+
+/* Unified control labels and VoiceOver actions */
+"All" = "Alla";
+"Disable all motors" = "Inaktivera alla motorer";
+"Home X" = "Hem X";
+"Home Y" = "Hem Y";
+"Home Z" = "Hem Z";
+"Home X Y Z" = "Hem X Y Z";
+"Show printer details" = "Visa skrivardetaljer";
+"Show cameras" = "Visa kameror";
+"Cameras" = "Kameror";
+"Retry" = "Försök igen";
+"Mute" = "Stäng av ljud";
+"Unmute" = "Slå på ljud";
+"Full screen camera" = "Kamera i helskärm";
+"Previous printer" = "Föregående skrivare";
+"Next printer" = "Nästa skrivare";
+"Show SoC temperature" = "Visa SoC-temperatur";
+"Show printer temperatures" = "Visa skrivartemperaturer";
+"Deploy probe" = "Fäll ut prob";
+"Stow probe" = "Fäll in prob";
+"BLTouch self-test" = "BLTouch-självtest";
+"Release BLTouch alarm" = "Återställ BLTouch-larm";
+"Probe bed" = "Mät bädd";
+"Save BLTouch settings" = "Spara BLTouch-inställningar";
+"Open link" = "Öppna länk";
