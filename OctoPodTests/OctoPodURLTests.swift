@@ -164,7 +164,7 @@ final class OctoPodURLTests: XCTestCase {
         XCTAssertEqual(errorCount, 1)
     }
 
-    func testTimelapseDeleteRecognizesUpdatedListAndNoContentResponses() {
+    func testTimelapseDeleteRecognizesSuccessAndReportsRejectedDeletes() {
         let client = OctoPrintRESTClient()
         let recording = Timelapse(name: "test.mp4", size: "1 MB", bytes: 1_000_000, date: "", url: "/downloads/timelapse/test.mp4")
         let cases: [(statusCode: Int, error: URLError?, deleted: Bool)] = [
@@ -179,7 +179,11 @@ final class OctoPodURLTests: XCTestCase {
                 callbackCount += 1
                 XCTAssertEqual(deleted, result.deleted)
                 XCTAssertEqual(response.statusCode, result.statusCode)
-                XCTAssertEqual((error as? URLError)?.code, result.error?.code)
+                let expectedError: URLError.Code? = result.error?.code ?? (result.deleted ? nil : .badServerResponse)
+                XCTAssertEqual((error as? URLError)?.code, expectedError)
+                if expectedError == .badServerResponse {
+                    XCTAssertEqual(error?.localizedDescription, NSLocalizedString("Failed to delete file", comment: ""))
+                }
             }
             XCTAssertEqual(callbackCount, 1)
         }
@@ -402,6 +406,39 @@ final class OctoPodURLTests: XCTestCase {
         XCTAssertNil(client.printerReferenceURL("//another-printer.local/" + relative))
         XCTAssertNil(client.printerReferenceURL("http://octopi.local/" + relative))
         XCTAssertNil(client.printerReferenceURL("https://octopi.local:8443/" + relative))
+    }
+
+    func testThumbnailRequestsUsePrinterBoundPathsWithReverseProxyEncoding() {
+        let client = OctoPrintRESTClient()
+        let http = PrinterThumbnailHTTPClient(serverURL: "https://octopi.local/octoprint", apiKey: "", username: nil, password: nil, headers: nil)
+        client.httpClient = http
+
+        let legacy = FileThumbnail.pluginPath("plugin/prusaslicerthumbnails/thumbnail/a b.gcode?123")
+        let native = FileThumbnail.printerReference("downloads/thumbs/local/a%20b.gcode?size=32x32")
+        for thumbnail in [legacy, native] {
+            client.getThumbnailImage(thumbnail) { _, _, _ in }
+        }
+
+        XCTAssertEqual(http.printerURLs.map(\.absoluteString), [
+            "https://octopi.local/octoprint/plugin/prusaslicerthumbnails/thumbnail/a%20b.gcode?123",
+            "https://octopi.local/octoprint/downloads/thumbs/local/a%20b.gcode?size=32x32"
+        ])
+    }
+
+    private final class PrinterThumbnailHTTPClient: HTTPClient {
+        var printerURLs: [URL] = []
+
+        override func getData(_ service: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+            XCTFail("Thumbnail requests must use the printer-bound methods")
+        }
+
+        override func getData(fromPrinterPath path: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+            if let url = buildURL(path) { printerURLs.append(url) }
+        }
+
+        override func getData(fromPrinterReference path: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+            if let url = printerReferenceURL(path) { printerURLs.append(url) }
+        }
     }
 
     func testNestedFileKeepsItsEncodedNativeThumbnailReference() throws {
