@@ -1,19 +1,62 @@
 import UIKit
 
-class PopularGCodeViewController: PanelGuidanceViewController {
+class PopularGCodeViewController: PanelGuidanceViewController, UIPopoverPresentationControllerDelegate {
 
     private var commands: [(name: String, code: String, example: String)] = []
     private let commandsList = UIStackView()
     private let cancelButton = UIButton(type: .system)
+    private weak var anchorButton: UIButton?
 
     var headingTitle: String?
     var selected = ""
     override var footer: UIView? { cancelButton }
-    override var maximumWidth: CGFloat {
-        if traitCollection.verticalSizeClass == .compact, traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
-            return 580
+    override var maximumWidth: CGFloat { usesWidePopover ? 580 : super.maximumWidth }
+
+    private var usesWidePopover: Bool {
+        let traits = anchorButton?.traitCollection ?? traitCollection
+        return traits.verticalSizeClass == .compact && traits.preferredContentSizeCategory.isAccessibilityCategory
+    }
+
+    func setPresentationAnchor(_ button: UIButton) {
+        anchorButton = button
+        popoverPresentationController?.delegate = self
+        updatePopoverAnchor()
+    }
+
+    override func viewWillLayoutSubviews() {
+        updatePopoverAnchor()
+        super.viewWillLayoutSubviews()
+    }
+
+    private func updatePopoverAnchor() {
+        guard let popover = popoverPresentationController, let anchor = presentationAnchor() else { return }
+        if popover.sourceView !== anchor.view { popover.sourceView = anchor.view }
+        if popover.sourceRect != anchor.rect { popover.sourceRect = anchor.rect }
+        if popover.permittedArrowDirections != anchor.arrows { popover.permittedArrowDirections = anchor.arrows }
+    }
+
+    private func presentationAnchor() -> (view: UIView, rect: CGRect, arrows: UIPopoverArrowDirection)? {
+        guard let button = anchorButton, let source = button.superview else { return nil }
+        let safeArea = source.safeAreaLayoutGuide.layoutFrame
+        if usesWidePopover && !safeArea.isEmpty {
+            return (source, CGRect(x: safeArea.midX, y: safeArea.midY, width: 1, height: 1), [])
         }
-        return super.maximumWidth
+        return (source, button.convert(button.bounds, to: source), .up)
+    }
+
+    func adaptivePresentationStyle(for controller: UIPresentationController) -> UIModalPresentationStyle { .none }
+
+    func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle { .none }
+
+    func popoverPresentationController(_ popoverPresentationController: UIPopoverPresentationController,
+                                       willRepositionPopoverTo rect: UnsafeMutablePointer<CGRect>,
+                                       in view: AutoreleasingUnsafeMutablePointer<UIView>) {
+        guard let anchor = presentationAnchor() else { return }
+        rect.pointee = anchor.rect
+        view.pointee = anchor.view
+        if popoverPresentationController.permittedArrowDirections != anchor.arrows {
+            popoverPresentationController.permittedArrowDirections = anchor.arrows
+        }
     }
 
     override func viewDidLoad() {
