@@ -50,8 +50,16 @@ class PrintersCameraGridViewCell: UICollectionViewCell {
 
             if let _hostedView = _hostedView {
                 _hostedView.frame = cameraPlaceholderView.bounds
+                _hostedView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
                 cameraPlaceholderView.addSubview(_hostedView)                
             }
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if let hosted = _hostedView, hosted.superview === cameraPlaceholderView {
+            hosted.frame = cameraPlaceholderView.bounds
         }
     }
 

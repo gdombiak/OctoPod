@@ -428,6 +428,11 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         dashboard.collectionView.layoutIfNeeded()
         XCTAssertTrue(dashboard.panelViewController === panel)
         XCTAssertEqual(dashboard.cameraEmbeddedViewControllers.count, 2)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let portraitSize = dashboard.collectionView(dashboard.collectionView, layout: dashboard.collectionView.collectionViewLayout, sizeForItemAt: IndexPath(item: 0, section: 0))
+            XCTAssertEqual(portraitSize.width, dashboard.collectionView.frame.width - 20, accuracy: 1,
+                           "Portrait iPhone dashboard camera cells must use full 1-per-row width regardless of physical UIDevice orientation")
+        }
 
         // Expand second camera via the real storyboard segue, rotate to landscape while expanded, then return.
         let cell = try XCTUnwrap(dashboard.collectionView.cellForItem(at: IndexPath(item: 1, section: 0)) as? PrintersCameraGridViewCell)
@@ -442,10 +447,24 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
 
         navigation.popViewController(animated: false)
         waitUntil { navigation.topViewController === dashboard }
+        tabs.view.setNeedsLayout()
+        tabs.view.layoutIfNeeded()
+        dashboard.view.setNeedsLayout()
         dashboard.view.layoutIfNeeded()
 
         XCTAssertTrue(dashboard.panelViewController === panel, "Dashboard must retain its weak Panel reference after expanding camera")
         XCTAssertEqual(dashboard.cameraEmbeddedViewControllers.count, 2)
+        if #available(iOS 26.0, *) {
+            let sortFrame = dashboard.sortByControl.convert(dashboard.sortByControl.bounds, to: tabs.view)
+            let sortAlignmentFrame = dashboard.sortByControl.alignmentRect(forFrame: sortFrame)
+            XCTAssertLessThanOrEqual(
+                sortAlignmentFrame.maxY,
+                tabs.contentLayoutGuide.layoutFrame.maxY - 4.5,
+                "Dashboard Sort By control must stay above the floating tab bar in landscape"
+            )
+            let tabBarFrame = tabs.tabBar.convert(tabs.tabBar.bounds, to: tabs.view)
+            XCTAssertLessThan(sortFrame.maxY, tabBarFrame.minY, "Dashboard Sort By control must not overlap the floating tab bar")
+        }
 
         // Switch to card mode and select Printer B.
         if dashboard.displayCameras {

@@ -465,7 +465,7 @@
                             <constraint firstItem="9Nh-tG-stN" firstAttribute="top" secondItem="UdK-Fe-ini" secondAttribute="bottom" constant="5" id="J4d-YY-yLp"/>
                             <constraint firstItem="UdK-Fe-ini" firstAttribute="leading" secondItem="KTW-wZ-hBu" secondAttribute="leading" id="VT9-jB-c2f"/>
                             <constraint firstItem="hbC-0K-Zo2" firstAttribute="top" secondItem="KTW-wZ-hBu" secondAttribute="top" constant="2" id="ZAD-4h-1DM"/>
-                            <constraint firstItem="KTW-wZ-hBu" firstAttribute="bottom" secondItem="9Nh-tG-stN" secondAttribute="bottom" constant="5" id="kSu-2w-RPw"/>
+                            <constraint firstItem="KTW-wZ-hBu" firstAttribute="bottom" secondItem="9Nh-tG-stN" secondAttribute="bottom" priority="999" constant="5" id="kSu-2w-RPw"/>
                             <constraint firstItem="UdK-Fe-ini" firstAttribute="top" secondItem="hbC-0K-Zo2" secondAttribute="bottom" constant="1" id="oBr-n8-7zH"/>
                             <constraint firstItem="KTW-wZ-hBu" firstAttribute="trailing" secondItem="hbC-0K-Zo2" secondAttribute="trailing" constant="2" id="uoM-cd-xT4"/>
                         </constraints>
