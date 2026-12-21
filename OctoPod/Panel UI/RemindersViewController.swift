@@ -111,7 +111,7 @@ struct ReminderMessage {
 final class PanelTipViewController: PanelGuidanceViewController {
 
     @IBOutlet private weak var tipLabel: UILabel!
-    var symbol = "pencil"
+    var symbol = "square.and.pencil"
     private let row = UIStackView()
 
     override func viewDidLoad() {

@@ -123,13 +123,17 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         printerStatusLabel.font = .preferredFont(forTextStyle: .headline)
         layerNotificationsButton.accessibilityLabel = NSLocalizedString("Notify at Layer", comment: "Title of layer notifications popover")
 
-        let editImage = UIImage(systemName: "pencil", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
+        let editImage = UIImage(systemName: "square.and.pencil", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium))
         if let editImage {
             for button in temperatureButtons {
                 button.setImage(editImage, for: .normal)
             }
         }
         
+        // Deliver taps to row buttons without waiting on the scroll view delay timer.
+        tableView.delaysContentTouches = false
+        configureExpandedHitTargets()
+
         // Change color of Cancel button when enabled or disabled
         cancelButton.setTitleColor(UIColor.red, for: .normal)
         cancelButton.setTitleColor(UIColor(red: 167/255, green: 88/255, blue: 88/255, alpha: 1.0), for: .disabled)
@@ -237,7 +241,7 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
 
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
         guard let title = self.tableView(tableView, titleForHeaderInSection: section), !title.isEmpty else {
-            return 36
+            return .leastNonzeroMagnitude
         }
         let font = sectionHeaderFont(for: tableView.traitCollection)
         let width = max(tableView.safeAreaLayoutGuide.layoutFrame.width - 40, 40)
@@ -1160,9 +1164,32 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         return max(tableView.bounds.width - margins.leading - margins.trailing, 1)
     }
 
+    private var temperatureControls: [(button: UIButton, label: UILabel)] {
+        [(tool0SetTempButton, tool0TitleLabel), (tool1SetTempButton, tool1TitleLabel),
+         (tool2SetTempButton, tool2TitleLabel), (tool3SetTempButton, tool3TitleLabel),
+         (tool4SetTempButton, tool4TitleLabel), (chamberSetTempButton, chamberTitleLabel),
+         (bedSetTempButton, bedTextLabel)]
+    }
+
     private var temperatureButtons: [UIButton] {
-        [tool0SetTempButton, tool1SetTempButton, tool2SetTempButton, tool3SetTempButton, tool4SetTempButton,
-         chamberSetTempButton, bedSetTempButton]
+        temperatureControls.map(\.button)
+    }
+
+    private func configureExpandedHitTargets() {
+        for (button, label) in temperatureControls {
+            button.accessibilityLabel = label.text
+        }
+        guard let hitTable = tableView as? PrinterSubpanelTableView else { return }
+        hitTable.expandedHitTargets = temperatureControls.map {
+            .init(button: $0.button, associatedLabel: $0.label)
+        } + [
+            .init(button: layerNotificationsButton, associatedLabel: layerTextLabel),
+            .init(button: printButton, associatedLabel: nil),
+            .init(button: restartButton, associatedLabel: nil),
+            .init(button: pauseButton, associatedLabel: nil),
+            .init(button: cancelButton, associatedLabel: nil),
+            .init(button: resumeButton, associatedLabel: nil)
+        ]
     }
 
     fileprivate func themeLabels() {
@@ -1258,5 +1285,75 @@ private class EnclosureInputData {
     func set(temperature: Double, humidity: Double) {
         self.temperature = temperature
         self.humidity = humidity
+    }
+}
+
+/// Expands compact buttons within their table row and routes taps on paired
+/// labels to the temperature or layer popover.
+final class PrinterSubpanelTableView: UITableView {
+    struct HitTarget {
+        weak var button: UIButton?
+        weak var associatedLabel: UILabel?
+    }
+
+    var expandedHitTargets: [HitTarget] = []
+
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        if view is UIButton {
+            return true
+        }
+        return super.touchesShouldCancel(in: view)
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        guard let hit, !(hit is UIControl),
+              let indexPath = indexPathForRow(at: point), let cell = cellForRow(at: indexPath),
+              hit.isDescendant(of: cell) else {
+            return hit
+        }
+        var bestButton: UIButton?
+        var bestDistance = CGFloat.greatestFiniteMagnitude
+        for target in expandedHitTargets {
+            guard let button = target.button, button.isDescendant(of: cell), isInteractive(button) else { continue }
+            let buttonFrame = button.convert(button.bounds, to: self)
+            guard buttonFrame.width > 0, buttonFrame.height > 0 else { continue }
+            var hitRect = expandedRect(around: buttonFrame, minimumSize: CGSize(width: 44, height: 44))
+            if let label = target.associatedLabel, !label.isHidden, label.alpha > 0.01, label.window === window {
+                let labelFrame = label.convert(label.bounds, to: self)
+                if labelFrame.width > 0, labelFrame.height > 0 {
+                    let combined = buttonFrame.union(labelFrame)
+                    hitRect = hitRect.union(expandedRect(around: combined, minimumSize: CGSize(width: 44, height: 44)))
+                }
+            }
+            guard hitRect.contains(point) else { continue }
+            let center = CGPoint(x: buttonFrame.midX, y: buttonFrame.midY)
+            let distance = hypot(point.x - center.x, point.y - center.y)
+            if distance < bestDistance {
+                bestDistance = distance
+                bestButton = button
+            }
+        }
+        return bestButton ?? hit
+    }
+
+    private func isInteractive(_ button: UIButton) -> Bool {
+        guard !button.isHidden, button.isEnabled, button.isUserInteractionEnabled,
+              button.alpha > 0.01, button.window != nil else { return false }
+        var current: UIView? = button.superview
+        while let view = current, view !== self {
+            if view.isHidden || !view.isUserInteractionEnabled || view.alpha <= 0.01
+                || view.bounds.height <= 1 || view.bounds.width <= 1 {
+                return false
+            }
+            current = view.superview
+        }
+        return current === self
+    }
+
+    private func expandedRect(around rect: CGRect, minimumSize: CGSize) -> CGRect {
+        let extraWidth = max(0, minimumSize.width - rect.width)
+        let extraHeight = max(0, minimumSize.height - rect.height)
+        return rect.insetBy(dx: -extraWidth / 2, dy: -extraHeight / 2)
     }
 }

@@ -81,11 +81,14 @@ final class TimeToFilamentRowsView: UIView {
     /// Positions the rows for a width the table is about to use, before the view's bounds catch up.
     func layout(fittingWidth width: CGFloat) {
         guard width > 1 else { return }
+        let widthChanged = abs(fittingWidth - width) > 0.5
         fittingWidth = width
         let height = requiredHeight(for: width)
-        if let heightConstraint, abs(heightConstraint.constant - height) > 0.5 {
-            heightConstraint.constant = height
+        let heightChanged = heightConstraint.map { abs($0.constant - height) > 0.5 } ?? false
+        if heightChanged {
+            heightConstraint?.constant = height
         }
+        guard widthChanged || heightChanged else { return }
         invalidateIntrinsicContentSize()
         setNeedsLayout()
     }
@@ -174,10 +177,9 @@ final class TimeToFilamentRowsView: UIView {
     private func refreshLayout() {
         if fittingWidth > 1 {
             layout(fittingWidth: fittingWidth)
-        } else {
-            invalidateIntrinsicContentSize()
-            setNeedsLayout()
         }
+        invalidateIntrinsicContentSize()
+        setNeedsLayout()
     }
 
     private func apply(_ row: TimeToFilamentRow, title: UILabel, value: UILabel, container: UIView) {

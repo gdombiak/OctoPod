@@ -33,6 +33,9 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
         let pageView = pageContainer.view!
         pageView.clipsToBounds = true
         pageView.translatesAutoresizingMaskIntoConstraints = false
+        for case let scrollView as UIScrollView in pageView.subviews {
+            scrollView.delaysContentTouches = false
+        }
         view.insertSubview(pageView, belowSubview: pageControl)
         NSLayoutConstraint.activate([
             pageView.topAnchor.constraint(equalTo: view.topAnchor),
