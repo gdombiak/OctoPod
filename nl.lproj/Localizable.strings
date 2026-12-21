@@ -866,3 +866,7 @@
 "Find OctoPrint" = "OctoPrint zoeken";
 "Searching your local network…" = "Zoeken op het lokale netwerk…";
 "No OctoPrint servers found. You can enter the address manually." = "Geen OctoPrint-servers gevonden. Je kunt het adres handmatig invoeren.";
+
+/* Terminal command dialogs */
+"Popular GCode Commands" = "Populaire GCode commando's";
+"Recent Commands" = "Recente commando's";

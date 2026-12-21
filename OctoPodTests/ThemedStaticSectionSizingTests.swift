@@ -584,6 +584,174 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }
     }
 
+    func testPopularGCodePopoverUsesModernGuidanceLayoutAndSelectsCommand() throws {
+        let (tabs, terminal) = try findTabController(TerminalViewController.self)
+        host(tabs, size: CGSize(width: 375, height: 667))
+        applyContentSizeCategory(.accessibilityMedium, to: terminal)
+
+        terminal.performSegue(withIdentifier: "gotoPopularGCode", sender: terminal.popularGCodeButton)
+        let presented = terminal.presentedViewController ?? terminal.navigationController?.presentedViewController ?? tabs.presentedViewController
+        let popular = try XCTUnwrap(presented as? PopularGCodeViewController)
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            popular.viewIfLoaded?.window != nil && !popular.isBeingPresented
+        }, object: nil)
+        wait(for: [appeared], timeout: 5)
+        popular.view.layoutIfNeeded()
+
+        let popover = try XCTUnwrap(popular.popoverPresentationController)
+        XCTAssertTrue(popover.sourceView === terminal.popularGCodeButton)
+        XCTAssertEqual(popover.sourceRect, terminal.popularGCodeButton.bounds)
+        XCTAssertEqual(popover.backgroundColor, popular.surfaceColor)
+        XCTAssertLessThanOrEqual(popular.preferredContentSize.width, 340)
+
+        let cancel = try XCTUnwrap(popular.footer as? UIButton)
+        XCTAssertEqual(cancel.configuration?.title, NSLocalizedString("Cancel", comment: ""))
+        XCTAssertGreaterThanOrEqual(cancel.bounds.height, 44)
+
+        let commandsList = try XCTUnwrap(popular.content.arrangedSubviews.last as? UIStackView)
+        let choices = commandsList.arrangedSubviews.compactMap { $0 as? UIButton }
+        XCTAssertEqual(choices.count, 13)
+        let pidButton = try XCTUnwrap(choices.first { $0.accessibilityValue == "M303 E0 S215 C8 U1" })
+        XCTAssertGreaterThanOrEqual(pidButton.bounds.height, 44)
+
+        pidButton.sendActions(for: .primaryActionTriggered)
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            terminal.gcodeField.text == "M303 E0 S215 C8 U1" && popular.presentingViewController == nil
+        }, object: nil)
+        wait(for: [returned], timeout: 5)
+        XCTAssertTrue(terminal.sendGCodeButton.isEnabled)
+    }
+
+    func testTerminalCommandsHistoryCardUsesModernLayoutAndAutoHidesWhenEmptied() throws {
+        let (tabs, terminal) = try findTabController(TerminalViewController.self)
+        let historyTerminal = terminal.octoprintClient.terminal
+        let previousHistory = historyTerminal.commandsHistory
+        defer {
+            while !historyTerminal.commandsHistory.isEmpty {
+                historyTerminal.removeCommand(position: 0)
+            }
+            for command in previousHistory.reversed() {
+                historyTerminal.addCommand(command: command)
+            }
+        }
+        while !historyTerminal.commandsHistory.isEmpty {
+            historyTerminal.removeCommand(position: 0)
+        }
+        historyTerminal.addCommand(command: "M500")
+        historyTerminal.addCommand(command: "M303 E0 S215 C8 U1")
+
+        host(tabs, size: CGSize(width: 375, height: 667))
+        XCTAssertTrue(terminal.commandsHistoryView.isHidden)
+
+        XCTAssertTrue(terminal.gcodeField.becomeFirstResponder())
+        terminal.view.layoutIfNeeded()
+        XCTAssertFalse(terminal.commandsHistoryView.isHidden)
+        XCTAssertEqual(terminal.commandsHistoryView.frame.minX, terminal.view.safeAreaLayoutGuide.layoutFrame.minX + 16, accuracy: 0.5)
+        XCTAssertEqual(terminal.commandsHistoryView.frame.maxX, terminal.view.safeAreaLayoutGuide.layoutFrame.maxX - 16, accuracy: 0.5)
+        XCTAssertGreaterThan(terminal.commandsHistoryView.layer.shadowOpacity, 0)
+
+        let dismiss = try XCTUnwrap(terminal.dismissHistoryButton)
+        XCTAssertEqual(dismiss.configuration?.title, NSLocalizedString("Dismiss", comment: ""))
+        XCTAssertGreaterThanOrEqual(dismiss.bounds.height, 44)
+        XCTAssertEqual(terminal.commandsHistoryTable.backgroundColor, Theme.currentTheme().backgroundColor())
+
+        let firstRowRect = terminal.commandsHistoryTable.rectForRow(at: IndexPath(row: 0, section: 0))
+        XCTAssertGreaterThanOrEqual(firstRowRect.height, 44)
+
+        if #available(iOS 17, *) {
+            terminal.traitOverrides.verticalSizeClass = .compact
+            terminal.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            terminal.view.setNeedsLayout()
+            terminal.view.layoutIfNeeded()
+            XCTAssertFalse(terminal.gcodeField.isFirstResponder)
+            XCTAssertFalse(terminal.commandsHistoryView.isHidden)
+            XCTAssertNotNil(dismiss.configuration?.image)
+            XCTAssertNil(dismiss.title(for: .normal))
+            XCTAssertEqual(dismiss.accessibilityLabel, NSLocalizedString("Dismiss", comment: ""))
+        }
+
+        terminal.tableView(terminal.commandsHistoryTable, didSelectRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertEqual(terminal.gcodeField.text, "M303 E0 S215 C8 U1")
+        XCTAssertTrue(terminal.sendGCodeButton.isEnabled)
+        XCTAssertTrue(terminal.commandsHistoryView.isHidden)
+        XCTAssertTrue(terminal.gcodeField.isFirstResponder)
+
+        if #available(iOS 17, *) {
+            terminal.traitOverrides.verticalSizeClass = .regular
+            terminal.traitOverrides.preferredContentSizeCategory = .large
+        }
+        terminal.gcodeField.sendActions(for: .editingDidBegin)
+        terminal.view.layoutIfNeeded()
+        XCTAssertFalse(terminal.commandsHistoryView.isHidden)
+
+        terminal.tableView(terminal.commandsHistoryTable, commit: .delete, forRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertFalse(terminal.commandsHistoryView.isHidden)
+        terminal.tableView(terminal.commandsHistoryTable, commit: .delete, forRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertTrue(terminal.commandsHistoryView.isHidden)
+    }
+
+    func testTerminalResignsFocusAcrossTabSwitchAndPopularGCode() throws {
+        let (tabs, terminal) = try findTabController(TerminalViewController.self)
+        let historyTerminal = terminal.octoprintClient.terminal
+        let previousHistory = historyTerminal.commandsHistory
+        defer {
+            while !historyTerminal.commandsHistory.isEmpty {
+                historyTerminal.removeCommand(position: 0)
+            }
+            for command in previousHistory.reversed() {
+                historyTerminal.addCommand(command: command)
+            }
+        }
+        while !historyTerminal.commandsHistory.isEmpty {
+            historyTerminal.removeCommand(position: 0)
+        }
+        historyTerminal.addCommand(command: "M500")
+
+        host(tabs, size: CGSize(width: 375, height: 667))
+        let terminalTabIndex = tabs.selectedIndex
+        XCTAssertTrue(terminal.gcodeField.becomeFirstResponder())
+        XCTAssertFalse(terminal.commandsHistoryView.isHidden)
+
+        // Dismissing history keeps the empty field ready to type, and tapping it again reopens history.
+        terminal.dismissHistoryButton.sendActions(for: .touchUpInside)
+        XCTAssertTrue(terminal.commandsHistoryView.isHidden)
+        XCTAssertTrue(terminal.gcodeField.isFirstResponder)
+        terminal.gcodeField.sendActions(for: .touchDown)
+        XCTAssertFalse(terminal.commandsHistoryView.isHidden)
+
+        // Switching tabs resigns focus so returning to Terminal does not reopen history.
+        terminal.dismissHistoryButton.sendActions(for: .touchUpInside)
+        tabs.selectedIndex = terminalTabIndex == 0 ? 1 : 0
+        tabs.view.layoutIfNeeded()
+        XCTAssertFalse(terminal.gcodeField.isFirstResponder)
+        tabs.selectedIndex = terminalTabIndex
+        tabs.view.layoutIfNeeded()
+        XCTAssertFalse(terminal.gcodeField.isFirstResponder)
+        XCTAssertTrue(terminal.commandsHistoryView.isHidden)
+
+        // Opening Popular GCode resigns focus so focusing gcodeField afterward reopens history.
+        XCTAssertTrue(terminal.gcodeField.becomeFirstResponder())
+        terminal.dismissHistoryButton.sendActions(for: .touchUpInside)
+        terminal.performSegue(withIdentifier: "gotoPopularGCode", sender: terminal.popularGCodeButton)
+        let presented = terminal.presentedViewController ?? terminal.navigationController?.presentedViewController ?? tabs.presentedViewController
+        let popular = try XCTUnwrap(presented as? PopularGCodeViewController)
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            popular.viewIfLoaded?.window != nil && !popular.isBeingPresented
+        }, object: nil)
+        wait(for: [appeared], timeout: 5)
+        XCTAssertFalse(terminal.gcodeField.isFirstResponder)
+        XCTAssertTrue(terminal.commandsHistoryView.isHidden)
+
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            popular.presentingViewController == nil
+        }, object: nil)
+        (popular.footer as? UIButton)?.sendActions(for: .touchUpInside)
+        wait(for: [dismissed], timeout: 5)
+
+        XCTAssertTrue(terminal.gcodeField.becomeFirstResponder())
+        XCTAssertFalse(terminal.commandsHistoryView.isHidden)
+    }
+
     func testMoveKeepsAUsableScrollViewportInLandscape() throws {
         let (tabs, move) = try findTabController(MoveViewController.self)
         host(tabs, size: CGSize(width: 874, height: 360))

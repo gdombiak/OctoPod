@@ -1,73 +1,106 @@
 import UIKit
 
-class PopularGCodeViewController: ThemedDynamicUITableViewController {
-    
-    private var commands: Array<(name: String, code:String, example: String)> = Array()
+class PopularGCodeViewController: PanelGuidanceViewController {
+
+    private var commands: [(name: String, code: String, example: String)] = []
+    private let commandsList = UIStackView()
+    private let cancelButton = UIButton(type: .system)
+
+    var headingTitle: String?
     var selected = ""
+    override var footer: UIView? { cancelButton }
+    override var maximumWidth: CGFloat {
+        if traitCollection.verticalSizeClass == .compact, traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
+            return 580
+        }
+        return super.maximumWidth
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        commands.append((name: NSLocalizedString("Save Settings", comment: "gcode name"), code: "M500", example: "M500"))
-        commands.append((name: NSLocalizedString("Restore Settings", comment: "gcode name"), code: "M501", example: "M501"))
-        commands.append((name: NSLocalizedString("Report Settings", comment: "gcode name"), code: "M503", example: "M503"))
+        commands = [
+            (name: NSLocalizedString("Save Settings", comment: "gcode name"), code: "M500", example: "M500"),
+            (name: NSLocalizedString("Restore Settings", comment: "gcode name"), code: "M501", example: "M501"),
+            (name: NSLocalizedString("Report Settings", comment: "gcode name"), code: "M503", example: "M503"),
 
-        commands.append((name: NSLocalizedString("PID Hotend autotune", comment: "gcode name"), code: "M303", example: "M303 E0 S215 C8 U1"))
-        commands.append((name: NSLocalizedString("Set Hotend PID", comment: "gcode name"), code: "M301", example: "M301 D<value> I<value> P<value>"))
-        commands.append((name: NSLocalizedString("PID Bed autotune", comment: "gcode name"), code: "M303", example: "M303 E-1 S60 C8 U1"))
-        commands.append((name: NSLocalizedString("Set Bed PID", comment: "gcode name"), code: "M304", example: "M304 D<value> I<value> P<value>"))
+            (name: NSLocalizedString("PID Hotend autotune", comment: "gcode name"), code: "M303", example: "M303 E0 S215 C8 U1"),
+            (name: NSLocalizedString("Set Hotend PID", comment: "gcode name"), code: "M301", example: "M301 D<value> I<value> P<value>"),
+            (name: NSLocalizedString("PID Bed autotune", comment: "gcode name"), code: "M303", example: "M303 E-1 S60 C8 U1"),
+            (name: NSLocalizedString("Set Bed PID", comment: "gcode name"), code: "M304", example: "M304 D<value> I<value> P<value>"),
 
-        commands.append((name: NSLocalizedString("TMC Debugging", comment: "gcode name"), code: "M122", example: "M122"))
-        commands.append((name: NSLocalizedString("TMC Motor Current", comment: "gcode name"), code: "M906", example: "M906 X<mA> Y<mA> Z<mA>"))
-        commands.append((name: NSLocalizedString("TMC Bump Sensitivity", comment: "gcode name"), code: "M914", example: "M914 X<int> Y<int> Z<int>"))
+            (name: NSLocalizedString("TMC Debugging", comment: "gcode name"), code: "M122", example: "M122"),
+            (name: NSLocalizedString("TMC Motor Current", comment: "gcode name"), code: "M906", example: "M906 X<mA> Y<mA> Z<mA>"),
+            (name: NSLocalizedString("TMC Bump Sensitivity", comment: "gcode name"), code: "M914", example: "M914 X<int> Y<int> Z<int>"),
 
-        commands.append((name: NSLocalizedString("Endstop States", comment: "gcode name"), code: "M119", example: "M119"))
+            (name: NSLocalizedString("Endstop States", comment: "gcode name"), code: "M119", example: "M119"),
 
-        commands.append((name: NSLocalizedString("Load filament", comment: "gcode name"), code: "M701", example: "M701"))
-        commands.append((name: NSLocalizedString("Unload filament", comment: "gcode name"), code: "M702", example: "M702"))
+            (name: NSLocalizedString("Load filament", comment: "gcode name"), code: "M701", example: "M701"),
+            (name: NSLocalizedString("Unload filament", comment: "gcode name"), code: "M702", example: "M702")
+        ]
+
+        let titleText = headingTitle ?? NSLocalizedString("Popular GCode Commands", comment: "Popular GCode commands popover title")
+        let title = makeLabel(titleText, style: .headline)
+        title.accessibilityTraits.insert(.header)
+        let header = UIStackView(arrangedSubviews: [iconBadge("terminal"), title])
+        header.alignment = .center
+        header.spacing = 10
+        content.addArrangedSubview(header)
+
+        commandsList.axis = .vertical
+        commandsList.spacing = 8
+        let codeFont = scaledCodeFont()
+        for command in commands {
+            let button = makeChoiceButton(title: command.name, subtitle: command.example,
+                                          subtitleFont: codeFont) { [weak self] in
+                guard let self else { return }
+                self.selected = command.example
+                self.performSegue(withIdentifier: "backFromPopularGCode", sender: self)
+            }
+            commandsList.addArrangedSubview(button)
+        }
+        content.addArrangedSubview(commandsList)
+
+        cancelButton.addAction(UIAction { [weak self] _ in
+            self?.dismiss(animated: true)
+        }, for: .touchUpInside)
+        configureCancelButton()
     }
-    
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        
+
         // Clear any previously selected gcode
         selected = ""
     }
 
-    // MARK: - Table view data source
-
-    override func numberOfSections(in tableView: UITableView) -> Int {
-        return 1
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if isViewLoaded, previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            configureCancelButton()
+            updateSubtitleFonts()
+        }
     }
 
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return commands.count
+    private func scaledCodeFont() -> UIFont {
+        UIFontMetrics(forTextStyle: .footnote).scaledFont(
+            for: .monospacedSystemFont(ofSize: 13, weight: .regular),
+            compatibleWith: traitCollection
+        )
     }
 
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "gcode_cell", for: indexPath)
-
-        // Configure the cell...
-        cell.textLabel?.text = commands[indexPath.row].name
-        cell.detailTextLabel?.text = commands[indexPath.row].code
-
-        return cell
-    }
-    
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        selected = commands[indexPath.row].example
-        // Close window
-        performSegue(withIdentifier: "backFromPopularGCode", sender: self)
+    private func updateSubtitleFonts() {
+        let font = scaledCodeFont()
+        for case let button as UIButton in commandsList.arrangedSubviews {
+            if let stack = button.subviews.compactMap({ $0 as? UIStackView }).first,
+               let subtitleLabel = stack.arrangedSubviews.last as? UILabel {
+                subtitleLabel.font = font
+            }
+        }
     }
 
-    /*
-    // MARK: - Navigation
-
-    // In a storyboard-based application, you will often want to do a little preparation before navigation
-    override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
-        // Get the new view controller using segue.destination.
-        // Pass the selected object to the new view controller.
+    private func configureCancelButton() {
+        configureActionButton(cancelButton, title: NSLocalizedString("Cancel", comment: ""))
+        cancelButton.titleLabel?.adjustsFontForContentSizeCategory = true
     }
-    */
-
 }

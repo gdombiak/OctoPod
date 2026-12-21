@@ -175,6 +175,7 @@ class PanelGuidanceViewController: UIViewController {
     }
 
     func makeChoiceButton(title: String, subtitle: String, image: UIImage? = nil,
+                          subtitleFont: UIFont? = nil,
                           subtitleLineBreakMode: NSLineBreakMode = .byWordWrapping,
                           action: @escaping () -> Void) -> UIButton {
         var configuration = UIButton.Configuration.filled()
@@ -188,6 +189,9 @@ class PanelGuidanceViewController: UIViewController {
 
         let titleLabel = makeLabel(title, style: .body)
         let subtitleLabel = makeLabel(subtitle, style: .footnote)
+        if let subtitleFont {
+            subtitleLabel.font = subtitleFont
+        }
         subtitleLabel.textColor = theme.primaryContentColor().withAlphaComponent(0.78)
         subtitleLabel.lineBreakMode = subtitleLineBreakMode
         let labels = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])

@@ -866,3 +866,7 @@
 "Find OctoPrint" = "Rasti „OctoPrint“";
 "Searching your local network…" = "Ieškoma vietiniame tinkle…";
 "No OctoPrint servers found. You can enter the address manually." = "Nerasta nė vieno „OctoPrint“ serverio. Adresą galite įvesti rankiniu būdu.";
+
+/* Terminal command dialogs */
+"Popular GCode Commands" = "Populiarios GCode komandos";
+"Recent Commands" = "Naujausios komandos";

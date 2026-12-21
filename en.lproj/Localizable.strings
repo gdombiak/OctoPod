@@ -240,3 +240,7 @@
 "Find OctoPrint" = "Find OctoPrint";
 "Searching your local network…" = "Searching your local network…";
 "No OctoPrint servers found. You can enter the address manually." = "No OctoPrint servers found. You can enter the address manually.";
+
+/* Terminal command dialogs */
+"Popular GCode Commands" = "Popular GCode Commands";
+"Recent Commands" = "Recent Commands";
