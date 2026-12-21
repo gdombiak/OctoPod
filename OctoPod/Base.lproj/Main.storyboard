@@ -4737,6 +4737,7 @@
                         <outlet property="commandsHistoryView" destination="coV-qb-l8f" id="dKU-UV-io7"/>
                         <outlet property="dismissHistoryButton" destination="FJA-XK-nll" id="SlA-B9-yMQ"/>
                         <outlet property="gcodeField" destination="RZc-hr-pTu" id="Z8m-vZ-dTp"/>
+                        <outlet property="commandToSendSpacing" destination="0qQ-6r-y9B" id="H4B-gc-8Ss"/>
                         <outlet property="gcodeTextLabel" destination="uge-6J-pcC" id="MIV-sG-J3g"/>
                         <outlet property="popularGCodeButton" destination="Iuu-Fk-Mu7" id="smK-WZ-dMa"/>
                         <outlet property="refreshEnabledTextLabel" destination="53i-ST-HFr" id="tTD-Hx-E36"/>

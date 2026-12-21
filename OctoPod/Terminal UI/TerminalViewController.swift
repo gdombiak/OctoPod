@@ -1,7 +1,7 @@
 import UIKit
 import SafariServices  // Used for opening browser in-app
 
-class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConfigurationDelegate, DefaultPrinterManagerDelegate, UITableViewDelegate, UITableViewDataSource, UIPopoverPresentationControllerDelegate, UIGestureRecognizerDelegate {
+class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConfigurationDelegate, DefaultPrinterManagerDelegate, UITableViewDelegate, UITableViewDataSource, UIGestureRecognizerDelegate {
 
     private static let TERMINAL_SUPPRESS_TEMP = "TERMINAL_SUPPRESS_TEMP"
     private static let TERMINAL_SUPPRESS_SD = "TERMINAL_SUPPRESS_SD"
@@ -22,6 +22,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     @IBOutlet weak var refreshSwitch: UISwitch!
     @IBOutlet weak var gcodeField: UITextField!
     @IBOutlet weak var sendGCodeButton: UIButton!
+    @IBOutlet private var commandToSendSpacing: NSLayoutConstraint!
     @IBOutlet weak var tempFilterButton: UIButton!
     @IBOutlet weak var sdFilterButton: UIButton!
     
@@ -41,13 +42,13 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     private let commandsHistoryBadge = UIView()
     private let commandsHistoryBadgeIcon = UIImageView()
     private let commandsHistoryTitleLabel = UILabel()
+    let recentCommandsButton = UIButton(type: .system)
+    private var recentCommandsSpacing: NSLayoutConstraint!
     private var commandsHistoryTableHeightConstraint: NSLayoutConstraint?
     private var dismissHistoryTitle: String = ""
     private var isCompactHistoryLayout = false
-    private var keyboardPausedForHistory = false
-    private var needsCompactHistoryControls: Bool {
-        traitCollection.verticalSizeClass == .compact && traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-    }
+    private var restoreFocusAfterHistory = false
+    private var isRestoringCommandFocus = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -79,6 +80,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
         gcodeField.addTarget(self, action: #selector(gcodeEditingEnded(_:)), for: .editingDidEnd)
 
         configureCommandsHistoryCard()
+        configureRecentCommandsButton()
 
         NotificationCenter.default.addObserver(self, selector: #selector(coreDataDidBecomeReady), name: AppDelegate.coreDataReadyNotification, object: nil)
     }
@@ -130,8 +132,13 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         guard isViewLoaded else { return }
-        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory
-            || previousTraitCollection?.verticalSizeClass != traitCollection.verticalSizeClass {
+        if let previousTraitCollection, previousTraitCollection.verticalSizeClass != traitCollection.verticalSizeClass {
+            if !commandsHistoryView.isHidden {
+                dismissCommandsHistory(self)
+            }
+            updateRecentCommandsButton()
+        }
+        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
             configureDismissHistoryButton()
             if !commandsHistoryView.isHidden {
                 commandsHistoryTable.reloadData()
@@ -221,17 +228,11 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     // MARK: - GCode operations
 
     @IBAction func gcodeEntered(_ sender: Any) {
-        if keyboardPausedForHistory {
+        if traitCollection.verticalSizeClass == .compact || isRestoringCommandFocus {
             showCommandsHistory(show: false)
             return
         }
-        // User focused the gcode field so display commands history if there is something in the history
-        let hide = octoprintClient.terminal.commandsHistory.isEmpty
-        showCommandsHistory(show: !hide)
-        if !hide {
-            commandsHistoryTable.reloadData()
-            updateCommandsHistoryLayout()
-        }
+        openCommandsHistory()
     }
 
     @objc private func gcodeFieldTouched(_ sender: Any) {
@@ -243,9 +244,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     }
 
     @objc private func gcodeEditingEnded(_ sender: Any) {
-        if !keyboardPausedForHistory {
-            showCommandsHistory(show: false)
-        }
+        showCommandsHistory(show: false)
     }
 
     @objc private func handleOutsideTap(_ recognizer: UITapGestureRecognizer) {
@@ -260,7 +259,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard gestureRecognizer === dismissEditingTapGestureRecognizer else { return true }
         guard gcodeField.isFirstResponder || !commandsHistoryView.isHidden else { return false }
-        let ignoredViews: [UIView] = [gcodeField, sendGCodeButton, commandsHistoryView]
+        let ignoredViews: [UIView] = [gcodeField, sendGCodeButton, recentCommandsButton, commandsHistoryView]
         for ignored in ignoredViews where !ignored.isHidden {
             if touch.view?.isDescendant(of: ignored) == true {
                 return false
@@ -319,6 +318,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
             }
             // Add new command to the history of sent commands
             octoprintClient.terminal.addCommand(command: command)
+            updateRecentCommandsButton()
         }
     }
 
@@ -367,17 +367,8 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
         if segue.identifier == "gotoPopularGCode" {
             gcodeField.endEditing(true)
             showCommandsHistory(show: false)
-            if let popover = segue.destination.popoverPresentationController {
-                popover.delegate = self
-                popover.sourceView = popularGCodeButton
-                popover.sourceRect = popularGCodeButton.bounds
-                if traitCollection.verticalSizeClass == .compact,
-                   traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
-                    // Center the popover so larger rows can use the full landscape height.
-                    popover.permittedArrowDirections = []
-                }
-            }
             if let popular = segue.destination as? PopularGCodeViewController {
+                popular.setPresentationAnchor(popularGCodeButton)
                 popular.headingTitle = popularGCodeButton.title(for: .normal)
                 popular.prepareToPresent(from: self)
             }
@@ -394,17 +385,6 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
             gcodeChanged(self)
             showCommandsHistory(show: false)
         }
-    }
-    
-    // MARK: - UIPopoverPresentationControllerDelegate
-    
-    func adaptivePresentationStyle(for controller: UIPresentationController) -> UIModalPresentationStyle {
-        return UIModalPresentationStyle.none
-    }
-
-    // We need to add this so it works on iPhone plus in landscape mode
-    func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle {
-        return UIModalPresentationStyle.none
     }
     
     // MARK: - Commands History
@@ -457,6 +437,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
             if octoprintClient.terminal.commandsHistory.isEmpty {
                 dismissCommandsHistory(self)
                 commandsHistoryTable.reloadData()
+                updateRecentCommandsButton()
             } else {
                 commandsHistoryTable.deleteRows(at: [indexPath], with: .automatic)
                 updateCommandsHistoryLayout()
@@ -465,10 +446,32 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     }
     
     @IBAction func dismissCommandsHistory(_ sender: Any) {
-        if keyboardPausedForHistory {
-            gcodeField.becomeFirstResponder()
-        }
+        let restoreFocus = restoreFocusAfterHistory
         showCommandsHistory(show: false)
+        if restoreFocus && gcodeField.isEnabled {
+            isRestoringCommandFocus = true
+            gcodeField.becomeFirstResponder()
+            isRestoringCommandFocus = false
+        }
+    }
+
+    @objc private func recentCommandsTapped() {
+        guard !recentCommandsButton.isHidden, gcodeField.isEnabled else { return }
+        guard commandsHistoryView.isHidden else {
+            dismissCommandsHistory(self)
+            return
+        }
+        let wasEditing = gcodeField.isFirstResponder
+        if wasEditing, !gcodeField.resignFirstResponder() { return }
+        restoreFocusAfterHistory = wasEditing
+        openCommandsHistory()
+    }
+
+    private func openCommandsHistory() {
+        guard !octoprintClient.terminal.commandsHistory.isEmpty else { return }
+        showCommandsHistory(show: true)
+        commandsHistoryTable.reloadData()
+        updateCommandsHistoryLayout()
     }
     
     fileprivate func showCommandsHistory(show: Bool) {
@@ -481,7 +484,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
             view.bringSubviewToFront(commandsHistoryView)
             view.setNeedsLayout()
         } else {
-            keyboardPausedForHistory = false
+            restoreFocusAfterHistory = false
         }
     }
     
@@ -589,6 +592,10 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     fileprivate func configureBasedOnAppLockedState() {
         // Enable sending gcode commands only if app is not locked
         gcodeField.isEnabled = !appConfiguration.appLocked()
+        if !gcodeField.isEnabled {
+            showCommandsHistory(show: false)
+        }
+        updateRecentCommandsButton()
     }
     
     private func makeDigitBar() -> UIView {
@@ -677,12 +684,44 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
         }
         popularGCodeButton.tintColor = tintColor
         sendGCodeButton.tintColor = tintColor
+        recentCommandsButton.tintColor = tintColor
         
         terminalTextView.backgroundColor = theme.cellBackgroundColor()
         terminalTextView.textColor = textColor
         
         tempFilterButton.tintColor = tintColor
         sdFilterButton.tintColor = tintColor
+    }
+
+    private func configureRecentCommandsButton() {
+        let image = UIImage(systemName: "clock.arrow.circlepath", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20))
+        recentCommandsButton.setImage(image, for: .normal)
+        recentCommandsButton.accessibilityLabel = commandsHistoryTitleLabel.text
+        recentCommandsButton.accessibilityIdentifier = "TerminalRecentCommands"
+        recentCommandsButton.addTarget(self, action: #selector(recentCommandsTapped), for: .touchUpInside)
+        recentCommandsButton.isHidden = true
+        recentCommandsButton.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(recentCommandsButton)
+        recentCommandsSpacing = recentCommandsButton.leadingAnchor.constraint(equalTo: gcodeField.trailingAnchor, constant: 4)
+        NSLayoutConstraint.activate([
+            recentCommandsButton.widthAnchor.constraint(equalToConstant: 44),
+            recentCommandsButton.heightAnchor.constraint(equalToConstant: 44),
+            recentCommandsButton.centerYAnchor.constraint(equalTo: gcodeField.centerYAnchor),
+            recentCommandsButton.trailingAnchor.constraint(equalTo: sendGCodeButton.leadingAnchor, constant: -4)
+        ])
+    }
+
+    private func updateRecentCommandsButton() {
+        let show = traitCollection.verticalSizeClass == .compact && gcodeField.isEnabled
+            && !octoprintClient.terminal.commandsHistory.isEmpty
+        recentCommandsButton.isHidden = !show
+        if show {
+            commandToSendSpacing.isActive = false
+            recentCommandsSpacing.isActive = true
+        } else {
+            recentCommandsSpacing.isActive = false
+            commandToSendSpacing.isActive = true
+        }
     }
 
     private func configureCommandsHistoryCard() {
@@ -808,13 +847,13 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     private func configureDismissHistoryButton() {
         let theme = Theme.currentTheme()
         var configuration = UIButton.Configuration.tinted()
-        if needsCompactHistoryControls {
+        if isCompactHistoryLayout {
             configuration.image = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold))
         } else {
             configuration.title = dismissHistoryTitle
         }
         dismissHistoryButton.accessibilityLabel = dismissHistoryTitle
-        commandsHistoryBadge.isHidden = needsCompactHistoryControls
+        commandsHistoryBadge.isHidden = isCompactHistoryLayout
         configuration.baseForegroundColor = theme.primaryContentColor()
         configuration.baseBackgroundColor = theme.tintColor()
         configuration.cornerStyle = .large
@@ -852,19 +891,17 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
 
         let keyboardTop = view.keyboardLayoutGuide.layoutFrame.minY
         let safeArea = view.safeAreaLayoutGuide.layoutFrame
-        let bottomLimit = min(keyboardTop, safeArea.maxY)
+        var bottomLimit = min(keyboardTop, safeArea.maxY)
+        if #available(iOS 26.0, *), let tabs = tabBarController, historyTabBarConstraint?.isActive == true {
+            bottomLimit = min(bottomLimit, view.convert(tabs.contentLayoutGuide.layoutFrame, from: tabs.view).maxY)
+        }
         let availableHeight = bottomLimit - gcodeField.frame.maxY - 14
-        setCompactCommandsHistoryLayout(needsCompactHistoryControls || availableHeight < 176)
+        if availableHeight > 0 {
+            let needsCompactHeader = traitCollection.verticalSizeClass == .compact && traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            setCompactCommandsHistoryLayout(needsCompactHeader || availableHeight < 176)
+        }
 
         let estimatedRowHeight = max(44, ceil(historyRowFont().lineHeight) + 26)
-        if traitCollection.verticalSizeClass == .compact, !keyboardPausedForHistory, gcodeField.isFirstResponder {
-            // The keyboard and digit bar leave too little room for history in compact height.
-            // Restore focus when the user picks a command or dismisses history.
-            keyboardPausedForHistory = true
-            if !gcodeField.resignFirstResponder() {
-                keyboardPausedForHistory = false
-            }
-        }
         let measuredContentHeight = commandsHistoryTable.contentSize.height
         let rowsHeight = measuredContentHeight > 1 ? ceil(measuredContentHeight) : CGFloat(count) * estimatedRowHeight
         let maxPreferredTableHeight = max(220, estimatedRowHeight * 4)
@@ -894,6 +931,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
             commandsHistoryStack.spacing = 10
             commandsHistoryStack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
         }
+        configureDismissHistoryButton()
     }
     
     fileprivate func showAlert(_ title: String, message: String) {

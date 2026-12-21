@@ -599,8 +599,11 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         popular.view.layoutIfNeeded()
 
         let popover = try XCTUnwrap(popular.popoverPresentationController)
-        XCTAssertTrue(popover.sourceView === terminal.popularGCodeButton)
-        XCTAssertEqual(popover.sourceRect, terminal.popularGCodeButton.bounds)
+        let anchor = try XCTUnwrap(terminal.popularGCodeButton)
+        let source = try XCTUnwrap(anchor.superview)
+        XCTAssertTrue(popover.sourceView === source)
+        XCTAssertEqual(popover.sourceRect, anchor.convert(anchor.bounds, to: source))
+        XCTAssertEqual(popover.permittedArrowDirections, .up)
         XCTAssertEqual(popover.backgroundColor, popular.surfaceColor)
         XCTAssertLessThanOrEqual(popular.preferredContentSize.width, 340)
 
@@ -620,6 +623,28 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [returned], timeout: 5)
         XCTAssertTrue(terminal.sendGCodeButton.isEnabled)
+    }
+
+    func testPopularGCodeUsesAvailableLandscapeWidthBeforePresenting() throws {
+        guard #available(iOS 17, *) else { throw XCTSkip("Requires per-controller trait overrides") }
+        let (tabs, terminal) = try findTabController(TerminalViewController.self)
+        host(tabs, size: CGSize(width: 667, height: 375))
+        terminal.traitOverrides.verticalSizeClass = .compact
+        applyContentSizeCategory(.accessibilityExtraExtraExtraLarge, to: terminal)
+        terminal.view.layoutIfNeeded()
+
+        let popular = try instantiateStoryboardViewController("PopularGCodeViewController", as: PopularGCodeViewController.self)
+        popular.modalPresentationStyle = .popover
+        popular.setPresentationAnchor(terminal.popularGCodeButton)
+        popular.prepareToPresent(from: terminal)
+
+        let presentation = try XCTUnwrap(popular.popoverPresentationController)
+        let source = try XCTUnwrap(presentation.sourceView)
+        XCTAssertTrue(presentation.permittedArrowDirections.isEmpty)
+        XCTAssertEqual(presentation.sourceRect.midX, source.safeAreaLayoutGuide.layoutFrame.midX, accuracy: 1)
+        XCTAssertEqual(presentation.sourceRect.midY, source.safeAreaLayoutGuide.layoutFrame.midY, accuracy: 1)
+        XCTAssertGreaterThan(popular.preferredContentSize.width, 340)
+        XCTAssertLessThanOrEqual(popular.preferredContentSize.width, source.safeAreaLayoutGuide.layoutFrame.width)
     }
 
     func testTerminalCommandsHistoryCardUsesModernLayoutAndAutoHidesWhenEmptied() throws {
@@ -661,7 +686,15 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         if #available(iOS 17, *) {
             terminal.traitOverrides.verticalSizeClass = .compact
             terminal.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            terminal.updateTraitsIfNeeded()
             terminal.view.setNeedsLayout()
+            terminal.view.layoutIfNeeded()
+            XCTAssertTrue(terminal.gcodeField.isFirstResponder)
+            XCTAssertTrue(terminal.commandsHistoryView.isHidden)
+            XCTAssertFalse(terminal.recentCommandsButton.isHidden)
+            XCTAssertGreaterThanOrEqual(terminal.recentCommandsButton.bounds.width, 44)
+
+            terminal.recentCommandsButton.sendActions(for: .touchUpInside)
             terminal.view.layoutIfNeeded()
             XCTAssertFalse(terminal.gcodeField.isFirstResponder)
             XCTAssertFalse(terminal.commandsHistoryView.isHidden)
@@ -677,8 +710,15 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertTrue(terminal.gcodeField.isFirstResponder)
 
         if #available(iOS 17, *) {
+            terminal.recentCommandsButton.sendActions(for: .touchUpInside)
+            XCTAssertFalse(terminal.commandsHistoryView.isHidden)
+            XCTAssertFalse(terminal.gcodeField.isFirstResponder)
             terminal.traitOverrides.verticalSizeClass = .regular
             terminal.traitOverrides.preferredContentSizeCategory = .large
+            terminal.updateTraitsIfNeeded()
+            XCTAssertTrue(terminal.commandsHistoryView.isHidden)
+            XCTAssertTrue(terminal.gcodeField.isFirstResponder)
+            XCTAssertTrue(terminal.recentCommandsButton.isHidden)
         }
         terminal.gcodeField.sendActions(for: .editingDidBegin)
         terminal.view.layoutIfNeeded()
