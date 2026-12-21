@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.0 (Unreleased)
+## 4.0.0 (2026-12-20)
 
 [Full Changelog](https://github.com/gdombiak/OctoPod/compare/3.37...4.0.0)
 
