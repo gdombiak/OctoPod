@@ -15,6 +15,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
     
     private var lastRefreshTimestamp = Date()
     private var cellsToRefresh: Set<Int> = Set()
+    private var sortControlsTabBarConstraint: NSLayoutConstraint?
 
     @IBOutlet weak var collectionView: UICollectionView!
     @IBOutlet weak var toggleDisplayButton: UIButton!
@@ -30,6 +31,27 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
             layout.estimatedItemSize = UICollectionViewFlowLayout.automaticSize
         }
         updateButtonIcon()
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        if #available(iOS 26.0, *), let tabs = tabBarController,
+           sortControlsTabBarConstraint?.isActive != true, view.isDescendant(of: tabs.view) {
+            let constraint = sortByControl.bottomAnchor.constraint(
+                lessThanOrEqualTo: tabs.contentLayoutGuide.bottomAnchor, constant: -5
+            )
+            constraint.isActive = true
+            sortControlsTabBarConstraint = constraint
+        }
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            guard let self, self.isViewLoaded else { return }
+            self.updateVisibleCameraCellSizes()
+            self.collectionView.collectionViewLayout.invalidateLayout()
+        }
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -383,6 +405,17 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
         return CGSize(width: videoSize.width, height: cellHeight)
     }
     
+    private func updateVisibleCameraCellSizes() {
+        guard displayCameras else { return }
+        for cell in collectionView.visibleCells {
+            guard let cameraCell = cell as? PrintersCameraGridViewCell,
+                  let indexPath = collectionView.indexPath(for: cameraCell) else { continue }
+            let size = videoViewSize(indexPath.row, collectionView)
+            cameraCell.cameraPlaceholderViewWidthAnchor.constant = size.width
+            cameraCell.cameraPlaceholderViewHeightAnchor.constant = size.height
+        }
+    }
+
     fileprivate func videoViewSize(_ row: Int, _ collectionView: UICollectionView) -> CGSize {
         let ratio = cameraEmbeddedViewControllers[safeIndex: row]?.cameraRatio ?? 0.75
         let width: CGFloat
@@ -390,7 +423,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
             // iPad has a lot of space so always fit 2 cameras per row
             width = collectionView.frame.width / 2 - 15 // Substract for spacing
         } else {
-            if UIDevice.current.orientation == .portrait || UIDevice.current.orientation == .portraitUpsideDown {
+            if SceneInterfaceOrientation.isPortrait(from: view.window) {
                 // iPhone in vertical position
                 width = collectionView.frame.width - 20
             } else {

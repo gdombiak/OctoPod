@@ -27,6 +27,13 @@ class CamerasGridViewController: UICollectionViewController, UICollectionViewDel
         self.deleteEmbeddedCameraViewControllers()
     }
 
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.collectionView.collectionViewLayout.invalidateLayout()
+        }
+    }
+
     // MARK: UICollectionViewDataSource
 
     override func numberOfSections(in collectionView: UICollectionView) -> Int {
@@ -52,10 +59,11 @@ class CamerasGridViewController: UICollectionViewController, UICollectionViewDel
     
     /// Calculate height based on width that changes per orientation and device. This method is also called when rotating device
     func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {        
-        let ratio = cameraEmbeddedViewControllers[indexPath.row].cameraRatio!
+        let ratio = cameraEmbeddedViewControllers[safeIndex: indexPath.row]?.cameraRatio ?? 0.75
         let width: CGFloat
-        let inSplitView = collectionView.frame.width < UIScreen.main.bounds.width
-        if UIDevice.current.orientation == .portrait || UIDevice.current.orientation == .portraitUpsideDown  || inSplitView {
+        let screenWidth = view.window?.windowScene?.screen.bounds.width ?? UIScreen.main.bounds.width
+        let inSplitView = collectionView.frame.width < screenWidth
+        if SceneInterfaceOrientation.isPortrait(from: view.window) || inSplitView {
             // iPhone in vertical position
             width = collectionView.frame.width
         } else {
