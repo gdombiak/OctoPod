@@ -45,7 +45,7 @@ final class PanelLayoutMatrixTests: PrinterManagerTestCase {
             "SetTargetTempViewController", "LayerNotificationsViewController", "PluginUpdatesViewController",
             "NotRefreshingReasonViewController", "SelectDefaultPrinterViewController", "RemindersViewController",
             "TemperatureTip", "SwitchPrintersTip", "ExtrudeSpeedViewController", "FileUploadViewController",
-            "ScanInstallationsViewController", "PrinterConnectionTypeViewController"
+            "ScanInstallationsViewController", "PrinterConnectionTypeViewController", "PopularGCodeViewController"
         ]
 
         for layout in layouts {

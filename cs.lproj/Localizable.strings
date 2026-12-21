@@ -866,3 +866,7 @@
 "Find OctoPrint" = "Najít OctoPrint";
 "Searching your local network…" = "Hledání v místní síti…";
 "No OctoPrint servers found. You can enter the address manually." = "Nebyl nalezen žádný server OctoPrint. Adresu můžete zadat ručně.";
+
+/* Terminal command dialogs */
+"Popular GCode Commands" = "Oblíbené příkazy GCode";
+"Recent Commands" = "Nedávné příkazy";
