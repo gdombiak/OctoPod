@@ -5,11 +5,11 @@ private let cameraReuseIdentifier = "cameraGridCell"
 
 class PrintersDashboardViewController: UIViewController, UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDelegateFlowLayout, PrintersCameraGridViewCellDelegate, PrinterObserverDelegate {
 
-    let printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
-    let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
+    lazy var printerManager: PrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).printerManager! }()
+    lazy var appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
 
     var printers: Array<PrinterObserver> = []
-    var panelViewController: PanelViewController?
+    weak var panelViewController: PanelViewController?
     var cameraEmbeddedViewControllers: Array<CameraEmbeddedViewController> = Array()
     var displayCameras = false
     
@@ -63,7 +63,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
         for printer in printerManager.getPrinters() {
             // Only add printers that want to be displayed in dashboard
             if printer.includeInDashboard {
-                let printerObserver = PrinterObserver(delegate: self, row: printers.count, printerIndex: printers.count)
+                let printerObserver = PrinterObserver(delegate: self, row: printers.count, printerIndex: printers.count, printerManager: printerManager)
                 printerObserver.connectToServer(printer: printer)
                 printers.append(printerObserver)
             }
@@ -90,9 +90,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
         // Now Remove embedded VCs
         self.deleteEmbeddedCameraViewControllers()
         printers = []
-        
-        // Clean up references so there are no cyclical references and this object is removed from memory
-        panelViewController = nil
+        collectionView.reloadData()
     }
     
     @IBAction func toggleCameraOrPanel(_ sender: Any) {
@@ -245,25 +243,13 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
         }
     }
     
-    // MARK: - Unwind segues
-
-    @IBAction func selectedPrinterFromFullScreen(unwindSegue: UIStoryboardSegue) {
-        if let controller = unwindSegue.source as? PrinterFullScreenCameraViewController {
-            if let idURL = URL(string: controller.printerURL), let printer = printerManager.getPrinterByObjectURL(url: idURL) {
-                // Close full screen window
-                navigationController?.popViewController(animated: true)
-                // Select new printer and close dashboard window
-                selectNewDefaultPrinter(printer: printer)
-            }            
-        }
-    }
-    
     // MARK: - Navigation
 
     // In a storyboard-based application, you will often want to do a little preparation before navigation
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
         if segue.identifier == "go_to_fullscreen_printer_camera", let controller = segue.destination as? PrinterFullScreenCameraViewController, let cell = sender as? PrintersCameraGridViewCell {
-            if let indexPath = self.collectionView.indexPath(for: cell), let printerURL = cameraEmbeddedViewControllers[indexPath.row].printerURL {
+            if let indexPath = self.collectionView.indexPath(for: cell), let printerURL = cameraEmbeddedViewControllers[safeIndex: indexPath.row]?.printerURL {
+                controller.printerManager = printerManager
                 controller.printerURL = printerURL
             }
         }
@@ -361,11 +347,25 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
 
     // MARK: - Private functions
     
+    private func resolvedPanelViewController() -> PanelViewController? {
+        panelViewController ?? navigationController?.viewControllers.compactMap { $0 as? PanelViewController }.last
+    }
+
+    private func popToPanel() {
+        if let panel = resolvedPanelViewController(),
+           let nav = navigationController,
+           nav.viewControllers.contains(panel) {
+            nav.popToViewController(panel, animated: true)
+        } else {
+            navigationController?.popViewController(animated: true)
+        }
+    }
+
     fileprivate func selectNewDefaultPrinter(printer: Printer) {
         // Notify of newly selected printer
-        panelViewController?.changeDefaultPrinter(printer: printer)
+        resolvedPanelViewController()?.changeDefaultPrinter(printer: printer)
         // Close this window and go back
-        navigationController?.popViewController(animated: true)
+        popToPanel()
     }
     
     fileprivate func updateButtonIcon() {
@@ -384,7 +384,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
     }
     
     fileprivate func videoViewSize(_ row: Int, _ collectionView: UICollectionView) -> CGSize {
-        let ratio = cameraEmbeddedViewControllers[row].cameraRatio!
+        let ratio = cameraEmbeddedViewControllers[safeIndex: row]?.cameraRatio ?? 0.75
         let width: CGFloat
         if UIDevice.current.userInterfaceIdiom == .pad {
             // iPad has a lot of space so always fit 2 cameras per row
@@ -472,12 +472,14 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
         let tsdPrinter = printer.getPrinterConnectionType() == .obico
         // Let's create a new one. Use one for HLS and another one for MJPEG
         controller = UIStoryboard(name: "Main", bundle: nil).instantiateViewController(withIdentifier: useHLS ? "CameraHLSEmbeddedViewController" : tsdPrinter ? "CameraTSDEmbeddedViewController" : "CameraMJPEGEmbeddedViewController") as! CameraEmbeddedViewController
+        controller.printerManager = printerManager
         controller.printerURL = printerURL
         controller.cameraLabel = label
         controller.cameraURL = url
         controller.cameraOrientation = cameraOrientation
         controller.infoGesturesAvailable = false
-        controller.cameraTappedCallback = {(embeddedVC: CameraEmbeddedViewController) -> Void in
+        controller.cameraTappedCallback = { [weak self] (embeddedVC: CameraEmbeddedViewController) -> Void in
+            guard let self else { return }
             if let url = embeddedVC.printerURL, let idURL = URL(string: url), let printer = self.printerManager.getPrinterByObjectURL(url: idURL) {
                 DispatchQueue.main.async {
                     self.selectNewDefaultPrinter(printer: printer)

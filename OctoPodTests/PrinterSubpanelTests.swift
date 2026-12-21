@@ -376,6 +376,159 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         XCTAssertFalse(compact.point(inside: CGPoint(x: 35, y: 12), with: nil))
     }
 
+    func testDashboardSelectsPrinterAfterExpandingCameraAndReturning() throws {
+        let idA = try insertPrinter(defaultPrinter: true, hostname: "http://printer-a.local")
+        let idB = try insertPrinter(defaultPrinter: false, hostname: "http://printer-b.local")
+        (try persistentContainer.viewContext.existingObject(with: idA) as? Printer)?.name = "Printer A"
+        (try persistentContainer.viewContext.existingObject(with: idB) as? Printer)?.name = "Printer B"
+        for printer in printerManager.getPrinters() {
+            printer.includeInDashboard = true
+            printer.hideCamera = false
+            printer.streamUrl = "/webcam/?action=stream"
+        }
+        try persistentContainer.viewContext.save()
+
+        let configuration = AppConfiguration()
+        let previousCameraDefault = configuration.dashboardCameraDefault()
+        configuration.dashboardCameraDefault(on: true)
+        defer { configuration.dashboardCameraDefault(on: previousCameraDefault) }
+
+        let client = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
+        let cloudKit = CloudKitPrinterManager(printerManager: printerManager)
+        let watch = WatchSessionManager(printerManager: printerManager, cloudKitPrinterManager: cloudKit, octoprintClient: client)
+        let defaultManager = DefaultPrinterManager(printerManager: printerManager, octoprintClient: client, watchSessionManager: watch)
+        defer { configuration.remove(appConfigurationDelegate: client) }
+
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
+        let panel = try XCTUnwrap(navigation.viewControllers.first as? PanelViewController)
+        panel.printerManager = printerManager
+        panel.octoprintClient = client
+        panel.appConfiguration = configuration
+        panel.defaultPrinterManager = defaultManager
+        panel.pluginUpdatesManager = PluginUpdatesManager(printerManager: printerManager, octoprintClient: client, appConfiguration: configuration)
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+        panel.loadViewIfNeeded()
+        panel.camerasViewController?.printerManager = printerManager
+
+        panel.performSegue(withIdentifier: "printers_dashboard", sender: nil)
+        waitUntil { navigation.topViewController is PrintersDashboardViewController }
+        let dashboard = try XCTUnwrap(navigation.topViewController as? PrintersDashboardViewController)
+        dashboard.view.layoutIfNeeded()
+        dashboard.collectionView.layoutIfNeeded()
+        XCTAssertTrue(dashboard.panelViewController === panel)
+        XCTAssertEqual(dashboard.cameraEmbeddedViewControllers.count, 2)
+
+        // Expand second camera via the real storyboard segue, rotate to landscape while expanded, then return.
+        let cell = try XCTUnwrap(dashboard.collectionView.cellForItem(at: IndexPath(item: 1, section: 0)) as? PrintersCameraGridViewCell)
+        dashboard.expandCameraClicked(cell: cell)
+        waitUntil { navigation.topViewController is PrinterFullScreenCameraViewController }
+        XCTAssertTrue(dashboard.cameraEmbeddedViewControllers.isEmpty)
+
+        // Rotate window to landscape while dashboard is offscreen and verify layout invalidation does not trap.
+        window.frame = CGRect(x: 0, y: 0, width: 852, height: 393)
+        dashboard.collectionView.collectionViewLayout.invalidateLayout()
+        dashboard.view.layoutIfNeeded()
+
+        navigation.popViewController(animated: false)
+        waitUntil { navigation.topViewController === dashboard }
+        dashboard.view.layoutIfNeeded()
+
+        XCTAssertTrue(dashboard.panelViewController === panel, "Dashboard must retain its weak Panel reference after expanding camera")
+        XCTAssertEqual(dashboard.cameraEmbeddedViewControllers.count, 2)
+
+        // Switch to card mode and select Printer B.
+        if dashboard.displayCameras {
+            dashboard.toggleCameraOrPanel(dashboard.toggleDisplayButton as Any)
+        }
+        let targetIndex = try XCTUnwrap(dashboard.printers.firstIndex { $0.printerName == "Printer B" })
+        dashboard.collectionView(dashboard.collectionView, didSelectItemAt: IndexPath(item: targetIndex, section: 0))
+
+        waitUntil { navigation.topViewController === panel }
+        XCTAssertEqual(printerManager.getDefaultPrinter()?.name, "Printer B")
+    }
+
+    func testDashboardUnwindFromFullScreenCameraAfterLandscapeRotationSelectsPrinterDirectlyToPanel() throws {
+        let idA = try insertPrinter(defaultPrinter: true, hostname: "http://printer-a.local")
+        let idB = try insertPrinter(defaultPrinter: false, hostname: "http://printer-b.local")
+        (try persistentContainer.viewContext.existingObject(with: idA) as? Printer)?.name = "Printer A"
+        (try persistentContainer.viewContext.existingObject(with: idB) as? Printer)?.name = "Printer B"
+        for printer in printerManager.getPrinters() {
+            printer.includeInDashboard = true
+            printer.hideCamera = false
+            printer.streamUrl = "/webcam/?action=stream"
+        }
+        try persistentContainer.viewContext.save()
+
+        let configuration = AppConfiguration()
+        let previousCameraDefault = configuration.dashboardCameraDefault()
+        configuration.dashboardCameraDefault(on: true)
+        defer { configuration.dashboardCameraDefault(on: previousCameraDefault) }
+
+        let client = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
+        let cloudKit = CloudKitPrinterManager(printerManager: printerManager)
+        let watch = WatchSessionManager(printerManager: printerManager, cloudKitPrinterManager: cloudKit, octoprintClient: client)
+        let defaultManager = DefaultPrinterManager(printerManager: printerManager, octoprintClient: client, watchSessionManager: watch)
+        defer { configuration.remove(appConfigurationDelegate: client) }
+
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
+        let panel = try XCTUnwrap(navigation.viewControllers.first as? PanelViewController)
+        panel.printerManager = printerManager
+        panel.octoprintClient = client
+        panel.appConfiguration = configuration
+        panel.defaultPrinterManager = defaultManager
+        panel.pluginUpdatesManager = PluginUpdatesManager(printerManager: printerManager, octoprintClient: client, appConfiguration: configuration)
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+        panel.loadViewIfNeeded()
+        panel.camerasViewController?.printerManager = printerManager
+
+        panel.performSegue(withIdentifier: "printers_dashboard", sender: nil)
+        waitUntil { navigation.topViewController is PrintersDashboardViewController }
+        let dashboard = try XCTUnwrap(navigation.topViewController as? PrintersDashboardViewController)
+        dashboard.view.layoutIfNeeded()
+        dashboard.collectionView.layoutIfNeeded()
+
+        // Expand Printer B via the real storyboard segue.
+        let indexB = try XCTUnwrap(dashboard.cameraEmbeddedViewControllers.firstIndex { $0.cameraLabel == "Printer B" })
+        let cellB = try XCTUnwrap(dashboard.collectionView.cellForItem(at: IndexPath(item: indexB, section: 0)) as? PrintersCameraGridViewCell)
+        dashboard.expandCameraClicked(cell: cellB)
+        waitUntil { navigation.topViewController is PrinterFullScreenCameraViewController }
+        let fullScreen = try XCTUnwrap(navigation.topViewController as? PrinterFullScreenCameraViewController)
+
+        // Rotate to landscape while expanded, then trigger the real storyboard unwind segue directly to Panel.
+        window.frame = CGRect(x: 0, y: 0, width: 852, height: 393)
+        fullScreen.view.layoutIfNeeded()
+        dashboard.collectionView.collectionViewLayout.invalidateLayout()
+        dashboard.view.layoutIfNeeded()
+
+        fullScreen.performSegue(withIdentifier: "selectedPrinterFromFullScreenWithUnwindSegue", sender: fullScreen)
+
+        waitUntil { navigation.topViewController === panel && navigation.viewControllers.count == 1 }
+        XCTAssertEqual(printerManager.getDefaultPrinter()?.name, "Printer B")
+        XCTAssertEqual(navigation.viewControllers.count, 1, "Unwind from fullscreen camera should pop directly to Panel in one transition")
+    }
+
     private func pageName(_ page: UIViewController) -> String {
         (page as? IPPlugViewController)?.ipPlugPlugin ?? String(describing: type(of: page))
     }

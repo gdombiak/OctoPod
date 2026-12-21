@@ -341,6 +341,8 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
                     }
                 }
             }
+            controller.printerManager = printerManager
+            controller.appConfiguration = appConfiguration
             controller.panelViewController = self
         } else if segue.identifier == "connection_error_details", let controller = segue.destination as? NotRefreshingReasonViewController {
             controller.reason = notRefreshingReason ?? NSLocalizedString("Unknown", comment: "")
@@ -377,6 +379,16 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     }
     
     // MARK: - Unwind operations
+
+    @IBAction func selectedPrinterFromFullScreen(unwindSegue: UIStoryboardSegue) {
+        guard let controller = unwindSegue.source as? PrinterFullScreenCameraViewController,
+              let printerURL = controller.printerURL,
+              let idURL = URL(string: printerURL),
+              let printer = printerManager.getPrinterByObjectURL(url: idURL) else {
+            return
+        }
+        changeDefaultPrinter(printer: printer)
+    }
 
     @IBAction func backFromSetTemperature(_ sender: UIStoryboardSegue) {
         let generator = UINotificationFeedbackGenerator()
