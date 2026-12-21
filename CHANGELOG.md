@@ -6,7 +6,7 @@
 
 **Improvements**
 
-- Refresh the iPhone and iPad interface across Panel, Move, Terminal, Files, and Settings with unified SF Symbols icons, updated controls and themes, localized VoiceOver action labels, and WCAG-compliant tab-bar contrast on iOS 15–18. [#773](https://github.com/gdombiak/OctoPod/issues/773)
+- Refresh the iPhone and iPad interface across Panel, Move, Terminal, Files, and Settings with unified SF Symbols icons, updated controls and themes, localized VoiceOver action labels, and improved contrast for unselected tab labels on iOS 15–18. [#773](https://github.com/gdombiak/OctoPod/issues/773)
 - Show native OctoPrint G-code thumbnails and make the camera and Panel page indicators tappable. [#772](https://github.com/gdombiak/OctoPod/issues/772), [#771](https://github.com/gdombiak/OctoPod/issues/771)
 - Refresh the printer setup and discovery screens, with clearer address validation and a share action for printer QR links. [#773](https://github.com/gdombiak/OctoPod/issues/773)
 - Browse recent and popular G-code commands in Terminal, with a history button that keeps landscape typing quick. [#773](https://github.com/gdombiak/OctoPod/issues/773)
