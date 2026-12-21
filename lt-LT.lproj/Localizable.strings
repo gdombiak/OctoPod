@@ -896,3 +896,4 @@
 "Probe bed" = "Matuoti stalą";
 "Save BLTouch settings" = "Išsaugoti BLTouch nustatymus";
 "Open link" = "Atidaryti nuorodą";
+"Printer %d / %d" = "Spausdintuvas %d / %d";

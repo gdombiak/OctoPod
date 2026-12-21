@@ -896,3 +896,4 @@
 "Probe bed" = "Palper le plateau";
 "Save BLTouch settings" = "Enregistrer les réglages BLTouch";
 "Open link" = "Ouvrir le lien";
+"Printer %d / %d" = "Imprimante %d / %d";

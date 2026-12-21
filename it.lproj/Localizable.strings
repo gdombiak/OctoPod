@@ -896,3 +896,4 @@
 "Probe bed" = "Sonda il piano";
 "Save BLTouch settings" = "Salva impostazioni BLTouch";
 "Open link" = "Apri link";
+"Printer %d / %d" = "Stampante %d / %d";

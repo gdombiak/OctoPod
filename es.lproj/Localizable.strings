@@ -896,3 +896,4 @@
 "Probe bed" = "Sondear cama";
 "Save BLTouch settings" = "Guardar ajustes de BLTouch";
 "Open link" = "Abrir enlace";
+"Printer %d / %d" = "Impresora %d / %d";

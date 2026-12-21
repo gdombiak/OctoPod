@@ -896,3 +896,4 @@
 "Probe bed" = "Nivelar cama";
 "Save BLTouch settings" = "Guardar configuración de BLTouch";
 "Open link" = "Abrir enlace";
+"Printer %d / %d" = "Impresora %d / %d";

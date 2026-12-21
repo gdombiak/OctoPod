@@ -270,3 +270,4 @@
 "Probe bed" = "Probe bed";
 "Save BLTouch settings" = "Save BLTouch settings";
 "Open link" = "Open link";
+"Printer %d / %d" = "Printer %d / %d";
