@@ -116,6 +116,7 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         cameraGridButton.backgroundColor = UIColor.black.withAlphaComponent(0.45)
         cameraGridButton.layer.cornerRadius = 12
         cameraGridButton.clipsToBounds = true
+        cameraGridButton.isHidden = true
         cameraGridButton.accessibilityLabel = NSLocalizedString("Cameras", comment: "Button to open printers camera dashboard")
     }
 
@@ -731,9 +732,13 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
             // An opaque tab bar can shorten the iPhone's portrait content height.
             let isPortrait = traitCollection.userInterfaceIdiom == .phone ? size.height >= size.width : size.height == screenHeight
             updateForCameraOrientation(orientation: UIImage.Orientation(rawValue: Int(printer.cameraOrientation))!, devicePortrait: isPortrait)
-            // Hide/show camera grid button based on orientation
+            // Hide/show camera grid button based on destination orientation
             if self.cameraGridButton != nil {
-                self.cameraGridButton.isHidden = !self.showCameraGridButton()
+                self.cameraGridButton.isHidden = !self.showCameraGridButton(isPortrait: isPortrait)
+            }
+            coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                guard let self, self.cameraGridButton != nil else { return }
+                self.cameraGridButton.isHidden = !self.showCameraGridButton(isPortrait: isPortrait)
             }
             // Add some delay before calculating if we should render temp info
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -1070,13 +1075,28 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         camerasViewController?.currentEmbeddedCamera()?.fullscreenPhysicalOrientationHint = physicalOrientation
     }
 
-    fileprivate func showCameraGridButton() -> Bool {
-        // Show camera grid button only if printer has many cameras
-        if let printer = printerManager.getDefaultPrinter(), let cameras = printer.getMultiCameras(), cameras.count > 1 && !printer.hideCamera {
-            // Hide button when in landscape. Always show when using iPad
-            return !UIDevice.current.orientation.isLandscape || UIDevice.current.userInterfaceIdiom == .pad
+    fileprivate func showCameraGridButton(isPortrait: Bool? = nil) -> Bool {
+        // Show camera grid button only if printer has many cameras and not in fullscreen camera mode
+        guard subpanelsView?.isHidden == false,
+              let printer = printerManager.getDefaultPrinter(),
+              let cameras = printer.getMultiCameras(),
+              cameras.count > 1 && !printer.hideCamera else {
+            return false
         }
-        return false
+        // Hide button when in landscape on iPhone. Always show when using iPad.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            return true
+        }
+        if let isPortrait {
+            return isPortrait
+        }
+        if let sceneOrientation = view.window?.windowScene?.interfaceOrientation, sceneOrientation != .unknown {
+            return sceneOrientation.isPortrait
+        }
+        if view.bounds.width > 0 && view.bounds.height > 0 {
+            return view.bounds.height >= view.bounds.width
+        }
+        return SceneInterfaceOrientation.isPortrait(from: view.window)
     }
     
     fileprivate func refreshNewSelectedPrinter(connect: Bool = true) {

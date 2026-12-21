@@ -548,6 +548,82 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         XCTAssertEqual(navigation.viewControllers.count, 1, "Unwind from fullscreen camera should pop directly to Panel in one transition")
     }
 
+    func testCameraGridButtonStaysHiddenInLandscapeWhenSwitchingMultiCameraPrinters() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("Camera grid button is always shown on iPad")
+        }
+
+        let idA = try insertPrinter(defaultPrinter: true, hostname: "http://multi-a.local")
+        let idB = try insertPrinter(defaultPrinter: false, hostname: "http://multi-b.local")
+        let printerA = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: idA) as? Printer)
+        let printerB = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: idB) as? Printer)
+        printerA.name = "Multi A"
+        printerB.name = "Multi B"
+        for printer in [printerA, printerB] {
+            printer.hideCamera = false
+            for idx in 0..<2 {
+                let cam = NSEntityDescription.insertNewObject(forEntityName: "MultiCamera", into: persistentContainer.viewContext) as! MultiCamera
+                cam.index_id = Int16(idx)
+                cam.name = "Cam \(idx + 1)"
+                cam.cameraURL = "/webcam\(idx)/?action=stream"
+                cam.cameraOrientation = 0
+                cam.streamRatio = "4:3"
+                cam.printer = printer
+            }
+        }
+        try persistentContainer.viewContext.save()
+
+        let configuration = AppConfiguration()
+        let client = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
+        let cloudKit = CloudKitPrinterManager(printerManager: printerManager)
+        let watch = WatchSessionManager(printerManager: printerManager, cloudKitPrinterManager: cloudKit, octoprintClient: client)
+        let defaultManager = DefaultPrinterManager(printerManager: printerManager, octoprintClient: client, watchSessionManager: watch)
+        defer { configuration.remove(appConfigurationDelegate: client) }
+
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
+        let panel = try XCTUnwrap(navigation.viewControllers.first as? PanelViewController)
+        panel.printerManager = printerManager
+        panel.octoprintClient = client
+        panel.appConfiguration = configuration
+        panel.defaultPrinterManager = defaultManager
+        panel.pluginUpdatesManager = PluginUpdatesManager(printerManager: printerManager, octoprintClient: client, appConfiguration: configuration)
+
+        // Host Panel in a detached landscape window (bounds width > height) so SceneInterfaceOrientation reports landscape
+        // even while physical UIDevice.current.orientation is portrait/unknown/faceUp.
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 852, height: 393))
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        panel.loadViewIfNeeded()
+        panel.camerasViewController?.printerManager = printerManager
+        window.layoutIfNeeded()
+        panel.view.layoutIfNeeded()
+        panel.viewWillAppear(false)
+        waitForMainQueue()
+
+        XCTAssertTrue(panel.cameraGridButton.isHidden, "Camera grid button must stay hidden in landscape on iPhone")
+
+        // Switch to another multi-camera printer while still in landscape.
+        panel.changeDefaultPrinter(printer: printerB)
+        waitForMainQueue()
+        XCTAssertTrue(panel.cameraGridButton.isHidden, "Switching printers in landscape must not unhide cameraGridButton")
+
+        // Notify camerasChanged while in landscape.
+        panel.camerasChanged(camerasURLs: ["/webcam0/?action=stream", "/webcam1/?action=stream"])
+        waitForMainQueue()
+        XCTAssertTrue(panel.cameraGridButton.isHidden, "camerasChanged in landscape must keep cameraGridButton hidden")
+
+        // Switch window back to portrait and refresh -> button should appear for the multi-camera printer.
+        window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+        window.layoutIfNeeded()
+        panel.view.layoutIfNeeded()
+        panel.camerasChanged(camerasURLs: ["/webcam0/?action=stream", "/webcam1/?action=stream"])
+        waitForMainQueue()
+        XCTAssertFalse(panel.cameraGridButton.isHidden, "Camera grid button should be visible in portrait for a multi-camera printer")
+    }
+
     private func pageName(_ page: UIViewController) -> String {
         (page as? IPPlugViewController)?.ipPlugPlugin ?? String(describing: type(of: page))
     }

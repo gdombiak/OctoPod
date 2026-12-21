@@ -15,6 +15,7 @@
 
 **Fixed bugs**
 
+- Keep the multi-camera grid button hidden on iPhone in landscape when switching printers. [#793](https://github.com/gdombiak/OctoPod/issues/793)
 - Keep the iPhone Dashboard and multi-camera Cameras grids to one column in portrait even when the phone is flat or just launched, resize camera views cleanly on rotation, and keep Dashboard’s Sort By control above the floating tab bar in landscape. [#792](https://github.com/gdombiak/OctoPod/issues/792)
 - Fix selecting a printer from the Dashboard after expanding a camera, including when rotating to landscape and tapping the expanded feed. [#791](https://github.com/gdombiak/OctoPod/issues/791)
 - Expand tap targets for Panel controls (including tapping the Extruder, Bed, and Layer labels) so actions respond reliably on the first tap, and make the temperature edit icon larger and clearer.
