@@ -896,3 +896,4 @@
 "Probe bed" = "探测热床";
 "Save BLTouch settings" = "保存 BLTouch 设置";
 "Open link" = "打开链接";
+"Printer %d / %d" = "打印机 %d / %d";

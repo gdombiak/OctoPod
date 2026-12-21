@@ -356,8 +356,16 @@ class NavigationController: UINavigationController, UINavigationControllerDelega
     }
     
     func refreshForPrinterColors(color: String?) {
-        navigationBarOctoPrintColor = color
-        ThemeUIUtils.applyTheme(navigationController: self, octoPrintColor: color)
+        let effectiveColor: String?
+        if let fullScreen = topViewController as? PrinterFullScreenCameraViewController,
+           !fullScreen.isMovingFromParent,
+           let displayedPrinter = fullScreen.displayedPrinter {
+            effectiveColor = displayedPrinter.color
+        } else {
+            effectiveColor = color
+        }
+        navigationBarOctoPrintColor = effectiveColor
+        ThemeUIUtils.applyTheme(navigationController: self, octoPrintColor: effectiveColor)
         setNeedsStatusBarAppearanceUpdate()
     }
 

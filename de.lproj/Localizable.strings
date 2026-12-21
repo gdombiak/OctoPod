@@ -896,3 +896,4 @@
 "Probe bed" = "Druckbett abtasten";
 "Save BLTouch settings" = "BLTouch-Einstellungen speichern";
 "Open link" = "Link öffnen";
+"Printer %d / %d" = "Drucker %d / %d";

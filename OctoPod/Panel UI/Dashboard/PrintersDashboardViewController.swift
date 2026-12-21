@@ -65,6 +65,10 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
         self.view.backgroundColor = currentTheme.backgroundColor()
         self.toggleDisplayButton.backgroundColor = currentTheme.backgroundColor()
         self.toggleDisplayButton.tintColor = currentTheme.tintColor()
+        // Restore navigation bar color for the active default printer shown in the Back button
+        if let navController = navigationController as? NavigationController {
+            navController.refreshForPrinterColors(color: printerManager.getDefaultPrinter()?.color)
+        }
         // Set background color to the sort control
         sortByTextLabel.textColor = currentTheme.tableHeaderFooterTextColor()
         sortByControl.tintColor = currentTheme.tintColor()

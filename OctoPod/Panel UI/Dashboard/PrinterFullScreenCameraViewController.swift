@@ -11,6 +11,14 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
 
     var printerURL: String!
     var printerObserver: PrinterObserver!
+    private var currentPositionText: String?
+
+    var displayedPrinter: Printer? {
+        guard let printerURL, let idURL = URL(string: printerURL) else {
+            return nil
+        }
+        return printerManager.getPrinterByObjectURL(url: idURL)
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -36,11 +44,34 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         // Listen to event when new camera is selected so we can overlay print progres information
         camerasViewController?.embeddedCameraDelegate = self
 
-        let navSymbol = UIImage.SymbolConfiguration(pointSize: 24, weight: .medium)
-        previousPrinterButton.setImage(UIImage(systemName: "chevron.left.circle.fill", withConfiguration: navSymbol), for: .normal)
+        applyPagerButtonIcons(tint: Theme.currentTheme().tintColor())
         previousPrinterButton.accessibilityLabel = NSLocalizedString("Previous printer", comment: "VoiceOver label for switching to previous printer camera")
-        nextPrinterButton.setImage(UIImage(systemName: "chevron.right.circle.fill", withConfiguration: navSymbol), for: .normal)
         nextPrinterButton.accessibilityLabel = NSLocalizedString("Next printer", comment: "VoiceOver label for switching to next printer camera")
+
+        printerPositionLabel.font = currentPositionFont()
+        printerPositionLabel.adjustsFontForContentSizeCategory = true
+        printerPositionLabel.adjustsFontSizeToFitWidth = true
+        printerPositionLabel.minimumScaleFactor = 0.75
+        printerPositionLabel.textAlignment = .center
+        printerPositionLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+        printerPositionLabel.setContentHuggingPriority(.required, for: .vertical)
+        NSLayoutConstraint.activate([
+            printerPositionLabel.leadingAnchor.constraint(greaterThanOrEqualTo: previousPrinterButton.trailingAnchor, constant: 8),
+            printerPositionLabel.trailingAnchor.constraint(lessThanOrEqualTo: nextPrinterButton.leadingAnchor, constant: -8)
+        ])
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard isViewLoaded,
+              previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory else {
+            return
+        }
+        printerPositionLabel.font = currentPositionFont()
+        if let currentPositionText {
+            updatePrinterPositionLabel(text: currentPositionText)
+        }
+        view.setNeedsLayout()
     }
     
 
@@ -53,6 +84,7 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         printerPositionLabel.textColor = currentTheme.textColor()
         previousPrinterButton.tintColor = currentTheme.tintColor()
         nextPrinterButton.tintColor = currentTheme.tintColor()
+        applyPagerButtonIcons(tint: currentTheme.tintColor())
 
         // Hide tab bar (located at the bottom)
         self.tabBarController?.tabBar.isHidden = true
@@ -68,6 +100,11 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         // Stop listening to OctoPrint events
         printerObserver.disconnectFromServer()
 
+        // Restore navigation bar color for the active default printer when leaving full screen
+        if isMovingFromParent, let navController = navigationController as? NavigationController {
+            navController.refreshForPrinterColors(color: printerManager.getDefaultPrinter()?.color)
+        }
+
         // Show tab bar (located at the bottom)
         self.tabBarController?.tabBar.isHidden = false
     }
@@ -78,7 +115,7 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         let printersToShow = filterPrintersToShow()
         let printerIndex: Int? = indexOfCurrentPrinter(printersToShow)
 
-        if let index = printerIndex {
+        if let index = printerIndex, index + 1 < printersToShow.count {
             // Get next printer
             let newPrinter = printersToShow[index + 1]
             // Update printer to show
@@ -96,8 +133,8 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         let printersToShow = filterPrintersToShow()
         let printerIndex: Int? = indexOfCurrentPrinter(printersToShow)
 
-        if let index = printerIndex {
-            // Get next printer
+        if let index = printerIndex, index > 0 {
+            // Get previous printer
             let newPrinter = printersToShow[index - 1]
             // Update printer to show
             printerURL = newPrinter.objectID.uriRepresentation().absoluteString
@@ -148,11 +185,19 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         if let printerIndex = printerIndex {
             previousPrinterButton.isHidden = printerIndex == 0 // hide if first printer
             nextPrinterButton.isHidden = printerIndex == (printersToShow.count - 1) // hide if last printer
-            printerPositionLabel.text = "\(printerIndex+1) / \(printersToShow.count)"
+            let positionText = String(
+                format: NSLocalizedString("Printer %d / %d", comment: "Position indicator for paging through printers in full screen camera view"),
+                printerIndex + 1,
+                printersToShow.count
+            )
+            updatePrinterPositionLabel(text: positionText)
         } else {
             previousPrinterButton.isHidden = true
             nextPrinterButton.isHidden = true
+            currentPositionText = nil
+            printerPositionLabel.attributedText = nil
             printerPositionLabel.text = ""
+            printerPositionLabel.accessibilityLabel = nil
         }
 
         // Display cameras for this printer
@@ -161,10 +206,51 @@ class PrinterFullScreenCameraViewController: UIViewController, PrinterObserverDe
         // Stop listening to OctoPrint events (if we are switching printers)
         printerObserver.disconnectFromServer()
         
-        // Update window title and start listeing to OctoPrint events
+        // Update window title, navigation bar color, and start listening to OctoPrint events
         if let idURL = URL(string: printerURL), let printer = printerManager.getPrinterByObjectURL(url: idURL) {
             self.navigationItem.title = printer.name
+            if let navController = self.navigationController as? NavigationController {
+                navController.refreshForPrinterColors(color: printer.color)
+            }
             self.printerObserver.connectToServer(printer: printer)
         }
+    }
+
+    private func applyPagerButtonIcons(tint: UIColor) {
+        let navSymbol = UIImage.SymbolConfiguration(pointSize: 26, weight: .medium)
+            .applying(UIImage.SymbolConfiguration(hierarchicalColor: tint))
+        previousPrinterButton.setImage(UIImage(systemName: "chevron.left.circle.fill", withConfiguration: navSymbol), for: .normal)
+        nextPrinterButton.setImage(UIImage(systemName: "chevron.right.circle.fill", withConfiguration: navSymbol), for: .normal)
+    }
+
+    private func currentPositionFont() -> UIFont {
+        return UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+            for: .systemFont(ofSize: 15, weight: .medium),
+            maximumPointSize: 22,
+            compatibleWith: traitCollection
+        )
+    }
+
+    private func updatePrinterPositionLabel(text: String) {
+        currentPositionText = text
+        let font = currentPositionFont()
+        printerPositionLabel.font = font
+        let color = Theme.currentTheme().textColor()
+        let result = NSMutableAttributedString()
+        let symbolConfig = UIImage.SymbolConfiguration(pointSize: font.pointSize, weight: .medium, scale: .medium)
+        if let icon = UIImage(systemName: "printer", withConfiguration: symbolConfig)?
+            .withRenderingMode(.alwaysTemplate) {
+            let attachment = NSTextAttachment()
+            attachment.image = icon
+            result.append(NSAttributedString(attachment: attachment))
+            result.append(NSAttributedString(string: " "))
+        }
+        result.append(NSAttributedString(string: text))
+        result.addAttributes([
+            .font: font,
+            .foregroundColor: color
+        ], range: NSRange(location: 0, length: result.length))
+        printerPositionLabel.attributedText = result
+        printerPositionLabel.accessibilityLabel = text
     }
 }

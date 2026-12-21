@@ -624,6 +624,171 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         XCTAssertFalse(panel.cameraGridButton.isHidden, "Camera grid button should be visible in portrait for a multi-camera printer")
     }
 
+    func testFullScreenCameraShowsPrinterIndicatorAndSyncsNavigationBarColor() throws {
+        let previousTheme = Theme.currentTheme()
+        Theme.switchTheme(choice: .System)
+        defer { Theme.switchTheme(choice: previousTheme) }
+
+        let idA = try insertPrinter(defaultPrinter: true, hostname: "http://printer-a.local")
+        let idB = try insertPrinter(defaultPrinter: false, hostname: "http://printer-b.local")
+        let printerA = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: idA) as? Printer)
+        let printerB = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: idB) as? Printer)
+        printerA.name = "Printer A"
+        printerA.color = "orange"
+        printerB.name = "Printer B"
+        printerB.color = "green"
+        for printer in [printerA, printerB] {
+            printer.includeInDashboard = true
+            printer.hideCamera = false
+            printer.streamUrl = "/webcam/?action=stream"
+        }
+        try persistentContainer.viewContext.save()
+
+        let configuration = AppConfiguration()
+        let previousCameraDefault = configuration.dashboardCameraDefault()
+        configuration.dashboardCameraDefault(on: true)
+        defer { configuration.dashboardCameraDefault(on: previousCameraDefault) }
+
+        let client = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
+        let cloudKit = CloudKitPrinterManager(printerManager: printerManager)
+        let watch = WatchSessionManager(printerManager: printerManager, cloudKitPrinterManager: cloudKit, octoprintClient: client)
+        let defaultManager = DefaultPrinterManager(printerManager: printerManager, octoprintClient: client, watchSessionManager: watch)
+        defer { configuration.remove(appConfigurationDelegate: client) }
+
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let navigation = try XCTUnwrap(tabs.viewControllers?.first as? NavigationController)
+        navigation.printerManager = printerManager
+        navigation.octoprintClient = client
+        navigation.defaultPrinterManager = defaultManager
+        let panel = try XCTUnwrap(navigation.viewControllers.first as? PanelViewController)
+        panel.printerManager = printerManager
+        panel.octoprintClient = client
+        panel.appConfiguration = configuration
+        panel.defaultPrinterManager = defaultManager
+        panel.pluginUpdatesManager = PluginUpdatesManager(printerManager: printerManager, octoprintClient: client, appConfiguration: configuration)
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+        panel.loadViewIfNeeded()
+        panel.camerasViewController?.printerManager = printerManager
+
+        let orangeBar = Theme.ThemeChoice.System.navigationTopColor(octoPrintColor: "orange")
+        let greenBar = Theme.ThemeChoice.System.navigationTopColor(octoPrintColor: "green")
+
+        panel.performSegue(withIdentifier: "printers_dashboard", sender: nil)
+        waitUntil { navigation.topViewController is PrintersDashboardViewController }
+        let dashboard = try XCTUnwrap(navigation.topViewController as? PrintersDashboardViewController)
+        dashboard.view.layoutIfNeeded()
+        dashboard.collectionView.layoutIfNeeded()
+        XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, orangeBar)
+
+        // Expand Printer B -> nav bar turns green and bottom indicator clearly labels Printer 2 / 2 with a printer icon.
+        let indexB = try XCTUnwrap(dashboard.cameraEmbeddedViewControllers.firstIndex { $0.cameraLabel == "Printer B" })
+        let cellB = try XCTUnwrap(dashboard.collectionView.cellForItem(at: IndexPath(item: indexB, section: 0)) as? PrintersCameraGridViewCell)
+        dashboard.expandCameraClicked(cell: cellB)
+        waitUntil { navigation.topViewController is PrinterFullScreenCameraViewController }
+        let fullScreen = try XCTUnwrap(navigation.topViewController as? PrinterFullScreenCameraViewController)
+        fullScreen.view.layoutIfNeeded()
+
+        XCTAssertEqual(fullScreen.navigationItem.title, "Printer B")
+        XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, greenBar)
+        XCTAssertTrue(fullScreen.previousPrinterButton is HitTargetButton)
+        XCTAssertTrue(fullScreen.nextPrinterButton is HitTargetButton)
+        XCTAssertTrue(fullScreen.previousPrinterButton.point(inside: CGPoint(x: -5, y: 16), with: nil))
+        XCTAssertTrue(fullScreen.nextPrinterButton.point(inside: CGPoint(x: 37, y: 16), with: nil))
+        XCTAssertEqual(
+            fullScreen.printerPositionLabel.accessibilityLabel,
+            String(format: NSLocalizedString("Printer %d / %d", comment: ""), 2, 2)
+        )
+        let attributed = try XCTUnwrap(fullScreen.printerPositionLabel.attributedText)
+        XCTAssertTrue(attributed.string.contains(String(format: NSLocalizedString("Printer %d / %d", comment: ""), 2, 2)))
+        var hasPrinterIconAttachment = false
+        attributed.enumerateAttribute(.attachment, in: NSRange(location: 0, length: attributed.length)) { value, _, _ in
+            if let attachment = value as? NSTextAttachment, attachment.image != nil {
+                hasPrinterIconAttachment = true
+            }
+        }
+        XCTAssertTrue(hasPrinterIconAttachment, "Bottom printer switcher label should include a printer symbol")
+
+        // Page to Printer A -> nav bar turns orange and label updates to Printer 1 / 2.
+        fullScreen.previousPrinterClicked(fullScreen.previousPrinterButton as Any)
+        XCTAssertEqual(fullScreen.navigationItem.title, "Printer A")
+        XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, orangeBar)
+        XCTAssertEqual(
+            fullScreen.printerPositionLabel.accessibilityLabel,
+            String(format: NSLocalizedString("Printer %d / %d", comment: ""), 1, 2)
+        )
+
+        // Page back to Printer B -> nav bar turns green again.
+        fullScreen.nextPrinterClicked(fullScreen.nextPrinterButton as Any)
+        XCTAssertEqual(fullScreen.navigationItem.title, "Printer B")
+        XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, greenBar)
+
+        // Foreground refresh / default printer settings update must NOT revert the nav bar back to Printer A (orange).
+        panel.appWillEnterForeground()
+        navigation.octoPrintColorChanged(color: "orange")
+        waitForMainQueue()
+        XCTAssertEqual(
+            navigation.navigationBar.standardAppearance.backgroundColor,
+            greenBar,
+            "Returning from background while viewing another printer in fullscreen must keep that printer's nav bar color"
+        )
+
+        // Pager label and icon must not clip at Accessibility Extra Large (portrait or landscape).
+        if #available(iOS 17, *) {
+            fullScreen.traitOverrides.preferredContentSizeCategory = .accessibilityExtraLarge
+            defer { fullScreen.traitOverrides.remove(UITraitPreferredContentSizeCategory.self) }
+            for frame in [CGRect(x: 0, y: 0, width: 393, height: 852), CGRect(x: 0, y: 0, width: 852, height: 393)] {
+                window.frame = frame
+                fullScreen.updateTraitsIfNeeded()
+                fullScreen.view.setNeedsLayout()
+                fullScreen.view.layoutIfNeeded()
+                let label = try XCTUnwrap(fullScreen.printerPositionLabel)
+                let needed = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+                XCTAssertGreaterThanOrEqual(
+                    label.bounds.height + 0.5,
+                    needed.height,
+                    "Fullscreen printer pager label must not clip vertically at Accessibility Extra Large (\(frame.size))"
+                )
+                XCTAssertGreaterThanOrEqual(
+                    label.frame.minX,
+                    fullScreen.previousPrinterButton.frame.maxX + 7.5
+                )
+            }
+            window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+            fullScreen.view.layoutIfNeeded()
+        }
+
+        // Navigate Back to Dashboard -> nav bar restores default printer (Printer A, orange).
+        navigation.popViewController(animated: false)
+        waitUntil { navigation.topViewController === dashboard }
+        XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, orangeBar)
+
+        // Expand Printer B again and select it directly to Panel -> Printer B becomes default and nav bar stays green.
+        dashboard.view.layoutIfNeeded()
+        dashboard.collectionView.layoutIfNeeded()
+        let refreshedIndexB = try XCTUnwrap(dashboard.cameraEmbeddedViewControllers.firstIndex { $0.cameraLabel == "Printer B" })
+        let refreshedCellB = try XCTUnwrap(dashboard.collectionView.cellForItem(at: IndexPath(item: refreshedIndexB, section: 0)) as? PrintersCameraGridViewCell)
+        dashboard.expandCameraClicked(cell: refreshedCellB)
+        waitUntil { navigation.topViewController is PrinterFullScreenCameraViewController }
+        let fullScreenAgain = try XCTUnwrap(navigation.topViewController as? PrinterFullScreenCameraViewController)
+        XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, greenBar)
+
+        fullScreenAgain.performSegue(withIdentifier: "selectedPrinterFromFullScreenWithUnwindSegue", sender: fullScreenAgain)
+        waitUntil { navigation.topViewController === panel && navigation.viewControllers.count == 1 }
+        waitForMainQueue()
+        XCTAssertEqual(printerManager.getDefaultPrinter()?.name, "Printer B")
+        XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, greenBar)
+    }
+
     private func pageName(_ page: UIViewController) -> String {
         (page as? IPPlugViewController)?.ipPlugPlugin ?? String(describing: type(of: page))
     }

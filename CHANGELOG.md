@@ -6,6 +6,7 @@
 
 **Improvements**
 
+- Clarify the full-screen Dashboard camera pager with a localized printer indicator and soft-tinted controls, and sync the navigation bar color with the viewed printer (restoring the active printer’s color when returning to Dashboard). [#794](https://github.com/gdombiak/OctoPod/issues/794)
 - Refresh the iPhone and iPad interface across Panel, Move, Terminal, Files, and Settings with unified SF Symbols icons, updated controls and themes, localized VoiceOver action labels, and improved contrast for unselected tab labels on iOS 15–18. [#773](https://github.com/gdombiak/OctoPod/issues/773)
 - Show native OctoPrint G-code thumbnails and make the camera and Panel page indicators tappable. [#772](https://github.com/gdombiak/OctoPod/issues/772), [#771](https://github.com/gdombiak/OctoPod/issues/771)
 - Refresh the printer setup and discovery screens, with clearer address validation and a share action for printer QR links. [#773](https://github.com/gdombiak/OctoPod/issues/773)

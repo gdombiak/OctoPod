@@ -896,3 +896,4 @@
 "Probe bed" = "Mät bädd";
 "Save BLTouch settings" = "Spara BLTouch-inställningar";
 "Open link" = "Öppna länk";
+"Printer %d / %d" = "Skrivare %d / %d";

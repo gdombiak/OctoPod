@@ -896,3 +896,4 @@
 "Probe bed" = "Измерить стол";
 "Save BLTouch settings" = "Сохранить настройки BLTouch";
 "Open link" = "Открыть ссылку";
+"Printer %d / %d" = "Принтер %d / %d";

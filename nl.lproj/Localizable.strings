@@ -896,3 +896,4 @@
 "Probe bed" = "Bed meten";
 "Save BLTouch settings" = "BLTouch-instellingen opslaan";
 "Open link" = "Link openen";
+"Printer %d / %d" = "Printer %d / %d";

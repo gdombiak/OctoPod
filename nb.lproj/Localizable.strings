@@ -896,3 +896,4 @@
 "Probe bed" = "Mål skriveflate";
 "Save BLTouch settings" = "Lagre BLTouch-innstillinger";
 "Open link" = "Åpne lenke";
+"Printer %d / %d" = "Skriver %d / %d";

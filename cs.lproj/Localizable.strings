@@ -896,3 +896,4 @@
 "Probe bed" = "Změřit podložku";
 "Save BLTouch settings" = "Uložit nastavení BLTouch";
 "Open link" = "Otevřít odkaz";
+"Printer %d / %d" = "Tiskárna %d / %d";
