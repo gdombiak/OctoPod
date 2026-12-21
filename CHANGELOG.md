@@ -1,30 +1,32 @@
 # Changelog
 
-## 4.0.0 (2026-12-20)
+## 4.0.0 (2026-12-21)
 
 [Full Changelog](https://github.com/gdombiak/OctoPod/compare/3.37...4.0.0)
 
 **Improvements**
 
-- Refresh the iPhone and iPad interface across Panel, Move, Terminal, Files, and Settings with updated icons, controls, and themes.
-- Show native OctoPrint G-code thumbnails and make the camera and Panel page indicators tappable.
+- Refresh the iPhone and iPad interface across Panel, Move, Terminal, Files, and Settings with unified SF Symbols icons, updated controls and themes, localized VoiceOver action labels, and WCAG-compliant tab-bar contrast on iOS 15–18. [#773](https://github.com/gdombiak/OctoPod/issues/773)
+- Show native OctoPrint G-code thumbnails and make the camera and Panel page indicators tappable. [#772](https://github.com/gdombiak/OctoPod/issues/772), [#771](https://github.com/gdombiak/OctoPod/issues/771)
 - Refresh the printer setup and discovery screens, with clearer address validation and a share action for printer QR links. [#773](https://github.com/gdombiak/OctoPod/issues/773)
 - Browse recent and popular G-code commands in Terminal, with a history button that keeps landscape typing quick. [#773](https://github.com/gdombiak/OctoPod/issues/773)
-- Improve Dynamic Type layouts for printer setup, reminders, temperature presets, and other Panel controls.
-- Complete translations for the refreshed interface and update printer, print, widget, and Siri labels. [#784](https://github.com/gdombiak/OctoPod/issues/784)
+- Improve Dynamic Type layouts for printer setup, reminders, temperature presets, and other Panel controls, and remove empty static section footers. [#770](https://github.com/gdombiak/OctoPod/issues/770), [#769](https://github.com/gdombiak/OctoPod/issues/769)
+- Complete translations for the refreshed interface and update printer, print, widget, Siri, and French file upload labels. [#784](https://github.com/gdombiak/OctoPod/issues/784), [#780](https://github.com/gdombiak/OctoPod/issues/780)
 
 **Fixed bugs**
 
+- Fix selecting a printer from the Dashboard after expanding a camera, including when rotating to landscape and tapping the expanded feed. [#791](https://github.com/gdombiak/OctoPod/issues/791)
+- Expand tap targets for Panel controls (including tapping the Extruder, Bed, and Layer labels) so actions respond reliably on the first tap, and make the temperature edit icon larger and clearer.
 - Keep Move and Panel controls reachable in short windows and above the floating tab bar. Keep Files scrolling clear of its sort controls.
 - Restore the embedded camera after an iPhone rotates back to portrait. [#785](https://github.com/gdombiak/OctoPod/issues/785)
 - Enable Terminal’s Send button when entering a command with the digit bar. [#786](https://github.com/gdombiak/OctoPod/issues/786)
 - Keep printer setup headings readable and make the Cloudflare Help button accessible with VoiceOver. [#783](https://github.com/gdombiak/OctoPod/issues/783)
-- Wait until the temperature controls are visible before showing their first-run tips.
-- Keep file upload progress visible until the transfer finishes and start uploads after the document picker closes.
+- Keep Panel reminders and the swipe-to-switch tip anchored on rotation, and wait until the temperature controls are visible before showing their first-run tips. [#777](https://github.com/gdombiak/OctoPod/issues/777)
+- Keep file upload progress visible until the transfer finishes and start uploads after the document picker closes. [#779](https://github.com/gdombiak/OctoPod/issues/779)
 - Handle disconnected Timelapse requests, recognize successful deletions, and show an error when the server rejects a deletion. [#778](https://github.com/gdombiak/OctoPod/issues/778), [#781](https://github.com/gdombiak/OctoPod/issues/781), [#789](https://github.com/gdombiak/OctoPod/issues/789)
 - Prevent repeated taps from sending an extrusion or retraction command twice. [#787](https://github.com/gdombiak/OctoPod/issues/787)
 - Keep native and legacy thumbnail requests within the configured printer’s origin. [#788](https://github.com/gdombiak/OctoPod/issues/788)
-- Validate layer numbers, prevent duplicate layer notifications, and keep plugin update prompts attached to the selected printer.
+- Validate layer numbers, prevent duplicate layer notifications, and keep plugin update prompts attached to the selected printer. [#775](https://github.com/gdombiak/OctoPod/issues/775), [#782](https://github.com/gdombiak/OctoPod/issues/782), [#774](https://github.com/gdombiak/OctoPod/issues/774)
 - Keep the Plugin Updates buttons labeled after text size changes and show the temperature icon on older iOS versions. [#773](https://github.com/gdombiak/OctoPod/issues/773)
 
 ## 3.37 (2026-11-29)
