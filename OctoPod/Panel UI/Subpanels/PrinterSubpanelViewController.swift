@@ -124,12 +124,12 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         layerNotificationsButton.accessibilityLabel = NSLocalizedString("Notify at Layer", comment: "Title of layer notifications popover")
         let iconConfig = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)
         if let bellImage = UIImage(systemName: "bell", withConfiguration: iconConfig) {
-            layerNotificationsButton.setImage(bellImage, for: .normal)
+            ThemeUIUtils.setActionIcon(bellImage, on: layerNotificationsButton)
         }
 
         if let editImage = UIImage(systemName: "square.and.pencil", withConfiguration: iconConfig) {
             for button in temperatureButtons {
-                button.setImage(editImage, for: .normal)
+                ThemeUIUtils.setActionIcon(editImage, on: button)
             }
         }
         
