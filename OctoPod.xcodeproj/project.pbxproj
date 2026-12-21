@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0E6C8F91C2F44D5F9D4A7318 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4030819B276047A4BDB51469 /* PrivacyInfo.xcprivacy */; };
+		104B9E693186422FB350610F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4030819B276047A4BDB51469 /* PrivacyInfo.xcprivacy */; };
+		B819F493379845ADB32A9C11 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4030819B276047A4BDB51469 /* PrivacyInfo.xcprivacy */; };
 		083D63AD2B0AF77C00730C15 /* URLUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 083D63AC2B0AF77B00730C15 /* URLUtils.swift */; };
 		083D63AE2B0AF7CD00730C15 /* URLUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 083D63AC2B0AF77B00730C15 /* URLUtils.swift */; };
 		083D63AF2B0AF7CE00730C15 /* URLUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 083D63AC2B0AF77B00730C15 /* URLUtils.swift */; };
@@ -581,6 +584,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4030819B276047A4BDB51469 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		083D63AC2B0AF77B00730C15 /* URLUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLUtils.swift; sourceTree = "<group>"; };
 		084AC3292B0D5BB000D99780 /* SpoolChangeSelectionViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SpoolChangeSelectionViewController.swift; path = SpoolManager/SpoolChangeSelectionViewController.swift; sourceTree = "<group>"; };
 		084AC32A2B0D5BB000D99780 /* SpoolManagerViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SpoolManagerViewController.swift; path = SpoolManager/SpoolManagerViewController.swift; sourceTree = "<group>"; };
@@ -1486,6 +1490,7 @@
 		3D45280020E15A370094CCB7 /* OctoPod */ = {
 			isa = PBXGroup;
 			children = (
+				4030819B276047A4BDB51469 /* PrivacyInfo.xcprivacy */,
 				3DFFF60C26BF6F7400AAA518 /* soft-bells-495.m4r */,
 				3DFFF60A26BF6E1200AAA518 /* serious-strike-533.m4r */,
 				3DFFF60826BF6C6500AAA518 /* cheerful-2-528.m4r */,
@@ -2346,6 +2351,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				104B9E693186422FB350610F /* PrivacyInfo.xcprivacy in Resources */,
 				3D4497E221B2623400736F0F /* MainInterface.storyboard in Resources */,
 				3DD3C76721B3222200350225 /* InfoPlist.strings in Resources */,
 				3DD3C76421B3222200350225 /* Localizable.strings in Resources */,
@@ -2365,6 +2371,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B819F493379845ADB32A9C11 /* PrivacyInfo.xcprivacy in Resources */,
 				3D718776215F367700A29D02 /* Localizable.strings in Resources */,
 				3DFFF60B26BF6E1200AAA518 /* serious-strike-533.m4r in Resources */,
 				3D0192FF2443692800970A06 /* EnclosureInputTempCellView.xib in Resources */,
@@ -2409,6 +2416,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0E6C8F91C2F44D5F9D4A7318 /* PrivacyInfo.xcprivacy in Resources */,
 				3D6EB0C2217B0D280093EC79 /* Assets.xcassets in Resources */,
 				3D27DA97218A5FD8004F763A /* InfoPlist.strings in Resources */,
 				3DFE67CE218598F300F33019 /* Localizable.strings in Resources */,
