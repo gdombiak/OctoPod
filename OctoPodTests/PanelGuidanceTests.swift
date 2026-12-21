@@ -29,17 +29,22 @@ final class PanelGuidanceTests: XCTestCase {
 
     func testSpeedPopoverKeepsDefaultAndCustomSpeedActions() throws {
         let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: ExtrudeSpeedViewController.self))
+        let defaultSpeed = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "ExtrudeSpeedViewController") as? ExtrudeSpeedViewController)
+        defaultSpeed.loadViewIfNeeded()
+        var submitted: [Int?] = []
+        defaultSpeed.onCompletion = { submitted.append($0) }
+
+        XCTAssertTrue(defaultSpeed.defaultButton.accessibilityTraits.contains(.selected))
+        XCTAssertEqual(defaultSpeed.defaultButton.configuration?.background.strokeWidth, 2)
+        XCTAssertFalse(defaultSpeed.defaultButton.isSelected)
+        defaultSpeed.proceedButton.sendActions(for: .touchUpInside)
+        defaultSpeed.proceedButton.sendActions(for: .touchUpInside)
+        XCTAssertEqual(submitted, [nil])
+        XCTAssertFalse(defaultSpeed.proceedButton.isEnabled)
+
         let speed = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "ExtrudeSpeedViewController") as? ExtrudeSpeedViewController)
         speed.loadViewIfNeeded()
-        var submitted: [Int?] = []
         speed.onCompletion = { submitted.append($0) }
-
-        XCTAssertTrue(speed.defaultButton.accessibilityTraits.contains(.selected))
-        XCTAssertEqual(speed.defaultButton.configuration?.background.strokeWidth, 2)
-        XCTAssertFalse(speed.defaultButton.isSelected)
-        speed.proceedButton.sendActions(for: .touchUpInside)
-        XCTAssertEqual(submitted, [nil])
-
         speed.customButton.sendActions(for: .touchUpInside)
         XCTAssertTrue(speed.customButton.accessibilityTraits.contains(.selected))
         XCTAssertFalse(speed.defaultButton.accessibilityTraits.contains(.selected))
@@ -57,6 +62,7 @@ final class PanelGuidanceTests: XCTestCase {
         speed.customSpeedField.sendActions(for: .editingChanged)
         XCTAssertEqual(speed.customSpeedField.text, "3000")
         XCTAssertTrue(speed.proceedButton.isEnabled)
+        speed.proceedButton.sendActions(for: .touchUpInside)
         speed.proceedButton.sendActions(for: .touchUpInside)
         XCTAssertEqual(submitted, [nil, 3000])
 

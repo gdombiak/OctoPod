@@ -624,9 +624,17 @@ class OctoPrintRESTClient {
             return
         }
         client.delete(service) { _, error, response in
+            if let error {
+                callback(false, error, response)
+                return
+            }
             // OctoPrint returns 200 with the updated list of rendered timelapses.
-            let deleted = error == nil && (response.statusCode == 200 || response.statusCode == 204)
-            callback(deleted, error, response)
+            if response.statusCode == 200 || response.statusCode == 204 {
+                callback(true, nil, response)
+            } else {
+                let message = NSLocalizedString("Failed to delete file", comment: "File deletion failed")
+                callback(false, URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: message]), response)
+            }
         }
     }
     
@@ -1233,7 +1241,7 @@ class OctoPrintRESTClient {
         guard let client = httpClient else { return }
         switch thumbnail {
         case .pluginPath(let path):
-            client.getData(path.hasPrefix("/") ? path : "/\(path)", callback: callback)
+            client.getData(fromPrinterPath: path.hasPrefix("/") ? path : "/\(path)", callback: callback)
         case .printerReference(let reference):
             client.getData(fromPrinterReference: reference, callback: callback)
         }

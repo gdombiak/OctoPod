@@ -137,8 +137,10 @@ final class ExtrudeSpeedViewController: PanelGuidanceViewController {
 
     @objc private func proceed() {
         let speed = usesCustomSpeed ? Int(customSpeedField.text ?? "") : nil
-        guard !usesCustomSpeed || speed != nil else { return }
-        onCompletion?(speed)
+        guard !usesCustomSpeed || speed != nil, let completion = onCompletion else { return }
+        onCompletion = nil
+        proceedButton.isEnabled = false
+        completion(speed)
         dismiss(animated: true)
     }
 }

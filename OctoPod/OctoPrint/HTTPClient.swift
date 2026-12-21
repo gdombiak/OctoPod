@@ -59,6 +59,11 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
         getData(from: printerReferenceURL(reference), delegate: PrinterReferenceTaskDelegate(client: self), callback: callback)
     }
 
+    func getData(fromPrinterPath path: String, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
+        let url = buildURL(path).flatMap { isPrinterReference($0) ? $0 : nil }
+        getData(from: url, delegate: PrinterReferenceTaskDelegate(client: self), callback: callback)
+    }
+
     private func getData(from url: URL?, delegate: URLSessionTaskDelegate, callback: @escaping (Data?, Error?, HTTPURLResponse) -> Void) {
         if let url {
             // Get session with the provided configuration
