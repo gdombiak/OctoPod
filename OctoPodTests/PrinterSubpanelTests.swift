@@ -789,6 +789,122 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, greenBar)
     }
 
+    func testDisabledActionIconButtonsRenderNeutralGrayInLightAndDark() throws {
+        let previousTheme = Theme.currentTheme()
+        Theme.switchTheme(choice: .System)
+        defer { Theme.switchTheme(choice: previousTheme) }
+
+        let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
+        let panelNav = try XCTUnwrap(tabs.viewControllers?[0] as? UINavigationController)
+        let panel = try XCTUnwrap(panelNav.viewControllers.first as? PanelViewController)
+        panel.printerManager = printerManager
+        panel.loadViewIfNeeded()
+        let subpanels = try XCTUnwrap(panel.subpanelsViewController)
+        subpanels.printerManager = printerManager
+        subpanels.loadViewIfNeeded()
+        let main = try XCTUnwrap(subpanels.currentSubpanelViewController() as? PrinterSubpanelViewController)
+        main.loadViewIfNeeded()
+
+        let moveNav = try XCTUnwrap(tabs.viewControllers?[1] as? UINavigationController)
+        let move = try XCTUnwrap(moveNav.viewControllers.first as? MoveViewController)
+        move.loadViewIfNeeded()
+        let moveSub = try XCTUnwrap(move.children.compactMap { $0 as? MoveSubViewController }.first)
+        moveSub.loadViewIfNeeded()
+
+        let actionButtons: [UIButton] = [
+            main.layerNotificationsButton,
+            main.tool0SetTempButton, main.tool1SetTempButton, main.tool2SetTempButton,
+            main.tool3SetTempButton, main.tool4SetTempButton, main.chamberSetTempButton, main.bedSetTempButton,
+            moveSub.leftButton, moveSub.rightButton, moveSub.backButton, moveSub.frontButton,
+            moveSub.upButton, moveSub.downButton,
+            moveSub.blTouchProbeDownButton, moveSub.blTouchProbeUpButton, moveSub.blTouchSelfTestButton,
+            moveSub.blTouchReleaseAlarmButton, moveSub.blTouchProbeBedButton, moveSub.blTouchSaveSettingsButton
+        ].compactMap { $0 }
+        XCTAssertEqual(actionButtons.count, 20)
+
+        for button in actionButtons {
+            XCTAssertNotNil(button.image(for: .normal))
+            XCTAssertNotNil(button.image(for: .disabled))
+            XCTAssertFalse(button.adjustsImageWhenDisabled)
+        }
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let host = UIWindow(windowScene: scene)
+        host.frame = CGRect(x: 0, y: 0, width: 120, height: 120)
+        let container = UIViewController()
+        host.rootViewController = container
+        host.makeKeyAndVisible()
+        defer {
+            host.isHidden = true
+            previousWindow?.makeKey()
+        }
+
+        func averageRGB(of button: UIButton, style: UIUserInterfaceStyle, enabled: Bool) throws -> (r: CGFloat, g: CGFloat, b: CGFloat) {
+            let sample = UIButton(type: .custom)
+            sample.frame = CGRect(x: 0, y: 0, width: 40, height: 40)
+            sample.tintColor = Theme.ThemeChoice.System.tintColor()
+            ThemeUIUtils.setActionIcon(button.image(for: .normal), on: sample)
+            sample.isEnabled = enabled
+            host.overrideUserInterfaceStyle = style
+            container.overrideUserInterfaceStyle = style
+            sample.overrideUserInterfaceStyle = style
+            container.view.addSubview(sample)
+            defer { sample.removeFromSuperview() }
+            if #available(iOS 17, *) {
+                sample.updateTraitsIfNeeded()
+            }
+            sample.setNeedsLayout()
+            sample.layoutIfNeeded()
+            XCTAssertEqual(sample.traitCollection.userInterfaceStyle, style)
+
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let rendered = UIGraphicsImageRenderer(size: sample.bounds.size, format: format).image { _ in
+                sample.drawHierarchy(in: sample.bounds, afterScreenUpdates: true)
+            }
+            let cgImage = try XCTUnwrap(rendered.cgImage)
+            let width = cgImage.width
+            let height = cgImage.height
+            var bytes = [UInt8](repeating: 0, count: width * height * 4)
+            let context = try XCTUnwrap(CGContext(
+                data: &bytes,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+            var sumR: CGFloat = 0, sumG: CGFloat = 0, sumB: CGFloat = 0, count: CGFloat = 0
+            for i in stride(from: 0, to: bytes.count, by: 4) {
+                let a = CGFloat(bytes[i + 3]) / 255
+                guard a > 0.05 else { continue }
+                sumR += CGFloat(bytes[i]) / 255 / a
+                sumG += CGFloat(bytes[i + 1]) / 255 / a
+                sumB += CGFloat(bytes[i + 2]) / 255 / a
+                count += 1
+            }
+            XCTAssertGreaterThan(count, 0)
+            return (sumR / count, sumG / count, sumB / count)
+        }
+
+        for sampleButton in [main.tool0SetTempButton!, main.layerNotificationsButton!, moveSub.leftButton!, moveSub.upButton!, moveSub.blTouchProbeDownButton!] {
+            let disabledLight = try averageRGB(of: sampleButton, style: .light, enabled: false)
+            let disabledDark = try averageRGB(of: sampleButton, style: .dark, enabled: false)
+            let enabledLight = try averageRGB(of: sampleButton, style: .light, enabled: true)
+
+            let lightChroma = max(disabledLight.r, disabledLight.g, disabledLight.b) - min(disabledLight.r, disabledLight.g, disabledLight.b)
+            let darkChroma = max(disabledDark.r, disabledDark.g, disabledDark.b) - min(disabledDark.r, disabledDark.g, disabledDark.b)
+            XCTAssertLessThan(lightChroma, 0.08, "Disabled icon should be neutral gray in Light mode, got \(disabledLight)")
+            XCTAssertLessThan(darkChroma, 0.08, "Disabled icon should be neutral gray in Dark mode, got \(disabledDark)")
+            XCTAssertGreaterThan(disabledDark.r, disabledLight.r + 0.3, "Disabled icon must adapt dynamically between Light and Dark appearances")
+            XCTAssertGreaterThan(enabledLight.b - enabledLight.r, 0.35, "Enabled icon should keep blue tint in Light mode, got \(enabledLight)")
+        }
+    }
+
     private func pageName(_ page: UIViewController) -> String {
         (page as? IPPlugViewController)?.ipPlugPlugin ?? String(describing: type(of: page))
     }

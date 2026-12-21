@@ -169,6 +169,15 @@ class ThemeUIUtils {
         styleContentTree(root, tint: Theme.currentTheme().tintColor())
     }
 
+    /// Configures a template SF Symbol action button so its enabled state uses the button tint
+    /// and its disabled state uses standard neutral system gray (matching system/plain buttons).
+    class func setActionIcon(_ image: UIImage?, on button: UIButton) {
+        button.setImage(image, for: .normal)
+        let disabledConfig = UIImage.SymbolConfiguration(paletteColors: [.tertiaryLabel])
+        button.setImage(image?.applyingSymbolConfiguration(disabledConfig), for: .disabled)
+        button.adjustsImageWhenDisabled = false
+    }
+
     /// Status-bar icons need to contrast with the navigation bar. OctoPrint page content
     /// stays light, while several printer colors paint a dark bar with a white title.
     class func preferredStatusBarStyle(octoPrintColor: String?, traits: UITraitCollection) -> UIStatusBarStyle {

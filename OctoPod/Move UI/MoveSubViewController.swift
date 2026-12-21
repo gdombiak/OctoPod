@@ -90,7 +90,7 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
         let symbol = UIImage.SymbolConfiguration(pointSize: 26, weight: .medium)
         for (button, name) in directions {
             if let image = UIImage(systemName: name, withConfiguration: symbol) {
-                button.setImage(image, for: .normal)
+                ThemeUIUtils.setActionIcon(image, on: button)
             }
         }
         configureMoveActionIcons()
@@ -1007,8 +1007,8 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
             (blTouchSaveSettingsButton, "square.and.arrow.down", NSLocalizedString("Save BLTouch settings", comment: "VoiceOver label for saving BLTouch settings"))
         ]
         for (button, name, accessibility) in blTouchIcons {
-            if let image = UIImage(systemName: name, withConfiguration: actionSymbol) {
-                button?.setImage(image, for: .normal)
+            if let button, let image = UIImage(systemName: name, withConfiguration: actionSymbol) {
+                ThemeUIUtils.setActionIcon(image, on: button)
             }
             button?.accessibilityLabel = accessibility
         }
