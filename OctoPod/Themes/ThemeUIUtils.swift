@@ -583,3 +583,15 @@ final class AccessibilityStackView: UIStackView {
         spacing = accessibilitySize ? 2 : 8
     }
 }
+
+/// A compact icon button whose tappable hit area expands to at least 44×44 pt
+/// without changing its visual layout frame.
+class HitTargetButton: UIButton {
+    var minimumHitSize = CGSize(width: 44, height: 44)
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        let extraWidth = max(0, minimumHitSize.width - bounds.width)
+        let extraHeight = max(0, minimumHitSize.height - bounds.height)
+        return bounds.insetBy(dx: -extraWidth / 2, dy: -extraHeight / 2).contains(point)
+    }
+}

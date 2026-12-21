@@ -261,6 +261,121 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         waitUntil { notification.presentingViewController == nil }
     }
 
+    func testPanelButtonsHaveReadableIconsAndExpandedHitTargets() throws {
+        let printerID = try insertPrinter(defaultPrinter: true, hostname: "http://fixture.local")
+        let configuration = AppConfiguration()
+        let fixture = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
+        defer { configuration.remove(appConfigurationDelegate: fixture) }
+
+        let subpanels = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "SubpanelsViewController") as? SubpanelsViewController)
+        subpanels.printerManager = printerManager
+        subpanels.octoprintClient = fixture
+        subpanels.loadViewIfNeeded()
+        defer { fixture.remove(octoPrintSettingsDelegate: subpanels) }
+
+        let pager = try XCTUnwrap(subpanels.children.compactMap { $0 as? UIPageViewController }.first)
+        for case let scrollView as UIScrollView in pager.view.subviews {
+            XCTAssertFalse(scrollView.delaysContentTouches)
+        }
+
+        let main = try XCTUnwrap(subpanels.currentSubpanelViewController() as? PrinterSubpanelViewController)
+        main.printerManager = printerManager
+        main.octoprintClient = fixture
+        main.loadViewIfNeeded()
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        window.rootViewController = subpanels
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        let state = CurrentStateEvent(printerURL: printerID.uriRepresentation().absoluteString)
+        state.closedOrError = false
+        state.printing = true
+        state.paused = false
+        state.pausing = false
+        let file = PrintFile()
+        file.name = "test.gcode"
+        state.printFile = file
+        main.currentStateUpdated(event: state)
+        main.pluginMessage(plugin: Plugins.DISPLAY_LAYER_PROGRESS, data: [
+            "currentLayer": "5", "totalLayer": "20", "currentHeightFormatted": "1.0", "totalHeightFormatted": "4.0"
+        ])
+        waitForMainQueue()
+        window.layoutIfNeeded()
+        main.tableView.layoutIfNeeded()
+
+        XCTAssertTrue(main.tableView is PrinterSubpanelTableView)
+        XCTAssertFalse(main.tableView.delaysContentTouches)
+        XCTAssertLessThan(main.tableView(main.tableView, heightForHeaderInSection: 2), 1)
+
+        // Temperature icons should be legible and clearly larger than the old 15pt pencil glyph.
+        for (button, label) in [(main.tool0SetTempButton!, main.tool0TitleLabel!), (main.bedSetTempButton!, main.bedTextLabel!)] {
+            let imageSize = try XCTUnwrap(button.image(for: .normal)?.size)
+            XCTAssertGreaterThanOrEqual(imageSize.width, 18)
+            XCTAssertGreaterThanOrEqual(imageSize.height, 18)
+            XCTAssertEqual(button.accessibilityLabel, label.text)
+        }
+
+        // Off-center taps near Extruder, Bed, and Layer buttons (and on their labels) hit the buttons.
+        let pairs: [(UIButton, UILabel, String)] = [
+            (main.tool0SetTempButton, main.tool0TitleLabel, "Extruder"),
+            (main.bedSetTempButton, main.bedTextLabel, "Bed"),
+            (main.layerNotificationsButton, main.layerTextLabel, "Layer")
+        ]
+        for (button, label, name) in pairs {
+            let buttonFrame = button.convert(button.bounds, to: main.tableView)
+            let center = CGPoint(x: buttonFrame.midX, y: buttonFrame.midY)
+            let buttonRow = try XCTUnwrap(main.tableView.indexPathForRow(at: center))
+            for offset in [CGPoint(x: -16, y: 0), CGPoint(x: 16, y: 0), CGPoint(x: 0, y: -16), CGPoint(x: 0, y: 16)] {
+                let sample = CGPoint(x: center.x + offset.x, y: center.y + offset.y)
+                let insideButtonRow = main.tableView.indexPathForRow(at: sample) == buttonRow
+                XCTAssertEqual(main.tableView.hitTest(sample, with: nil) === button, insideButtonRow, "\(name) offset \(offset)")
+            }
+            let labelCenter = label.convert(CGPoint(x: label.bounds.midX, y: label.bounds.midY), to: main.tableView)
+            XCTAssertTrue(main.tableView.hitTest(labelCenter, with: nil) === button, "\(name) label tap")
+        }
+
+        let table = try XCTUnwrap(main.tableView)
+        let jobControls = IndexPath(row: 1, section: 0)
+        let pause = try XCTUnwrap(main.pauseButton)
+        XCTAssertTrue(pause.isEnabled)
+        let pauseFrame = pause.convert(pause.bounds, to: table)
+        let printedRowPoint = CGPoint(x: pauseFrame.midX, y: table.rectForRow(at: jobControls).maxY + 1)
+        XCTAssertEqual(table.indexPathForRow(at: printedRowPoint), IndexPath(row: 2, section: 0))
+        XCTAssertFalse(table.hitTest(printedRowPoint, with: nil) === pause)
+
+        table.isUserInteractionEnabled = false
+        let bed = try XCTUnwrap(main.bedSetTempButton)
+        let bedFrame = bed.convert(bed.bounds, to: table)
+        XCTAssertNil(table.hitTest(CGPoint(x: bedFrame.midX, y: bedFrame.midY), with: nil))
+        table.isUserInteractionEnabled = true
+
+        // Disabled layer button and hidden extruder rows must not intercept touches.
+        state.printing = false
+        main.currentStateUpdated(event: state)
+        waitForMainQueue()
+        let layerCenter = main.layerNotificationsButton.convert(
+            CGPoint(x: main.layerNotificationsButton.bounds.midX, y: main.layerNotificationsButton.bounds.midY),
+            to: main.tableView
+        )
+        XCTAssertFalse(main.tableView.hitTest(layerCenter, with: nil) === main.layerNotificationsButton)
+        XCTAssertTrue(main.toolRow1.isHidden)
+        let hiddenToolCenter = main.tool1SetTempButton.convert(
+            CGPoint(x: main.tool1SetTempButton.bounds.midX, y: main.tool1SetTempButton.bounds.midY),
+            to: main.tableView
+        )
+        XCTAssertFalse(main.tableView.hitTest(hiddenToolCenter, with: nil) === main.tool1SetTempButton)
+
+        // Compact camera overlay buttons expand to at least 44×44 pt hit targets.
+        let compact = HitTargetButton(frame: CGRect(x: 0, y: 0, width: 24, height: 24))
+        XCTAssertTrue(compact.point(inside: CGPoint(x: -10, y: 12), with: nil))
+        XCTAssertTrue(compact.point(inside: CGPoint(x: 33.5, y: 12), with: nil))
+        XCTAssertTrue(compact.point(inside: CGPoint(x: 12, y: -10), with: nil))
+        XCTAssertTrue(compact.point(inside: CGPoint(x: 12, y: 33.5), with: nil))
+        XCTAssertFalse(compact.point(inside: CGPoint(x: -12, y: 12), with: nil))
+        XCTAssertFalse(compact.point(inside: CGPoint(x: 35, y: 12), with: nil))
+    }
+
     private func pageName(_ page: UIViewController) -> String {
         (page as? IPPlugViewController)?.ipPlugPlugin ?? String(describing: type(of: page))
     }
