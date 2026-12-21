@@ -149,6 +149,21 @@ class Theme {
             }
         }
 
+        func tabBarUnselectedColor() -> UIColor {
+            let lightUnselected = UIColor.darkGray
+            let darkUnselected = UIColor(red: 174/255, green: 174/255, blue: 178/255, alpha: 1.0)
+            switch self {
+            case .Light, .OctoPrint:
+                return lightUnselected
+            case .Dark, .Orange:
+                return darkUnselected
+            case .System:
+                return UIColor { traits in
+                    traits.userInterfaceStyle == .dark ? darkUnselected : lightUnselected
+                }
+            }
+        }
+
         func primaryContentColor() -> UIColor {
             self == .Orange ? .white : labelColor()
         }

@@ -870,3 +870,29 @@
 /* Terminal command dialogs */
 "Popular GCode Commands" = "Популярные GCode команды";
 "Recent Commands" = "Недавние команды";
+
+/* Unified control labels and VoiceOver actions */
+"All" = "Все";
+"Disable all motors" = "Отключить все моторы";
+"Home X" = "Домой X";
+"Home Y" = "Домой Y";
+"Home Z" = "Домой Z";
+"Home X Y Z" = "Домой X Y Z";
+"Show printer details" = "Показать данные принтеров";
+"Show cameras" = "Показать камеры";
+"Cameras" = "Камеры";
+"Retry" = "Повторить";
+"Mute" = "Выключить звук";
+"Unmute" = "Включить звук";
+"Full screen camera" = "Камера на весь экран";
+"Previous printer" = "Предыдущий принтер";
+"Next printer" = "Следующий принтер";
+"Show SoC temperature" = "Показать температуру SoC";
+"Show printer temperatures" = "Показать температуры принтера";
+"Deploy probe" = "Выдвинуть зонд";
+"Stow probe" = "Убрать зонд";
+"BLTouch self-test" = "Самотест BLTouch";
+"Release BLTouch alarm" = "Сбросить тревогу BLTouch";
+"Probe bed" = "Измерить стол";
+"Save BLTouch settings" = "Сохранить настройки BLTouch";
+"Open link" = "Открыть ссылку";

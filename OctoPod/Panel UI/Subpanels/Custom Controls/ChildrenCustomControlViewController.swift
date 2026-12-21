@@ -40,11 +40,15 @@ class ChildrenCustomControlViewController: ThemedDynamicUITableViewController {
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         
+        let theme = Theme.currentTheme()
+        let symbol = UIImage.SymbolConfiguration(pointSize: 19, weight: .regular)
         if let container = childrenCC[indexPath.row] as? Container {
             let cell = tableView.dequeueReusableCell(withIdentifier: "container_cell", for: indexPath)
             // Configure the cell
             cell.textLabel?.text = container.name()
-            cell.textLabel?.textColor = Theme.currentTheme().labelColor()
+            cell.textLabel?.textColor = theme.labelColor()
+            cell.imageView?.image = UIImage(systemName: "folder", withConfiguration: symbol)
+            cell.imageView?.tintColor = theme.tintColor()
             return cell
         } else {
             let cell = tableView.dequeueReusableCell(withIdentifier: "control_cell", for: indexPath) as! CustomControlViewCell
@@ -52,13 +56,15 @@ class ChildrenCustomControlViewController: ThemedDynamicUITableViewController {
             cell.runButton.isEnabled = !appConfiguration.appLocked()
             // Configure the cell
             if let command = childrenCC[indexPath.row] as? Command {
-                cell.imageView?.image = UIImage(named: "GCode")
+                cell.imageView?.image = UIImage(systemName: "terminal", withConfiguration: symbol)
+                cell.imageView?.tintColor = theme.tintColor()
                 cell.nameLabel.text = command.name()
-                cell.nameLabel.textColor = Theme.currentTheme().labelColor()
+                cell.nameLabel.textColor = theme.labelColor()
             } else if let script = childrenCC[indexPath.row] as? Script {
-                cell.imageView?.image = UIImage(named: "Script")
+                cell.imageView?.image = UIImage(systemName: "doc.text", withConfiguration: symbol)
+                cell.imageView?.tintColor = theme.tintColor()
                 cell.nameLabel.text = script.name()
-                cell.nameLabel.textColor = Theme.currentTheme().labelColor()
+                cell.nameLabel.textColor = theme.labelColor()
             } else {
                 NSLog("Found unexpected custom control: \(childrenCC[indexPath.row])")
                 cell.imageView?.image = nil

@@ -870,3 +870,29 @@
 /* Terminal command dialogs */
 "Popular GCode Commands" = "Beliebte GCode Befehle";
 "Recent Commands" = "Letzte Befehle";
+
+/* Unified control labels and VoiceOver actions */
+"All" = "Alle";
+"Disable all motors" = "Alle Motoren deaktivieren";
+"Home X" = "Home X";
+"Home Y" = "Home Y";
+"Home Z" = "Home Z";
+"Home X Y Z" = "Home X Y Z";
+"Show printer details" = "Druckerdetails anzeigen";
+"Show cameras" = "Kameras anzeigen";
+"Cameras" = "Kameras";
+"Retry" = "Erneut versuchen";
+"Mute" = "Stummschalten";
+"Unmute" = "Ton einschalten";
+"Full screen camera" = "Kamera im Vollbild";
+"Previous printer" = "Vorheriger Drucker";
+"Next printer" = "Nächster Drucker";
+"Show SoC temperature" = "SoC-Temperatur anzeigen";
+"Show printer temperatures" = "Druckertemperaturen anzeigen";
+"Deploy probe" = "Sonde ausfahren";
+"Stow probe" = "Sonde einfahren";
+"BLTouch self-test" = "BLTouch-Selbsttest";
+"Release BLTouch alarm" = "BLTouch-Alarm zurücksetzen";
+"Probe bed" = "Druckbett abtasten";
+"Save BLTouch settings" = "BLTouch-Einstellungen speichern";
+"Open link" = "Link öffnen";

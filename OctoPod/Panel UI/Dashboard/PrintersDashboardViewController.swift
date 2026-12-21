@@ -29,6 +29,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
         if let layout = self.collectionView.collectionViewLayout as? UICollectionViewFlowLayout {
             layout.estimatedItemSize = UICollectionViewFlowLayout.automaticSize
         }
+        updateButtonIcon()
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -41,6 +42,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
         collectionView.backgroundColor = currentTheme.backgroundColor()
         self.view.backgroundColor = currentTheme.backgroundColor()
         self.toggleDisplayButton.backgroundColor = currentTheme.backgroundColor()
+        self.toggleDisplayButton.tintColor = currentTheme.tintColor()
         // Set background color to the sort control
         sortByTextLabel.textColor = currentTheme.tableHeaderFooterTextColor()
         sortByControl.tintColor = currentTheme.tintColor()
@@ -216,6 +218,7 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
                 cell.filenameLabel.textColor = textColor
                 cell.progressLabel.textColor = textColor
                 cell.etaLabel.textColor = textColor
+                cell.applyTheme(theme)
             }
         } else {
             if let cell = cell as? PrinterViewCell {
@@ -366,8 +369,12 @@ class PrintersDashboardViewController: UIViewController, UICollectionViewDataSou
     }
     
     fileprivate func updateButtonIcon() {
-        let image = self.displayCameras ? UIImage(named: "Camera") : UIImage(named: "TextPanel")
+        let symbol = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)
+        let image = UIImage(systemName: self.displayCameras ? "video" : "list.bullet.rectangle", withConfiguration: symbol)
         self.toggleDisplayButton.setImage(image, for: .normal)
+        self.toggleDisplayButton.accessibilityLabel = self.displayCameras
+            ? NSLocalizedString("Show printer details", comment: "VoiceOver label for switching dashboard from cameras to printer details")
+            : NSLocalizedString("Show cameras", comment: "VoiceOver label for switching dashboard from printer details to cameras")
     }
     
     fileprivate func videoCellSize(_ row: Int, _ collectionView: UICollectionView) -> CGSize {

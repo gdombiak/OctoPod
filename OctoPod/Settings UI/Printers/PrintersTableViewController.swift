@@ -31,7 +31,7 @@ class PrintersTableViewController: UIViewController, UITableViewDataSource, UITa
         // Remember current theme so we know when to repaint
         currentTheme = Theme.currentTheme()
 
-        lockedAddButton = UIBarButtonItem(image: UIImage(named: "AppLocked"), style: .plain, target: nil, action: nil)
+        lockedAddButton = UIBarButtonItem(image: UIImage(systemName: "lock.fill"), style: .plain, target: nil, action: nil)
         lockedAddButton.isEnabled = false
     }
     

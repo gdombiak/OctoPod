@@ -870,3 +870,29 @@
 /* Terminal command dialogs */
 "Popular GCode Commands" = "Populære GCode-kommandoer";
 "Recent Commands" = "Nylige kommandoer";
+
+/* Unified control labels and VoiceOver actions */
+"All" = "Alle";
+"Disable all motors" = "Deaktiver alle motorer";
+"Home X" = "Hjem X";
+"Home Y" = "Hjem Y";
+"Home Z" = "Hjem Z";
+"Home X Y Z" = "Hjem X Y Z";
+"Show printer details" = "Vis skriverdetaljer";
+"Show cameras" = "Vis kameraer";
+"Cameras" = "Kameraer";
+"Retry" = "Prøv igjen";
+"Mute" = "Demp lyd";
+"Unmute" = "Slå på lyd";
+"Full screen camera" = "Kamera i fullskjerm";
+"Previous printer" = "Forrige skriver";
+"Next printer" = "Neste skriver";
+"Show SoC temperature" = "Vis SoC-temperatur";
+"Show printer temperatures" = "Vis skrivertemperaturer";
+"Deploy probe" = "Senk sonde";
+"Stow probe" = "Trekk inn sonde";
+"BLTouch self-test" = "BLTouch-selvtest";
+"Release BLTouch alarm" = "Tilbakestill BLTouch-alarm";
+"Probe bed" = "Mål skriveflate";
+"Save BLTouch settings" = "Lagre BLTouch-innstillinger";
+"Open link" = "Åpne lenke";

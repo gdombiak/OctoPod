@@ -68,6 +68,7 @@ class CameraEmbeddedViewController: UIViewController, OctoPrintSettingsDelegate,
     override func viewDidLoad() {
         super.viewDidLoad()
         configureCameraGestureHint()
+        configureCameraOverlayButtons()
     }
 
     override func viewDidLayoutSubviews() {
@@ -441,8 +442,27 @@ class CameraEmbeddedViewController: UIViewController, OctoPrintSettingsDelegate,
         }
     }
 
+    private func configureCameraOverlayButtons() {
+        if let octolightHAButton {
+            octolightHAButton.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+            octolightHAButton.layer.cornerRadius = 12
+            octolightHAButton.clipsToBounds = true
+            octolightHAButton.accessibilityLabel = NSLocalizedString("Toggle light", comment: "VoiceOver action for toggling printer light")
+            displayOctoLightHAButton(isLightOn: false)
+        }
+        if let retryButton {
+            let retrySymbol = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+            retryButton.setImage(UIImage(systemName: "arrow.clockwise", withConfiguration: retrySymbol), for: .normal)
+            retryButton.tintColor = .systemOrange
+            retryButton.accessibilityLabel = NSLocalizedString("Retry", comment: "Button to retry loading camera")
+        }
+    }
+
     fileprivate func displayOctoLightHAButton(isLightOn: Bool) {
-        self.octolightHAButton.setImage(isLightOn ? UIImage(named: "Light_Off") : UIImage(named: "Light_On"), for: .normal)
+        let symbol = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+        let name = isLightOn ? "lightbulb.fill" : "lightbulb"
+        self.octolightHAButton.setImage(UIImage(systemName: name, withConfiguration: symbol), for: .normal)
+        self.octolightHAButton.tintColor = isLightOn ? .systemYellow : .white
     }
     
     fileprivate func showAlert(_ title: String, message: String) {

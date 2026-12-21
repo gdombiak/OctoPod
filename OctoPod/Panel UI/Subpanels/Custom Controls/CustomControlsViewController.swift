@@ -87,9 +87,13 @@ class CustomControlsViewController: SubpanelTableViewController, SubpanelViewCon
 
         // Configure the cell
         if let containersArray = containers {
+            let theme = Theme.currentTheme()
             cell.textLabel?.text = containersArray[indexPath.row].name()
-            cell.textLabel?.textColor = Theme.currentTheme().labelColor()
+            cell.textLabel?.textColor = theme.labelColor()
             cell.textLabel?.numberOfLines = 0
+            let symbol = UIImage.SymbolConfiguration(pointSize: 19, weight: .regular)
+            cell.imageView?.image = UIImage(systemName: "folder", withConfiguration: symbol)
+            cell.imageView?.tintColor = theme.tintColor()
         }
 
         return cell

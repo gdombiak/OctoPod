@@ -870,3 +870,29 @@
 /* Terminal command dialogs */
 "Popular GCode Commands" = "Populaire GCode commando's";
 "Recent Commands" = "Recente commando's";
+
+/* Unified control labels and VoiceOver actions */
+"All" = "Alle";
+"Disable all motors" = "Alle motoren uitschakelen";
+"Home X" = "Home X";
+"Home Y" = "Home Y";
+"Home Z" = "Home Z";
+"Home X Y Z" = "Home X Y Z";
+"Show printer details" = "Printerdetails tonen";
+"Show cameras" = "Camera’s tonen";
+"Cameras" = "Camera’s";
+"Retry" = "Opnieuw proberen";
+"Mute" = "Dempen";
+"Unmute" = "Geluid aan";
+"Full screen camera" = "Camera op volledig scherm";
+"Previous printer" = "Vorige printer";
+"Next printer" = "Volgende printer";
+"Show SoC temperature" = "SoC-temperatuur tonen";
+"Show printer temperatures" = "Printertemperaturen tonen";
+"Deploy probe" = "Probe uitschuiven";
+"Stow probe" = "Probe inschuiven";
+"BLTouch self-test" = "BLTouch-zelftest";
+"Release BLTouch alarm" = "BLTouch-alarm resetten";
+"Probe bed" = "Bed meten";
+"Save BLTouch settings" = "BLTouch-instellingen opslaan";
+"Open link" = "Link openen";

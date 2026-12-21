@@ -38,7 +38,7 @@
                                 <color key="backgroundColor" white="0.66666666666666663" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
                                 <fontDescription key="fontDescription" type="system" pointSize="18"/>
                                 <inset key="imageEdgeInsets" minX="0.0" minY="4" maxX="5" maxY="4"/>
-                                <state key="normal" title="Not refreshing" image="Info">
+                                <state key="normal" title="Not refreshing">
                                     <color key="titleColor" red="1" green="0.0" blue="0.0" alpha="1" colorSpace="calibratedRGB"/>
                                 </state>
                                 <connections>
@@ -53,7 +53,7 @@
                                     <constraint firstAttribute="height" constant="24" id="MIb-QT-0hb"/>
                                     <constraint firstAttribute="width" constant="24" id="a9n-yZ-w8c"/>
                                 </constraints>
-                                <state key="normal" image="CameraGrid"/>
+                                <state key="normal"/>
                                 <connections>
                                     <segue destination="khO-l4-al7" kind="show" id="1ac-Ly-3HO"/>
                                 </connections>
@@ -336,14 +336,14 @@
                                             <rect key="frame" x="0.0" y="0.0" width="320" height="284"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Progress" translatesAutoresizingMaskIntoConstraints="NO" id="cUy-sZ-RVX">
+                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="cUy-sZ-RVX">
                                                     <rect key="frame" x="2" y="260" width="24" height="24"/>
                                                     <constraints>
                                                         <constraint firstAttribute="height" constant="24" id="JP2-7D-Pfa"/>
                                                         <constraint firstAttribute="width" constant="24" id="PGR-tl-ZAp"/>
                                                     </constraints>
                                                 </imageView>
-                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="ETA" translatesAutoresizingMaskIntoConstraints="NO" id="WjO-ya-wcE">
+                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="WjO-ya-wcE">
                                                     <rect key="frame" x="230" y="260" width="24" height="24"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="24" id="TUY-o0-H85"/>
@@ -384,7 +384,7 @@
                                                         <constraint firstAttribute="width" constant="24" id="eRJ-3w-n6b"/>
                                                     </constraints>
                                                     <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                                                    <state key="normal" image="CameraExpand"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="expandButtonClicked:" destination="EmS-2k-2qs" eventType="touchUpInside" id="WiT-YY-t0R"/>
                                                     </connections>
@@ -415,8 +415,11 @@
                                             <outlet property="cameraPlaceholderView" destination="f8K-Fa-GTe" id="nBQ-NK-jbO"/>
                                             <outlet property="cameraPlaceholderViewHeightAnchor" destination="h30-pk-AbS" id="9ux-6O-mU7"/>
                                             <outlet property="cameraPlaceholderViewWidthAnchor" destination="aCW-DB-91g" id="PId-Nf-aXQ"/>
+                                            <outlet property="etaImageView" destination="WjO-ya-wcE" id="E7a-Im-gVw"/>
                                             <outlet property="etaLabel" destination="Zyu-r4-ylQ" id="QE3-GZ-W0l"/>
+                                            <outlet property="expandButton" destination="vFU-8P-ZfM" id="E8p-Bt-n01"/>
                                             <outlet property="filenameLabel" destination="4O2-7Y-a0u" id="9It-NS-OXj"/>
+                                            <outlet property="progressImageView" destination="cUy-sZ-RVX" id="P9r-Im-gVw"/>
                                             <outlet property="progressLabel" destination="1vl-d5-NHu" id="W0f-6N-kfg"/>
                                         </connections>
                                     </collectionViewCell>
@@ -428,7 +431,7 @@
                             </collectionView>
                             <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="hbC-0K-Zo2">
                                 <rect key="frame" x="349" y="66" width="24" height="24"/>
-                                <state key="normal" image="Camera"/>
+                                <state key="normal"/>
                                 <connections>
                                     <action selector="toggleCameraOrPanel:" destination="c4X-OT-khp" eventType="touchUpInside" id="vfb-7v-mjc"/>
                                 </connections>
@@ -559,7 +562,7 @@
                                             <constraint firstAttribute="width" constant="24" id="jJV-sN-gOn"/>
                                         </constraints>
                                         <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                                        <state key="normal" image="Light_Off"/>
+                                        <state key="normal"/>
                                         <connections>
                                             <action selector="octolightHAClicked:" destination="htf-Hq-pLO" eventType="touchUpInside" id="vSU-tR-fqA"/>
                                         </connections>
@@ -573,7 +576,7 @@
                                             <constraint firstAttribute="height" constant="24" id="rZU-2W-zGI"/>
                                             <constraint firstAttribute="width" constant="24" id="xxf-JL-J1e"/>
                                         </constraints>
-                                        <state key="normal" image="Refresh">
+                                        <state key="normal">
                                             <color key="titleColor" red="1" green="0.57637232540000005" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                                         </state>
                                         <connections>
@@ -920,7 +923,7 @@
                                                 </label>
                                                 <button opaque="NO" contentMode="scaleToFill" horizontalHuggingPriority="252" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="8S6-bS-KZZ">
                                                     <rect key="frame" x="62" y="5" width="24" height="24"/>
-                                                    <state key="normal" image="Notification"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <segue destination="zZ4-51-xZB" kind="popoverPresentation" identifier="layer_notifications" popoverAnchorView="8S6-bS-KZZ" id="Unf-E1-R2e">
                                                             <popoverArrowDirection key="popoverArrowDirection" down="YES" left="YES" right="YES"/>
@@ -1014,7 +1017,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="dD0-Ut-b2r">
                                                     <rect key="frame" x="85" y="0.5" width="24" height="24"/>
                                                     <inset key="imageEdgeInsets" minX="2" minY="2" maxX="2" maxY="2"/>
-                                                    <state key="normal" image="Edit"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <segue destination="ChO-VC-a6I" kind="popoverPresentation" identifier="set_target_temp_tool0" popoverAnchorView="dD0-Ut-b2r" id="v4f-Gz-upx">
                                                             <popoverArrowDirection key="popoverArrowDirection" down="YES" left="YES" right="YES"/>
@@ -1048,7 +1051,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="TQV-TF-lM6">
                                                     <rect key="frame" x="335" y="0.5" width="24" height="24"/>
                                                     <inset key="imageEdgeInsets" minX="2" minY="2" maxX="2" maxY="2"/>
-                                                    <state key="normal" image="Edit"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <segue destination="ChO-VC-a6I" kind="popoverPresentation" identifier="set_target_temp_bed" popoverAnchorView="TQV-TF-lM6" id="GIR-e5-9vP">
                                                             <popoverArrowDirection key="popoverArrowDirection" down="YES" left="YES" right="YES"/>
@@ -1115,7 +1118,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" enabled="NO" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="Xsm-WM-DnA">
                                                     <rect key="frame" x="99" y="1.5" width="24" height="24"/>
                                                     <inset key="imageEdgeInsets" minX="2" minY="2" maxX="2" maxY="2"/>
-                                                    <state key="normal" image="Edit"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <segue destination="ChO-VC-a6I" kind="popoverPresentation" identifier="set_target_temp_tool1" popoverAnchorView="Xsm-WM-DnA" id="ss6-ut-lSS">
                                                             <popoverArrowDirection key="popoverArrowDirection" down="YES" left="YES" right="YES"/>
@@ -1131,7 +1134,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" enabled="NO" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="ZvA-0L-rYR">
                                                     <rect key="frame" x="335" y="0.5" width="24" height="24"/>
                                                     <inset key="imageEdgeInsets" minX="2" minY="2" maxX="2" maxY="2"/>
-                                                    <state key="normal" image="Edit"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <segue destination="ChO-VC-a6I" kind="popoverPresentation" identifier="set_target_temp_chamber" popoverAnchorView="ZvA-0L-rYR" id="lue-Rc-QhY">
                                                             <popoverArrowDirection key="popoverArrowDirection" down="YES" left="YES" right="YES"/>
@@ -1222,7 +1225,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" enabled="NO" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="h32-b8-5ZK">
                                                     <rect key="frame" x="99.5" y="0.5" width="24" height="24"/>
                                                     <inset key="imageEdgeInsets" minX="2" minY="2" maxX="2" maxY="2"/>
-                                                    <state key="normal" image="Edit"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <segue destination="ChO-VC-a6I" kind="popoverPresentation" identifier="set_target_temp_tool2" popoverAnchorView="h32-b8-5ZK" id="bjI-rc-DBw">
                                                             <popoverArrowDirection key="popoverArrowDirection" down="YES" left="YES" right="YES"/>
@@ -1238,7 +1241,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" enabled="NO" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="Kml-CB-5Yd">
                                                     <rect key="frame" x="335" y="0.5" width="24" height="24"/>
                                                     <inset key="imageEdgeInsets" minX="2" minY="2" maxX="2" maxY="2"/>
-                                                    <state key="normal" image="Edit"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <segue destination="ChO-VC-a6I" kind="popoverPresentation" identifier="set_target_temp_tool3" popoverAnchorView="Kml-CB-5Yd" id="uMu-cc-3h7">
                                                             <popoverArrowDirection key="popoverArrowDirection" down="YES" left="YES" right="YES"/>
@@ -1329,7 +1332,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" enabled="NO" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="WT0-up-S9V">
                                                     <rect key="frame" x="99.5" y="0.5" width="24" height="24"/>
                                                     <inset key="imageEdgeInsets" minX="2" minY="2" maxX="2" maxY="2"/>
-                                                    <state key="normal" image="Edit"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <segue destination="ChO-VC-a6I" kind="popoverPresentation" identifier="set_target_temp_tool4" popoverAnchorView="WT0-up-S9V" id="SPL-7k-CJ9">
                                                             <popoverArrowDirection key="popoverArrowDirection" down="YES" left="YES" right="YES"/>
@@ -1550,7 +1553,7 @@
                                             <constraint firstAttribute="height" constant="32" id="vzA-YQ-Ln0"/>
                                             <constraint firstAttribute="width" constant="32" id="w7k-H0-ksp"/>
                                         </constraints>
-                                        <state key="normal" image="Printers"/>
+                                        <state key="normal"/>
                                         <connections>
                                             <action selector="toggleChartTemp:" destination="dn1-in-CgW" eventType="touchUpInside" id="fuA-Yv-exh"/>
                                         </connections>
@@ -1644,7 +1647,7 @@
                                             <nil key="textColor"/>
                                             <nil key="highlightedColor"/>
                                         </label>
-                                        <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" image="Folder" id="Euz-6d-SVF">
+                                        <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" id="Euz-6d-SVF">
                                             <rect key="frame" x="16" y="9.5" width="24" height="24"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                         </imageView>
@@ -1764,7 +1767,7 @@
                                             <nil key="textColor"/>
                                             <nil key="highlightedColor"/>
                                         </label>
-                                        <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" image="Folder" id="CTX-My-Mzi">
+                                        <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" id="CTX-My-Mzi">
                                             <rect key="frame" x="16" y="9.5" width="24" height="24"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                         </imageView>
@@ -1956,7 +1959,7 @@
                                             <subviews>
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="58T-co-wGt">
                                                     <rect key="frame" x="123.5" y="11" width="128" height="128"/>
-                                                    <state key="normal" image="PSUPowerOn"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="powerButtonPressed:" destination="VtJ-8k-QQI" eventType="touchUpInside" id="93N-An-uUj"/>
                                                     </connections>
@@ -2103,7 +2106,7 @@
         <scene sceneID="LPb-RX-Crj">
             <objects>
                 <navigationController id="Hr9-VT-u1g" customClass="NavigationController" customModule="OctoPod" customModuleProvider="target" sceneMemberID="viewController">
-                    <tabBarItem key="tabBarItem" title="Panel" image="Panel" id="zqn-zS-suB"/>
+                    <tabBarItem key="tabBarItem" title="Panel" id="zqn-zS-suB"/>
                     <navigationBar key="navigationBar" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" id="Vsp-ib-0w3">
                         <rect key="frame" x="0.0" y="20" width="375" height="44"/>
                         <autoresizingMask key="autoresizingMask"/>
@@ -3025,7 +3028,7 @@
                                                         <constraint firstAttribute="width" constant="24" id="zE8-yt-6dq"/>
                                                     </constraints>
                                                     <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                                                    <state key="normal" image="Link"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="sponsorLinkClicked:" destination="FZh-tb-84x" eventType="touchUpInside" id="2Pv-Za-rJJ"/>
                                                     </connections>
@@ -4222,7 +4225,7 @@
                                                     <nil key="textColor"/>
                                                     <nil key="highlightedColor"/>
                                                 </label>
-                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Printers" translatesAutoresizingMaskIntoConstraints="NO" id="w9e-pk-eU0">
+                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="w9e-pk-eU0">
                                                     <rect key="frame" x="16" y="6" width="32" height="32"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="32" id="w9e-pk-eU0-width"/>
@@ -4249,7 +4252,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="348.5" height="44"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Appearance" translatesAutoresizingMaskIntoConstraints="NO" id="Qi2-w0-jfi">
+                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="Qi2-w0-jfi">
                                                     <rect key="frame" x="16" y="6" width="32" height="32"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="32" id="Qi2-w0-jfi-width"/>
@@ -4282,7 +4285,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="348.5" height="44"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Security" translatesAutoresizingMaskIntoConstraints="NO" id="osP-PF-ahQ">
+                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="osP-PF-ahQ">
                                                     <rect key="frame" x="16" y="6" width="32" height="32"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="32" id="osP-PF-ahQ-width"/>
@@ -4315,7 +4318,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="348.5" height="44"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Dialogs" translatesAutoresizingMaskIntoConstraints="NO" id="LEf-2q-jhg">
+                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="LEf-2q-jhg">
                                                     <rect key="frame" x="16" y="6" width="32" height="32"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="32" id="LEf-2q-jhg-width"/>
@@ -4348,7 +4351,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="348.5" height="44"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Apple Watch" translatesAutoresizingMaskIntoConstraints="NO" id="9R6-aL-fKu">
+                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="9R6-aL-fKu">
                                                     <rect key="frame" x="16" y="6" width="32" height="32"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="32" id="9R6-aL-fKu-width"/>
@@ -4381,7 +4384,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="348.5" height="44"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Devices" translatesAutoresizingMaskIntoConstraints="NO" id="9N2-mD-LwQ">
+                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="9N2-mD-LwQ">
                                                     <rect key="frame" x="16" y="6" width="32" height="32"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="32" id="9N2-mD-LwQ-width"/>
@@ -4414,7 +4417,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="348.5" height="44"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Siri" translatesAutoresizingMaskIntoConstraints="NO" id="fdn-Pb-rOI">
+                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="fdn-Pb-rOI">
                                                     <rect key="frame" x="16" y="6" width="32" height="32"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="32" id="fdn-Pb-rOI-width"/>
@@ -4447,7 +4450,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="348.5" height="44"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Support" translatesAutoresizingMaskIntoConstraints="NO" id="pFu-d0-l3m">
+                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="pFu-d0-l3m">
                                                     <rect key="frame" x="16" y="6" width="32" height="32"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="32" id="pFu-d0-l3m-width"/>
@@ -4480,7 +4483,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="348.5" height="44"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Sponsors" translatesAutoresizingMaskIntoConstraints="NO" id="vSg-qU-Qau">
+                                                <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="vSg-qU-Qau">
                                                     <rect key="frame" x="16" y="6" width="32" height="32"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="32" id="vSg-qU-Qau-width"/>
@@ -4534,7 +4537,7 @@
         <scene sceneID="lwu-yY-TfZ">
             <objects>
                 <navigationController id="1pM-CI-j8D" customClass="NavigationController" customModule="OctoPod" customModuleProvider="target" sceneMemberID="viewController">
-                    <tabBarItem key="tabBarItem" title="Settings" image="Settings" id="fJ6-6T-dHU"/>
+                    <tabBarItem key="tabBarItem" title="Settings" id="fJ6-6T-dHU"/>
                     <navigationBar key="navigationBar" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" id="oyc-Jh-HVx">
                         <rect key="frame" x="0.0" y="20" width="375" height="44"/>
                         <autoresizingMask key="autoresizingMask"/>
@@ -5140,7 +5143,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="375" height="58.5"/>
                                             <autoresizingMask key="autoresizingMask"/>
                                             <subviews>
-                                                <imageView userInteractionEnabled="NO" tag="50" contentMode="center" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Folder_48" translatesAutoresizingMaskIntoConstraints="NO" id="mJt-5Z-ETG" customClass="FileThumbnailImageView" customModule="OctoPod" customModuleProvider="target">
+                                                <imageView userInteractionEnabled="NO" tag="50" contentMode="center" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="mJt-5Z-ETG" customClass="FileThumbnailImageView" customModule="OctoPod" customModuleProvider="target">
                                                     <rect key="frame" x="15" y="5" width="48" height="48.5"/>
                                                     <constraints>
                                                         <constraint firstAttribute="width" constant="48" id="4Cw-Nx-iDA"/>
@@ -5176,7 +5179,7 @@
                             </tableView>
                             <button opaque="NO" contentMode="scaleToFill" horizontalHuggingPriority="252" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="N5P-gn-chq">
                                 <rect key="frame" x="5" y="585.5" width="48" height="24"/>
-                                <state key="normal" title="SD" image="Refresh SD">
+                                <state key="normal" title="SD">
                                     <color key="titleColor" red="0.0" green="0.47843137250000001" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                                 </state>
                                 <connections>
@@ -5332,7 +5335,7 @@
                                     <rect key="frame" x="0.0" y="0.0" width="375" height="58.5"/>
                                     <autoresizingMask key="autoresizingMask"/>
                                     <subviews>
-                                        <imageView userInteractionEnabled="NO" tag="50" contentMode="center" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Folder_48" translatesAutoresizingMaskIntoConstraints="NO" id="7ni-Ni-7ea" customClass="FileThumbnailImageView" customModule="OctoPod" customModuleProvider="target">
+                                        <imageView userInteractionEnabled="NO" tag="50" contentMode="center" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="7ni-Ni-7ea" customClass="FileThumbnailImageView" customModule="OctoPod" customModuleProvider="target">
                                             <rect key="frame" x="15" y="5" width="48" height="48.5"/>
                                             <constraints>
                                                 <constraint firstAttribute="width" constant="48" id="C8M-Sz-BBa"/>
@@ -5953,7 +5956,7 @@
                                                         <constraint firstAttribute="width" constant="32" id="2Se-av-lcY"/>
                                                         <constraint firstAttribute="height" constant="32" id="bkw-2n-HOH"/>
                                                     </constraints>
-                                                    <state key="normal" image="back"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="goBack:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="QBn-7m-eUS"/>
                                                     </connections>
@@ -5973,7 +5976,7 @@
                                                         <constraint firstAttribute="height" constant="32" id="7cC-hZ-oCZ"/>
                                                         <constraint firstAttribute="width" constant="32" id="Zga-5k-ygF"/>
                                                     </constraints>
-                                                    <state key="normal" image="right"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="goRight:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="aBg-zT-hcZ"/>
                                                     </connections>
@@ -5984,7 +5987,7 @@
                                                         <constraint firstAttribute="height" constant="32" id="hje-td-WOJ"/>
                                                         <constraint firstAttribute="width" constant="32" id="jbu-ig-X17"/>
                                                     </constraints>
-                                                    <state key="normal" image="left"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="goLeft:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="4dn-wr-vkv"/>
                                                     </connections>
@@ -5995,7 +5998,7 @@
                                                         <constraint firstAttribute="height" constant="32" id="aZv-sZ-z7l"/>
                                                         <constraint firstAttribute="width" constant="32" id="mPZ-a1-SK6"/>
                                                     </constraints>
-                                                    <state key="normal" image="front"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="goFront:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="XP2-Z2-xV1"/>
                                                     </connections>
@@ -6041,7 +6044,7 @@
                                                         <constraint firstAttribute="width" constant="32" id="EJ1-Zt-80t"/>
                                                         <constraint firstAttribute="height" constant="32" id="HKl-4P-Pab"/>
                                                     </constraints>
-                                                    <state key="normal" image="up"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="goUp:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="08b-aC-Jg3"/>
                                                     </connections>
@@ -6052,7 +6055,7 @@
                                                         <constraint firstAttribute="height" constant="32" id="6hN-Xz-MXm"/>
                                                         <constraint firstAttribute="width" constant="32" id="9ge-tS-fk3"/>
                                                     </constraints>
-                                                    <state key="normal" image="down"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="goDown:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="Ls2-I9-ob1"/>
                                                     </connections>
@@ -6081,7 +6084,7 @@
                                             <subviews>
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="zbn-Ah-Pat">
                                                     <rect key="frame" x="335" y="8" width="24" height="24"/>
-                                                    <state key="normal" image="Home X Y Z"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="goHome:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="6tm-R3-7wd"/>
                                                     </connections>
@@ -6089,7 +6092,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="fTk-df-gOg" userLabel="Home Y">
                                                     <rect key="frame" x="56" y="8" width="24" height="24"/>
                                                     <fontDescription key="fontDescription" name=".AppleSystemUIFont" family=".AppleSystemUIFont" pointSize="18"/>
-                                                    <state key="normal" image="Home Y">
+                                                    <state key="normal">
                                                         <color key="titleColor" systemColor="darkTextColor"/>
                                                     </state>
                                                     <connections>
@@ -6099,7 +6102,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="lWD-eG-mVM" userLabel="Home Z">
                                                     <rect key="frame" x="96" y="8" width="24" height="24"/>
                                                     <fontDescription key="fontDescription" name=".AppleSystemUIFont" family=".AppleSystemUIFont" pointSize="18"/>
-                                                    <state key="normal" image="Home Z">
+                                                    <state key="normal">
                                                         <color key="titleColor" systemColor="darkTextColor"/>
                                                     </state>
                                                     <connections>
@@ -6109,7 +6112,7 @@
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="y7T-JV-xY9" userLabel="Home X">
                                                     <rect key="frame" x="16" y="8" width="24" height="24"/>
                                                     <fontDescription key="fontDescription" name=".AppleSystemUIFont" family=".AppleSystemUIFont" pointSize="18"/>
-                                                    <state key="normal" image="Home X">
+                                                    <state key="normal">
                                                         <color key="titleColor" systemColor="darkTextColor"/>
                                                     </state>
                                                     <connections>
@@ -6374,7 +6377,7 @@
                                                 </label>
                                                 <button opaque="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="su3-K9-lTR">
                                                     <rect key="frame" x="335" y="10" width="24" height="24"/>
-                                                    <state key="normal" image="All Motors"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="disableAllMotors:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="GIJ-Hx-DSg"/>
                                                     </connections>
@@ -6468,42 +6471,42 @@
                                             <subviews>
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="Phx-uT-KLD">
                                                     <rect key="frame" x="56" y="10" width="24" height="24"/>
-                                                    <state key="normal" image="ProbeUp"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="blTouchProbeUp:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="nb9-EK-YGn"/>
                                                     </connections>
                                                 </button>
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="CnD-j6-6z2">
                                                     <rect key="frame" x="96" y="10" width="24" height="24"/>
-                                                    <state key="normal" image="ProbeTest"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="blTouchSelfTest:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="xbQ-IU-0J7"/>
                                                     </connections>
                                                 </button>
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="MlK-QY-xjV">
                                                     <rect key="frame" x="136" y="10" width="24" height="24"/>
-                                                    <state key="normal" image="ProbeRelease"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="blTouchReleaseAlarm:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="TPW-QD-oIf"/>
                                                     </connections>
                                                 </button>
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="UdR-f1-uD4">
                                                     <rect key="frame" x="295" y="10" width="24" height="24"/>
-                                                    <state key="normal" image="ProbeBed"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="blTouchProbeBed:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="UOL-Ib-l7Z"/>
                                                     </connections>
                                                 </button>
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="hbB-LS-LDL">
                                                     <rect key="frame" x="16" y="10" width="24" height="24"/>
-                                                    <state key="normal" image="ProbeDown"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="blTouchProbeDown:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="inq-LD-o1F"/>
                                                     </connections>
                                                 </button>
                                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="TJa-6T-pzF">
                                                     <rect key="frame" x="335" y="10" width="24" height="24"/>
-                                                    <state key="normal" image="ProbeSave"/>
+                                                    <state key="normal"/>
                                                     <connections>
                                                         <action selector="blTouchSaveSettings:" destination="avQ-HZ-xCk" eventType="touchUpInside" id="0EU-K7-fXG"/>
                                                     </connections>
@@ -6634,7 +6637,7 @@
         <scene sceneID="JHQ-Xj-miG">
             <objects>
                 <navigationController id="pdS-tj-ehF" customClass="NavigationController" customModule="OctoPod" customModuleProvider="target" sceneMemberID="viewController">
-                    <tabBarItem key="tabBarItem" title="Move" image="Move" id="Peq-4x-xQj"/>
+                    <tabBarItem key="tabBarItem" title="Move" id="Peq-4x-xQj"/>
                     <navigationBar key="navigationBar" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" id="ctp-7o-PPi">
                         <rect key="frame" x="0.0" y="20" width="375" height="44"/>
                         <autoresizingMask key="autoresizingMask"/>
@@ -6725,7 +6728,7 @@
         <scene sceneID="1ch-LW-5FC">
             <objects>
                 <navigationController automaticallyAdjustsScrollViewInsets="NO" id="YVb-N6-9sO" customClass="NavigationController" customModule="OctoPod" customModuleProvider="target" sceneMemberID="viewController">
-                    <tabBarItem key="tabBarItem" title="Files" image="Files" id="e75-bh-dxQ"/>
+                    <tabBarItem key="tabBarItem" title="Files" id="e75-bh-dxQ"/>
                     <toolbarItems/>
                     <navigationBar key="navigationBar" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" id="JTa-s9-9Eo">
                         <rect key="frame" x="0.0" y="20" width="375" height="44"/>
@@ -6744,7 +6747,7 @@
         <scene sceneID="2Kk-bO-tO6">
             <objects>
                 <navigationController automaticallyAdjustsScrollViewInsets="NO" id="Oxs-WZ-mad" customClass="NavigationController" customModule="OctoPod" customModuleProvider="target" sceneMemberID="viewController">
-                    <tabBarItem key="tabBarItem" title="Terminal" image="Terminal" id="Cjs-F4-ynC"/>
+                    <tabBarItem key="tabBarItem" title="Terminal" id="Cjs-F4-ynC"/>
                     <toolbarItems/>
                     <navigationBar key="navigationBar" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" id="5T8-jf-cv6">
                         <rect key="frame" x="0.0" y="20" width="375" height="44"/>
@@ -6780,7 +6783,7 @@
                                             <constraints>
                                                 <constraint firstAttribute="width" constant="32" id="Epn-GV-nrA"/>
                                             </constraints>
-                                            <state key="normal" image="TPPowerOn"/>
+                                            <state key="normal"/>
                                             <connections>
                                                 <action selector="powerPressed:" destination="beT-5d-tXP" eventType="touchUpInside" id="vuN-yK-Dr4"/>
                                             </connections>
@@ -7057,7 +7060,7 @@
                                             <constraints>
                                                 <constraint firstAttribute="width" constant="32" id="N5U-3e-ygv"/>
                                             </constraints>
-                                            <state key="normal" image="TPPowerOn"/>
+                                            <state key="normal"/>
                                             <connections>
                                                 <action selector="powerPressed:" destination="OQR-Ne-pOa" eventType="touchUpInside" id="hLD-04-Zw3"/>
                                             </connections>
@@ -8060,7 +8063,7 @@
                                             <constraint firstAttribute="width" constant="24" id="lA8-m4-n2G"/>
                                         </constraints>
                                         <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                                        <state key="normal" image="Light_Off"/>
+                                        <state key="normal"/>
                                         <connections>
                                             <action selector="octolightHAClicked:" destination="0Az-YE-jhV" eventType="touchUpInside" id="rRS-3J-Ghe"/>
                                         </connections>
@@ -8072,7 +8075,7 @@
                                             <constraint firstAttribute="width" constant="24" id="o3w-fC-O3R"/>
                                         </constraints>
                                         <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                                        <state key="normal" image="Mute"/>
+                                        <state key="normal"/>
                                         <connections>
                                             <action selector="toggleMuteClicked:" destination="0Az-YE-jhV" eventType="touchUpInside" id="l2j-1N-YjZ"/>
                                         </connections>
@@ -8116,7 +8119,7 @@
                                             <constraint firstAttribute="height" constant="24" id="GJM-9U-AWv"/>
                                             <constraint firstAttribute="width" constant="24" id="nyD-al-ULi"/>
                                         </constraints>
-                                        <state key="normal" image="Refresh">
+                                        <state key="normal">
                                             <color key="titleColor" red="1" green="0.57637232540000005" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                                         </state>
                                         <connections>
@@ -8271,7 +8274,7 @@
                                             <constraint firstAttribute="width" constant="24" id="Wjd-RH-tFa"/>
                                             <constraint firstAttribute="height" constant="24" id="kky-Vi-sTT"/>
                                         </constraints>
-                                        <state key="normal" image="Refresh">
+                                        <state key="normal">
                                             <color key="titleColor" red="1" green="0.57637232540000005" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                                         </state>
                                         <connections>
@@ -8321,7 +8324,7 @@
                                             <constraint firstAttribute="width" constant="24" id="OOd-sS-WOb"/>
                                         </constraints>
                                         <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                                        <state key="normal" image="Light_Off"/>
+                                        <state key="normal"/>
                                         <connections>
                                             <action selector="octolightHAClicked:" destination="IhP-VX-pqU" eventType="touchUpInside" id="qP2-WD-e8V"/>
                                         </connections>
@@ -8440,7 +8443,7 @@
                                     <constraint firstAttribute="width" constant="32" id="DuR-JE-ctl"/>
                                 </constraints>
                                 <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                                <state key="normal" image="CameraPrinterPrevious"/>
+                                <state key="normal"/>
                                 <connections>
                                     <action selector="previousPrinterClicked:" destination="sEJ-He-RdY" eventType="touchUpInside" id="Obn-3F-iDY"/>
                                 </connections>
@@ -8452,7 +8455,7 @@
                                     <constraint firstAttribute="height" constant="32" id="qm9-Q3-Xeh"/>
                                 </constraints>
                                 <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                                <state key="normal" image="CameraPrinterNext"/>
+                                <state key="normal"/>
                                 <connections>
                                     <action selector="nextPrinterClicked:" destination="sEJ-He-RdY" eventType="touchUpInside" id="fCk-na-w4b"/>
                                 </connections>
@@ -8521,7 +8524,7 @@
                                             <constraints>
                                                 <constraint firstAttribute="width" constant="32" id="5y4-JH-KLU"/>
                                             </constraints>
-                                            <state key="normal" image="TPPowerOn"/>
+                                            <state key="normal"/>
                                             <connections>
                                                 <action selector="powerPressed:" destination="GPo-SV-9gD" eventType="touchUpInside" id="u1z-ri-SXK"/>
                                             </connections>
@@ -8712,64 +8715,11 @@
         <segue reference="txd-xM-caz"/>
     </inferredMetricsTieBreakers>
     <resources>
-        <image name="All Motors" width="24" height="24"/>
-        <image name="Appearance" width="32" height="32"/>
-        <image name="Apple Watch" width="32" height="32"/>
-        <image name="Camera" width="24" height="24"/>
-        <image name="CameraExpand" width="16" height="16"/>
-        <image name="CameraGrid" width="24" height="24"/>
-        <image name="CameraPrinterNext" width="32" height="32"/>
-        <image name="CameraPrinterPrevious" width="32" height="32"/>
-        <image name="Dashboard" width="24" height="24"/>
-        <image name="Devices" width="32" height="32"/>
-        <image name="Dialogs" width="32" height="32"/>
-        <image name="ETA" width="64" height="64"/>
-        <image name="Edit" width="24" height="24"/>
         <image name="Facebook" width="300" height="85"/>
-        <image name="Files" width="24" height="24"/>
-        <image name="Folder" width="24" height="24"/>
-        <image name="Folder_48" width="48" height="48"/>
-        <image name="Home X" width="24" height="24"/>
-        <image name="Home X Y Z" width="24" height="24"/>
-        <image name="Home Y" width="24" height="24"/>
-        <image name="Home Z" width="24" height="24"/>
-        <image name="Info" width="24" height="24"/>
-        <image name="Light_Off" width="24" height="24"/>
-        <image name="Link" width="16" height="16"/>
-        <image name="Move" width="24" height="24"/>
-        <image name="Mute" width="16" height="16"/>
-        <image name="Notification" width="24" height="24"/>
         <image name="Obico" width="153" height="150"/>
         <image name="OctoEverywhere" width="800" height="800"/>
         <image name="OctoPrint" width="250" height="201"/>
-        <image name="PSUPowerOn" width="128" height="128"/>
-        <image name="Panel" width="24" height="24"/>
-        <image name="Printers" width="32" height="32"/>
-        <image name="ProbeBed" width="24" height="24"/>
-        <image name="ProbeDown" width="24" height="24"/>
-        <image name="ProbeRelease" width="24" height="24"/>
-        <image name="ProbeSave" width="24" height="24"/>
-        <image name="ProbeTest" width="24" height="24"/>
-        <image name="ProbeUp" width="24" height="24"/>
-        <image name="Progress" width="64" height="64"/>
-        <image name="Refresh" width="64" height="64"/>
-        <image name="Refresh SD" width="24" height="24"/>
-        <image name="Reorder" width="32" height="32"/>
-        <image name="Security" width="32" height="32"/>
-        <image name="Settings" width="24" height="24"/>
-        <image name="Siri" width="32" height="32"/>
-        <image name="Sponsors" width="32" height="32"/>
-        <image name="Support" width="32" height="32"/>
-        <image name="TPPowerOn" width="32" height="32"/>
-        <image name="Terminal" width="24" height="24"/>
         <image name="Twitter" width="1024" height="190"/>
-        <image name="Uploading" width="32" height="32"/>
-        <image name="back" width="24" height="24"/>
-        <image name="down" width="24" height="24"/>
-        <image name="front" width="24" height="24"/>
-        <image name="left" width="24" height="24"/>
-        <image name="right" width="24" height="24"/>
-        <image name="up" width="24" height="24"/>
         <systemColor name="darkTextColor">
             <color white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
         </systemColor>

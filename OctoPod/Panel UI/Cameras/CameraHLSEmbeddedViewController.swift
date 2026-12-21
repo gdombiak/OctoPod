@@ -21,7 +21,13 @@ class CameraHLSEmbeddedViewController: CameraEmbeddedViewController {
         pipButton.setImage(startImage, for: .normal)
         pipButton.isHidden = true
         
-        muteButton.backgroundColor = UIColor(red: 97/255, green: 97/255, blue: 97/255, alpha: 0.5)
+        muteButton.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+        muteButton.tintColor = .white
+        muteButton.contentHorizontalAlignment = .center
+        muteButton.contentVerticalAlignment = .center
+        muteButton.layer.cornerRadius = 12
+        muteButton.clipsToBounds = true
+        updateMuteButtonIcon()
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -115,10 +121,13 @@ class CameraHLSEmbeddedViewController: CameraEmbeddedViewController {
     }
     
     fileprivate func updateMuteButtonIcon() {
-        if let player = player {
-            let imageName = player.isMuted ? "Mute" : "Unmute"
-            muteButton.setImage(UIImage(named: imageName), for: .normal)
-        }
+        let isMuted = player?.isMuted ?? UserDefaults.standard.bool(forKey: CameraHLSEmbeddedViewController.SAVED_MUTE_SETTING)
+        let symbol = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+        let symbolName = isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
+        muteButton.setImage(UIImage(systemName: symbolName, withConfiguration: symbol), for: .normal)
+        muteButton.accessibilityLabel = isMuted
+            ? NSLocalizedString("Unmute", comment: "VoiceOver label for unmuting camera audio")
+            : NSLocalizedString("Mute", comment: "VoiceOver label for muting camera audio")
     }
 
     // MARK: - Abstract methods

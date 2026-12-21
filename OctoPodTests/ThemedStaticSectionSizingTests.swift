@@ -1169,6 +1169,167 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertEqual(groupedUntitled.tableView(groupedUntitled.tableView, heightForFooterInSection: 0), 18)
     }
 
+    func testUnifiedControlIconsUseSFSymbols() throws {
+        func assertSymbolButton(_ button: UIButton?, name: String) throws {
+            let button = try XCTUnwrap(button, name)
+            if let config = button.configuration {
+                XCTAssertNil(button.image(for: .normal), "\(name) must clear legacy storyboard image when using UIButton.Configuration")
+                let image = try XCTUnwrap(config.image, "\(name) missing configuration image")
+                XCTAssertTrue(image.isSymbolImage, "\(name) should render an SF Symbol")
+            } else {
+                let image = try XCTUnwrap(button.image(for: .normal), "\(name) missing normal image")
+                XCTAssertTrue(image.isSymbolImage, "\(name) should render an SF Symbol")
+            }
+        }
+
+        let (panelTabBar, panelVC) = try findTabController(PanelViewController.self)
+        host(panelTabBar, size: CGSize(width: 375, height: 812))
+        try assertSymbolButton(panelVC.notRefreshingButton, name: "Panel.notRefreshingButton")
+        try assertSymbolButton(panelVC.cameraGridButton, name: "Panel.cameraGridButton")
+
+        let subpanel = try instantiateStoryboardViewController("PrinterSubpanelViewController", as: PrinterSubpanelViewController.self)
+        host(subpanel, size: CGSize(width: 375, height: 600))
+        try assertSymbolButton(subpanel.layerNotificationsButton, name: "PrinterSubpanel.layerNotificationsButton")
+        try assertSymbolButton(subpanel.tool0SetTempButton, name: "PrinterSubpanel.tool0SetTempButton")
+        try assertSymbolButton(subpanel.bedSetTempButton, name: "PrinterSubpanel.bedSetTempButton")
+
+        let (moveTabBar, moveVC) = try findTabController(MoveViewController.self)
+        host(moveTabBar, size: CGSize(width: 375, height: 812))
+        let moveSub = try XCTUnwrap(moveVC.children.compactMap { $0 as? MoveSubViewController }.first)
+        for (button, name) in [
+            (moveSub.goHomeXButton, "Move.goHomeXButton"),
+            (moveSub.goHomeYButton, "Move.goHomeYButton"),
+            (moveSub.goHomeZButton, "Move.goHomeZButton"),
+            (moveSub.goHomeButton, "Move.goHomeButton"),
+            (moveSub.blTouchProbeDownButton, "Move.blTouchProbeDownButton"),
+            (moveSub.blTouchProbeUpButton, "Move.blTouchProbeUpButton"),
+            (moveSub.blTouchSelfTestButton, "Move.blTouchSelfTestButton"),
+            (moveSub.blTouchReleaseAlarmButton, "Move.blTouchReleaseAlarmButton"),
+            (moveSub.blTouchProbeBedButton, "Move.blTouchProbeBedButton"),
+            (moveSub.blTouchSaveSettingsButton, "Move.blTouchSaveSettingsButton")
+        ] {
+            try assertSymbolButton(button, name: name)
+        }
+        let allMotors = try XCTUnwrap(moveSub.allMotorsButton, "Move.allMotorsButton")
+        XCTAssertNil(allMotors.image(for: .normal), "Move.allMotorsButton should use a text label instead of a duplicate camera-grid icon")
+        XCTAssertNil(allMotors.configuration?.image, "Move.allMotorsButton should not show an icon alongside X/Y/Z/E")
+        XCTAssertEqual(allMotors.configuration?.title, NSLocalizedString("All", comment: ""))
+        XCTAssertEqual(allMotors.accessibilityLabel, NSLocalizedString("Disable all motors", comment: ""))
+
+        // Verify Spanish + XXXL on compact iPhone wraps "Desactivar motor" instead of collapsing X/Y/Z/E/Todos.
+        applyContentSizeCategory(.extraExtraExtraLarge, to: moveSub)
+        moveSub.disableMotorLabel.text = "Desactivar motor"
+        if var config = allMotors.configuration {
+            config.title = "Todos"
+            allMotors.configuration = config
+        }
+        for width in [CGFloat(320), CGFloat(375)] {
+            moveTabBar.view.window?.frame = CGRect(x: 0, y: 0, width: width, height: 667)
+            moveTabBar.view.frame = CGRect(x: 0, y: 0, width: width, height: 667)
+            moveSub.tableView.reloadData()
+            moveSub.view.setNeedsLayout()
+            moveSub.view.layoutIfNeeded()
+            let motorCell = try XCTUnwrap(moveSub.disableMotorLabel.superview?.superview as? UITableViewCell)
+            motorCell.setNeedsLayout()
+            motorCell.layoutIfNeeded()
+            let motorButtons = [
+                try XCTUnwrap(moveSub.xMotorButton),
+                try XCTUnwrap(moveSub.yMotorButton),
+                try XCTUnwrap(moveSub.zMotorButton),
+                try XCTUnwrap(moveSub.eMotorButton),
+                allMotors
+            ]
+            var previousMaxX = moveSub.disableMotorLabel.frame.maxX
+            XCTAssertGreaterThan(moveSub.disableMotorLabel.frame.width, 40, "Disable motor label should stay readable at width \(width)")
+            for button in motorButtons {
+                XCTAssertGreaterThanOrEqual(
+                    button.frame.width + 0.5,
+                    button.intrinsicContentSize.width,
+                    "Motor button \(button.currentTitle ?? button.configuration?.title ?? "") collapsed at width \(width)"
+                )
+                XCTAssertGreaterThanOrEqual(button.frame.minX, previousMaxX - 0.5, "Motor buttons overlapped at width \(width)")
+                previousMaxX = button.frame.maxX
+            }
+            XCTAssertLessThanOrEqual(previousMaxX, motorCell.contentView.bounds.width + 0.5, "Motor buttons overflowed cell at width \(width)")
+        }
+
+        panelVC.performSegue(withIdentifier: "printers_dashboard", sender: nil)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        let dashboard = try XCTUnwrap(panelVC.navigationController?.topViewController as? PrintersDashboardViewController)
+        dashboard.loadViewIfNeeded()
+        dashboard.view.layoutIfNeeded()
+        let initialDisplayCameras = dashboard.displayCameras
+        try assertSymbolButton(dashboard.toggleDisplayButton, name: "Dashboard.toggleDisplayButton")
+        XCTAssertEqual(
+            dashboard.toggleDisplayButton.accessibilityLabel,
+            initialDisplayCameras
+                ? NSLocalizedString("Show printer details", comment: "")
+                : NSLocalizedString("Show cameras", comment: "")
+        )
+        dashboard.toggleCameraOrPanel(dashboard.toggleDisplayButton as Any)
+        XCTAssertEqual(
+            dashboard.toggleDisplayButton.accessibilityLabel,
+            initialDisplayCameras
+                ? NSLocalizedString("Show cameras", comment: "")
+                : NSLocalizedString("Show printer details", comment: "")
+        )
+
+        let (filesTabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(filesTabBar, size: CGSize(width: 375, height: 812))
+        try assertSymbolButton(filesVC.refreshSDButton, name: "Files.refreshSDButton")
+
+        let psu = try instantiateStoryboardViewController("PSUControlViewController", as: PSUControlViewController.self)
+        host(psu, size: CGSize(width: 375, height: 400))
+        try assertSymbolButton(psu.powerButton, name: "PSU.powerButton")
+    }
+
+    func testTabBarUnselectedColorUsesMutedToneAcrossThemes() {
+        let originalTheme = Theme.currentTheme()
+        defer { Theme.switchTheme(choice: originalTheme) }
+
+        func relativeLuminance(of color: UIColor, over background: UIColor, traits: UITraitCollection) -> CGFloat {
+            let fg = color.resolvedColor(with: traits)
+            let bg = background.resolvedColor(with: traits)
+            var fr: CGFloat = 0, fgG: CGFloat = 0, fb: CGFloat = 0, fa: CGFloat = 0
+            var br: CGFloat = 0, bgG: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+            fg.getRed(&fr, green: &fgG, blue: &fb, alpha: &fa)
+            bg.getRed(&br, green: &bgG, blue: &bb, alpha: &ba)
+            let r = fr * fa + br * (1 - fa)
+            let g = fgG * fa + bgG * (1 - fa)
+            let b = fb * fa + bb * (1 - fa)
+            func linear(_ c: CGFloat) -> CGFloat {
+                let v = min(max(c, 0), 1)
+                return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+        }
+
+        func contrastRatio(_ fg: UIColor, against bg: UIColor, traits: UITraitCollection) -> CGFloat {
+            let l1 = relativeLuminance(of: fg, over: bg, traits: traits)
+            let l2 = relativeLuminance(of: bg, over: bg, traits: traits)
+            return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+        }
+
+        let tabBar = UITabBar(frame: CGRect(x: 0, y: 0, width: 375, height: 49))
+        let lightTraits = UITraitCollection(userInterfaceStyle: .light)
+        let darkTraits = UITraitCollection(userInterfaceStyle: .dark)
+        for theme in [Theme.ThemeChoice.Light, .Dark, .Orange, .OctoPrint, .System] {
+            Theme.switchTheme(choice: theme)
+            ThemeUIUtils.applyTheme(tabBar: tabBar)
+            let expected = theme.tabBarUnselectedColor()
+            XCTAssertTrue(ThemeUIUtils.colorTracksAppearance(tabBar.unselectedItemTintColor, like: expected),
+                          "unselectedItemTintColor mismatch for \(theme)")
+            XCTAssertTrue(ThemeUIUtils.colorTracksAppearance(tabBar.standardAppearance.stackedLayoutAppearance.normal.iconColor, like: expected),
+                          "normal iconColor mismatch for \(theme)")
+            XCTAssertFalse(ThemeUIUtils.colorTracksAppearance(expected, like: theme.tintColor()),
+                           "unselected color must remain distinct from selected tintColor for \(theme)")
+            for traits in [lightTraits, darkTraits] {
+                let ratio = contrastRatio(expected, against: theme.tabBarColor(), traits: traits)
+                XCTAssertGreaterThanOrEqual(ratio, 4.5, "Tab bar unselected contrast \(ratio) below WCAG AA 4.5:1 for \(theme) (\(traits.userInterfaceStyle.rawValue))")
+            }
+        }
+    }
+
     // MARK: - Helpers
 
     private func applyContentSizeCategory(_ category: UIContentSizeCategory, to viewController: UIViewController) {

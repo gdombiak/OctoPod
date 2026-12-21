@@ -93,6 +93,7 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
                 button.setImage(image, for: .normal)
             }
         }
+        configureMoveActionIcons()
         
         // Add a 'Cancel' and 'Apply' button on the keyboard
         // When pressed executed the specified selector
@@ -920,13 +921,96 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
         yMotorButton.tintColor = tintColor
         zMotorButton.tintColor = tintColor
         eMotorButton.tintColor = tintColor
-        for button in [leftButton, rightButton, backButton, frontButton, upButton, downButton] {
+        for button in [goHomeXButton, goHomeYButton, goHomeZButton, goHomeButton, allMotorsButton] {
+            button?.tintColor = tintColor
+            if var config = button?.configuration {
+                config.baseForegroundColor = tintColor
+                button?.configuration = config
+            }
+        }
+        for button in [
+            leftButton, rightButton, backButton, frontButton, upButton, downButton,
+            blTouchProbeDownButton, blTouchProbeUpButton, blTouchSelfTestButton,
+            blTouchReleaseAlarmButton, blTouchProbeBedButton, blTouchSaveSettingsButton
+        ] {
             button?.tintColor = tintColor
         }
         for field in [flowRateField, fanSpeedField, feedRateField] {
             field?.layer.cornerRadius = 7
             field?.layer.cornerCurve = .continuous
             field?.clipsToBounds = true
+        }
+    }
+
+    private func configureMoveActionIcons() {
+        let homeSymbol = UIImage.SymbolConfiguration(pointSize: 16, weight: .medium)
+        let homeImage = UIImage(systemName: "house", withConfiguration: homeSymbol)
+        let homeButtons: [(UIButton?, String, String)] = [
+            (goHomeXButton, "X", NSLocalizedString("Home X", comment: "VoiceOver label for homing X axis")),
+            (goHomeYButton, "Y", NSLocalizedString("Home Y", comment: "VoiceOver label for homing Y axis")),
+            (goHomeZButton, "Z", NSLocalizedString("Home Z", comment: "VoiceOver label for homing Z axis")),
+            (goHomeButton, "XYZ", NSLocalizedString("Home X Y Z", comment: "VoiceOver label for homing X, Y, and Z axes"))
+        ]
+        let labelFont = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        for (button, title, accessibility) in homeButtons {
+            guard let button else { continue }
+            button.setImage(nil, for: .normal)
+            button.setTitle(nil, for: .normal)
+            var config = UIButton.Configuration.plain()
+            config.image = homeImage
+            config.title = title
+            config.imagePadding = 3
+            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 2, bottom: 6, trailing: 2)
+            config.background = UIBackgroundConfiguration.clear()
+            config.baseBackgroundColor = .clear
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var outgoing = incoming
+                outgoing.font = labelFont
+                return outgoing
+            }
+            button.configuration = config
+            button.accessibilityLabel = accessibility
+        }
+
+        if let allMotorsButton {
+            allMotorsButton.setImage(nil, for: .normal)
+            allMotorsButton.setTitle(nil, for: .normal)
+            let motorFont = xMotorButton?.titleLabel?.font ?? UIFont.systemFont(ofSize: 15)
+            var config = UIButton.Configuration.plain()
+            config.title = NSLocalizedString("All", comment: "Button to disable all printer motors")
+            config.titleLineBreakMode = .byClipping
+            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 2, bottom: 6, trailing: 2)
+            config.background = UIBackgroundConfiguration.clear()
+            config.baseBackgroundColor = .clear
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var outgoing = incoming
+                outgoing.font = motorFont
+                return outgoing
+            }
+            allMotorsButton.configuration = config
+            allMotorsButton.accessibilityLabel = NSLocalizedString("Disable all motors", comment: "VoiceOver label for disabling all printer motors")
+        }
+        disableMotorLabel?.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        disableMotorLabel?.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        for button in [xMotorButton, yMotorButton, zMotorButton, eMotorButton, allMotorsButton] {
+            button?.setContentCompressionResistancePriority(.required, for: .horizontal)
+            button?.setContentHuggingPriority(.required, for: .horizontal)
+        }
+
+        let actionSymbol = UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)
+        let blTouchIcons: [(UIButton?, String, String)] = [
+            (blTouchProbeDownButton, "arrow.down.to.line", NSLocalizedString("Deploy probe", comment: "VoiceOver label for BLTouch probe down")),
+            (blTouchProbeUpButton, "arrow.up.to.line", NSLocalizedString("Stow probe", comment: "VoiceOver label for BLTouch probe up")),
+            (blTouchSelfTestButton, "checkmark.circle", NSLocalizedString("BLTouch self-test", comment: "VoiceOver label for BLTouch self test")),
+            (blTouchReleaseAlarmButton, "bell.slash", NSLocalizedString("Release BLTouch alarm", comment: "VoiceOver label for releasing BLTouch alarm")),
+            (blTouchProbeBedButton, "square.grid.3x3", NSLocalizedString("Probe bed", comment: "VoiceOver label for BLTouch bed leveling probe")),
+            (blTouchSaveSettingsButton, "square.and.arrow.down", NSLocalizedString("Save BLTouch settings", comment: "VoiceOver label for saving BLTouch settings"))
+        ]
+        for (button, name, accessibility) in blTouchIcons {
+            if let image = UIImage(systemName: name, withConfiguration: actionSymbol) {
+                button?.setImage(image, for: .normal)
+            }
+            button?.accessibilityLabel = accessibility
         }
     }
     

@@ -122,9 +122,12 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         printingFileLabel.font = .preferredFont(forTextStyle: .headline)
         printerStatusLabel.font = .preferredFont(forTextStyle: .headline)
         layerNotificationsButton.accessibilityLabel = NSLocalizedString("Notify at Layer", comment: "Title of layer notifications popover")
+        let iconConfig = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)
+        if let bellImage = UIImage(systemName: "bell", withConfiguration: iconConfig) {
+            layerNotificationsButton.setImage(bellImage, for: .normal)
+        }
 
-        let editImage = UIImage(systemName: "square.and.pencil", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium))
-        if let editImage {
+        if let editImage = UIImage(systemName: "square.and.pencil", withConfiguration: iconConfig) {
             for button in temperatureButtons {
                 button.setImage(editImage, for: .normal)
             }
@@ -1247,6 +1250,7 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
 
         progressView.progressTintColor = tintColor
         progressView.trackTintColor = tintColor.withAlphaComponent(0.16)
+        layerNotificationsButton.tintColor = tintColor
         for button in temperatureButtons {
             button.tintColor = tintColor
         }

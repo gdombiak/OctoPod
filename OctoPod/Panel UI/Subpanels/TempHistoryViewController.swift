@@ -170,8 +170,13 @@ class TempHistoryViewController: UIViewController, SubpanelViewController, OctoP
                 chartTempButton.isEnabled = false
             }
         }
-        let buttonImage = chartTemp == ChartTemps.printer ? "Printers" : "SoC"
-        chartTempButton.setImage(UIImage(named: buttonImage), for: .normal)
+        let symbol = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)
+        let symbolName = chartTemp == ChartTemps.printer ? "printer" : "cpu"
+        chartTempButton.setImage(UIImage(systemName: symbolName, withConfiguration: symbol), for: .normal)
+        chartTempButton.tintColor = Theme.currentTheme().tintColor()
+        chartTempButton.accessibilityLabel = chartTemp == ChartTemps.printer
+            ? NSLocalizedString("Show SoC temperature", comment: "VoiceOver label for switching chart to SoC temperature")
+            : NSLocalizedString("Show printer temperatures", comment: "VoiceOver label for switching chart to printer temperatures")
         
         if chartTemp == ChartTemps.printer {
             paintPrinterChart()

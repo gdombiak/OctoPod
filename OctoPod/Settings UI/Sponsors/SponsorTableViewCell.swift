@@ -15,6 +15,10 @@ class SponsorTableViewCell: UITableViewCell {
         sponsorNameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         sponsorLinkButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         sponsorLinkButton.setContentCompressionResistancePriority(.required, for: .vertical)
+        let linkSymbol = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)
+        sponsorLinkButton.setImage(UIImage(systemName: "arrow.up.right.square", withConfiguration: linkSymbol), for: .normal)
+        sponsorLinkButton.tintColor = Theme.currentTheme().tintColor()
+        sponsorLinkButton.accessibilityLabel = NSLocalizedString("Open link", comment: "VoiceOver label for opening sponsor link")
     }
 
     private var applyingNameWidth = false

@@ -870,3 +870,29 @@
 /* Terminal command dialogs */
 "Popular GCode Commands" = "Populiarios GCode komandos";
 "Recent Commands" = "Naujausios komandos";
+
+/* Unified control labels and VoiceOver actions */
+"All" = "Visi";
+"Disable all motors" = "Išjungti visus variklius";
+"Home X" = "Namai X";
+"Home Y" = "Namai Y";
+"Home Z" = "Namai Z";
+"Home X Y Z" = "Namai X Y Z";
+"Show printer details" = "Rodyti spausdintuvų informaciją";
+"Show cameras" = "Rodyti kameras";
+"Cameras" = "Kameros";
+"Retry" = "Bandyti dar kartą";
+"Mute" = "Nutildyti";
+"Unmute" = "Įjungti garsą";
+"Full screen camera" = "Kamera per visą ekraną";
+"Previous printer" = "Ankstesnis spausdintuvas";
+"Next printer" = "Kitas spausdintuvas";
+"Show SoC temperature" = "Rodyti SoC temperatūrą";
+"Show printer temperatures" = "Rodyti spausdintuvo temperatūras";
+"Deploy probe" = "Išleisti zondą";
+"Stow probe" = "Įtraukti zondą";
+"BLTouch self-test" = "BLTouch savitikra";
+"Release BLTouch alarm" = "Atstatyti BLTouch aliarmą";
+"Probe bed" = "Matuoti stalą";
+"Save BLTouch settings" = "Išsaugoti BLTouch nustatymus";
+"Open link" = "Atidaryti nuorodą";

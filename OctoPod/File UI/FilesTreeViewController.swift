@@ -121,12 +121,12 @@ final class FileThumbnailImageView: UIImageView {
     private var requestID: UUID?
 
     func configureFolder(tint: UIColor) {
-        showIcon("folder", fallback: "Folder_48", tint: tint)
+        showIcon("folder", tint: tint)
     }
 
     func configure(for file: PrintFile, client: OctoPrintClient, tint: UIColor) {
         let isModel = file.isModel()
-        showIcon(isModel ? "cube" : "doc.text", fallback: isModel ? "Model_48" : "GCode_48", tint: tint)
+        showIcon(isModel ? "cube" : "doc.text", tint: tint)
         guard let thumbnail = file.thumbnail else { return }
 
         let currentRequest = UUID()
@@ -142,16 +142,11 @@ final class FileThumbnailImageView: UIImageView {
         }
     }
 
-    private func showIcon(_ symbolName: String, fallback: String, tint: UIColor) {
+    private func showIcon(_ symbolName: String, tint: UIColor) {
         requestID = nil
         tintColor = tint
-        if let symbol = UIImage(systemName: symbolName, withConfiguration: Self.iconConfiguration) {
-            contentMode = .center
-            image = symbol
-        } else {
-            contentMode = .scaleAspectFit
-            image = UIImage(named: fallback)
-        }
+        contentMode = .center
+        image = UIImage(systemName: symbolName, withConfiguration: Self.iconConfiguration)
     }
 }
 
@@ -198,6 +193,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         
         // Listen to search bar events
         self.searchBar.delegate = self
+        configureRefreshSDButton()
         
         // Update sort control based on user preferences for sorting
         var selectIndex = 0
@@ -569,6 +565,21 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     }
     
     // MARK: - Theme functions
+
+    private func configureRefreshSDButton() {
+        let title = refreshSDButton.title(for: .normal) ?? "SD"
+        refreshSDButton.setImage(nil, for: .normal)
+        refreshSDButton.setTitle(nil, for: .normal)
+        let symbol = UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)
+        var config = UIButton.Configuration.plain()
+        config.image = UIImage(systemName: "arrow.clockwise", withConfiguration: symbol)
+        config.title = title
+        config.imagePadding = 4
+        config.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2)
+        config.background = UIBackgroundConfiguration.clear()
+        config.baseBackgroundColor = .clear
+        refreshSDButton.configuration = config
+    }
     
     fileprivate func applyTheme() {
         let theme = Theme.currentTheme()
@@ -579,7 +590,13 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         view.backgroundColor = theme.backgroundColor()
         tableView.backgroundColor = theme.backgroundColor()
         // Set background color to the refresh SD button
-        refreshSDButton.setTitleColor(tintColor, for: .normal)
+        refreshSDButton.tintColor = tintColor
+        if var config = refreshSDButton.configuration {
+            config.baseForegroundColor = tintColor
+            refreshSDButton.configuration = config
+        } else {
+            refreshSDButton.setTitleColor(tintColor, for: .normal)
+        }
         // Set color (and text) to refresh control
         if let refreshControl = refreshControl {
             ThemeUIUtils.applyTheme(refreshControl: refreshControl)

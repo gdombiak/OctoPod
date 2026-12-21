@@ -106,6 +106,17 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
         
         // Use aspect fit so image keeps aspect ratio
         notRefreshingButton.imageView?.contentMode = .scaleAspectFit
+        let alertSymbol = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        notRefreshingButton.setImage(UIImage(systemName: "exclamationmark.triangle.fill", withConfiguration: alertSymbol), for: .normal)
+        notRefreshingButton.tintColor = .systemRed
+
+        let gridSymbol = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+        cameraGridButton.setImage(UIImage(systemName: "square.grid.2x2", withConfiguration: gridSymbol), for: .normal)
+        cameraGridButton.tintColor = .white
+        cameraGridButton.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+        cameraGridButton.layer.cornerRadius = 12
+        cameraGridButton.clipsToBounds = true
+        cameraGridButton.accessibilityLabel = NSLocalizedString("Cameras", comment: "Button to open printers camera dashboard")
     }
 
     deinit {
