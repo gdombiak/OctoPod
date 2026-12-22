@@ -243,18 +243,7 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
     // MARK: - Table view operations
 
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        guard let title = self.tableView(tableView, titleForHeaderInSection: section), !title.isEmpty else {
-            return .leastNonzeroMagnitude
-        }
-        let font = sectionHeaderFont(for: tableView.traitCollection)
-        let width = max(tableView.safeAreaLayoutGuide.layoutFrame.width - 40, 40)
-        let textHeight = (title.localizedUppercase as NSString).boundingRect(
-            with: CGSize(width: width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: font],
-            context: nil
-        ).height
-        return max(36, ceil(textHeight) + 18)
+        return sectionHeaderHeight(for: self.tableView(tableView, titleForHeaderInSection: section), in: tableView)
     }
     
     override func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
@@ -310,18 +299,8 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
         }
     }
 
-    override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
-        super.tableView(tableView, willDisplayHeaderView: view, forSection: section)
-        if let header = view as? UITableViewHeaderFooterView {
-            header.textLabel?.font = sectionHeaderFont(for: tableView.traitCollection)
-            header.textLabel?.numberOfLines = 0
-        }
-    }
-
-    private func sectionHeaderFont(for traits: UITraitCollection) -> UIFont {
-        UIFontMetrics(forTextStyle: .subheadline).scaledFont(
-            for: .systemFont(ofSize: 14, weight: .semibold), maximumPointSize: 24, compatibleWith: traits
-        )
+    override func sectionHeaderFont(for traits: UITraitCollection) -> UIFont {
+        Self.sectionHeaderFont(for: traits, maximumPointSize: 24)
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {

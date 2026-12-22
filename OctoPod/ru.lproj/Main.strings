@@ -722,7 +722,7 @@
 "OJS-Cg-u9x.text" = "100";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "OPd-TD-yfb"; */
-"OPd-TD-yfb.headerTitle" = "Подключение принтера (ОБЯЗАТЕЛЬНО)";
+"OPd-TD-yfb.headerTitle" = "Подключение принтера (обязательно)";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "Or4-Wf-fDK"; */
 "Or4-Wf-fDK.text" = "Label";
@@ -1025,7 +1025,7 @@
 "uR6-pA-Rdj.text" = "Сведения об ошибке подключения";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "uRd-RD-eAS"; */
-"uRd-RD-eAS.headerTitle" = "Подключение принтера (ОБЯЗАТЕЛЬНО)";
+"uRd-RD-eAS.headerTitle" = "Подключение принтера (обязательно)";
 
 /* Class = "UIBarButtonItem"; title = "Connect"; ObjectID = "uRz-Gy-YAf"; */
 "uRz-Gy-YAf.title" = "Соединение";
