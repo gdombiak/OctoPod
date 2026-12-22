@@ -1,24 +1,23 @@
 # OctoPod
 
-[![Version](https://img.shields.io/badge/dynamic/json.svg?color=brightgreen&label=version&url=https://api.github.com/repos/gdombiak/OctoPod/releases&query=$[0].name)]()
-[![Released](https://img.shields.io/badge/dynamic/json.svg?color=brightgreen&label=released&url=https://api.github.com/repos/gdombiak/OctoPod/releases&query=$[0].published_at)]()
-[![License](https://img.shields.io/github/license/gdombiak/OctoPod.svg)]()
+[![Version](https://img.shields.io/badge/dynamic/json.svg?color=brightgreen&label=version&url=https://api.github.com/repos/gdombiak/OctoPod/releases&query=$[0].name)](https://github.com/gdombiak/OctoPod/releases)
+[![Released](https://img.shields.io/badge/dynamic/json.svg?color=brightgreen&label=released&url=https://api.github.com/repos/gdombiak/OctoPod/releases&query=$[0].published_at)](https://github.com/gdombiak/OctoPod/releases)
+[![License](https://img.shields.io/github/license/gdombiak/OctoPod.svg)](LICENSE)
 
-OctoPod is a free open source iPhone/iPad app for OctoPrint.
+OctoPod is a free, open source OctoPrint client for iPhone, iPad, Apple Watch, and Apple TV, with support for Widgets, Live Activities, and Siri Shortcuts.
 
-
-<img src="screenshots/OctoPod_Panel.png" alt="" width="400px"/>
+<img src="screenshots/OctoPod_Panel.png" alt="OctoPod Panel screen" width="320px"/>
 
 ## Build Instructions
 
-### Download Xcode
+### Requirements
 
-You will need to install Swift 5.0 and Xcode 11.5 or newer.
+- **Xcode 26 or newer** (Swift 5)
+- Deployment targets: **iOS / iPadOS 15.0+**, **watchOS 9.0+**, and **tvOS 15.0+**
 
-### Open Xcode
+### Open in Xcode
 
-You can open the project by double clicking on _OctoPod.xcodeproj_ file, or launching Xcode and
-choose File > Open and browse to _OctoPod.xcodeproj_.
+Double-click `OctoPod.xcodeproj`, or open it from Xcode via **File > Open**. Swift Package Manager dependencies are resolved automatically when the project opens.
 
 ## License
 
@@ -29,6 +28,10 @@ OctoPod is an Open Source project covered by the [Apache License 2.0](LICENSE).
 ### Build and Deployment Tips
 
 https://github.com/gdombiak/OctoPod/wiki/Building-and-Deployment-Tips
+
+### Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ### To report an issue
 
@@ -42,8 +45,8 @@ GitHub: https://github.com/gdombiak/OctoPod
 
 Create an [issue](https://github.com/gdombiak/OctoPod/issues) to discuss ideas or report bugs. We
 love Pull Requests and encourage the community to contribute improvements and bug fixes directly by
-creating [pull requests](https://github.com/gdombiak/OctoPod/pulls)
+creating [pull requests](https://github.com/gdombiak/OctoPod/pulls).
 
-### Acknowledgement
+### Acknowledgements
 
-Thanks to [Xliff Editor](https://xliffedit.com/) for the free license for translating OctoPod.
+Thanks to [Xliff Editor](https://xliffedit.com/) for the free license for translating OctoPod, and to everyone listed in [THANKS.md](THANKS.md) for their contributions.
