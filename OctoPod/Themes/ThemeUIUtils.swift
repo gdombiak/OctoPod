@@ -175,7 +175,6 @@ class ThemeUIUtils {
         button.setImage(image, for: .normal)
         let disabledConfig = UIImage.SymbolConfiguration(paletteColors: [.tertiaryLabel])
         button.setImage(image?.applyingSymbolConfiguration(disabledConfig), for: .disabled)
-        button.adjustsImageWhenDisabled = false
     }
 
     /// Status-bar icons need to contrast with the navigation bar. OctoPrint page content

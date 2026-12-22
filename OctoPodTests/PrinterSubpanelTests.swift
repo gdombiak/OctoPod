@@ -825,7 +825,6 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         for button in actionButtons {
             XCTAssertNotNil(button.image(for: .normal))
             XCTAssertNotNil(button.image(for: .disabled))
-            XCTAssertFalse(button.adjustsImageWhenDisabled)
         }
 
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -840,28 +839,23 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
             previousWindow?.makeKey()
         }
 
-        func averageRGB(of button: UIButton, style: UIUserInterfaceStyle, enabled: Bool) throws -> (r: CGFloat, g: CGFloat, b: CGFloat) {
-            let sample = UIButton(type: .custom)
-            sample.frame = CGRect(x: 0, y: 0, width: 40, height: 40)
-            sample.tintColor = Theme.ThemeChoice.System.tintColor()
-            ThemeUIUtils.setActionIcon(button.image(for: .normal), on: sample)
-            sample.isEnabled = enabled
+        func averageRGBA(of view: UIView, style: UIUserInterfaceStyle) throws -> (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) {
             host.overrideUserInterfaceStyle = style
             container.overrideUserInterfaceStyle = style
-            sample.overrideUserInterfaceStyle = style
-            container.view.addSubview(sample)
-            defer { sample.removeFromSuperview() }
+            view.overrideUserInterfaceStyle = style
+            container.view.addSubview(view)
+            defer { view.removeFromSuperview() }
             if #available(iOS 17, *) {
-                sample.updateTraitsIfNeeded()
+                view.updateTraitsIfNeeded()
             }
-            sample.setNeedsLayout()
-            sample.layoutIfNeeded()
-            XCTAssertEqual(sample.traitCollection.userInterfaceStyle, style)
+            view.setNeedsLayout()
+            view.layoutIfNeeded()
+            XCTAssertEqual(view.traitCollection.userInterfaceStyle, style)
 
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
-            let rendered = UIGraphicsImageRenderer(size: sample.bounds.size, format: format).image { _ in
-                sample.drawHierarchy(in: sample.bounds, afterScreenUpdates: true)
+            let rendered = UIGraphicsImageRenderer(size: view.bounds.size, format: format).image { _ in
+                view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
             }
             let cgImage = try XCTUnwrap(rendered.cgImage)
             let width = cgImage.width
@@ -878,29 +872,45 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
             ))
             context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
 
-            var sumR: CGFloat = 0, sumG: CGFloat = 0, sumB: CGFloat = 0, count: CGFloat = 0
+            var sumR: CGFloat = 0, sumG: CGFloat = 0, sumB: CGFloat = 0, sumA: CGFloat = 0, count: CGFloat = 0
             for i in stride(from: 0, to: bytes.count, by: 4) {
                 let a = CGFloat(bytes[i + 3]) / 255
                 guard a > 0.05 else { continue }
                 sumR += CGFloat(bytes[i]) / 255 / a
                 sumG += CGFloat(bytes[i + 1]) / 255 / a
                 sumB += CGFloat(bytes[i + 2]) / 255 / a
+                sumA += a
                 count += 1
             }
             XCTAssertGreaterThan(count, 0)
-            return (sumR / count, sumG / count, sumB / count)
+            return (sumR / count, sumG / count, sumB / count, sumA / count)
+        }
+
+        func averageRGBA(of button: UIButton, style: UIUserInterfaceStyle, enabled: Bool) throws -> (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) {
+            let sample = UIButton(type: .custom)
+            sample.frame = CGRect(x: 0, y: 0, width: 40, height: 40)
+            sample.tintColor = Theme.ThemeChoice.System.tintColor()
+            ThemeUIUtils.setActionIcon(button.image(for: .normal), on: sample)
+            sample.isEnabled = enabled
+            return try averageRGBA(of: sample, style: style)
         }
 
         for sampleButton in [main.tool0SetTempButton!, main.layerNotificationsButton!, moveSub.leftButton!, moveSub.upButton!, moveSub.blTouchProbeDownButton!] {
-            let disabledLight = try averageRGB(of: sampleButton, style: .light, enabled: false)
-            let disabledDark = try averageRGB(of: sampleButton, style: .dark, enabled: false)
-            let enabledLight = try averageRGB(of: sampleButton, style: .light, enabled: true)
+            let disabledLight = try averageRGBA(of: sampleButton, style: .light, enabled: false)
+            let disabledDark = try averageRGBA(of: sampleButton, style: .dark, enabled: false)
+            let enabledLight = try averageRGBA(of: sampleButton, style: .light, enabled: true)
+
+            let referenceImageView = UIImageView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+            referenceImageView.contentMode = .center
+            referenceImageView.image = sampleButton.image(for: .disabled)
+            let referenceLight = try averageRGBA(of: referenceImageView, style: .light)
 
             let lightChroma = max(disabledLight.r, disabledLight.g, disabledLight.b) - min(disabledLight.r, disabledLight.g, disabledLight.b)
             let darkChroma = max(disabledDark.r, disabledDark.g, disabledDark.b) - min(disabledDark.r, disabledDark.g, disabledDark.b)
             XCTAssertLessThan(lightChroma, 0.08, "Disabled icon should be neutral gray in Light mode, got \(disabledLight)")
             XCTAssertLessThan(darkChroma, 0.08, "Disabled icon should be neutral gray in Dark mode, got \(disabledDark)")
             XCTAssertGreaterThan(disabledDark.r, disabledLight.r + 0.3, "Disabled icon must adapt dynamically between Light and Dark appearances")
+            XCTAssertEqual(disabledLight.a, referenceLight.a, accuracy: 0.03, "Disabled icon must not be double-dimmed compared to its explicit disabled image")
             XCTAssertGreaterThan(enabledLight.b - enabledLight.r, 0.35, "Enabled icon should keep blue tint in Light mode, got \(enabledLight)")
         }
     }
