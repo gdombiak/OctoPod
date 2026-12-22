@@ -623,8 +623,24 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
         }
         return super.tableView(tableView, titleForHeaderInSection: section)
     }
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard isViewLoaded,
+              previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory else {
+            return
+        }
+        for section in 0..<tableView.numberOfSections {
+            tableView.headerView(forSection: section)?.textLabel?.font = sectionHeaderFont(for: tableView.traitCollection)
+        }
+        if tableView.window != nil {
+            UIView.performWithoutAnimation {
+                tableView.performBatchUpdates(nil)
+            }
+        }
+    }
+
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        return 36
+        return sectionHeaderHeight(for: self.tableView(tableView, titleForHeaderInSection: section), in: tableView)
     }
     
     override func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {

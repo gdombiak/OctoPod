@@ -120,11 +120,11 @@ class BasePrinterDetailsViewController: ThemedStaticUITableViewController {
     }
 
     private func displayedHeaderTitle(_ title: String?) -> String? {
-        title?.uppercased(with: Locale.current)
+        title
     }
 
     private func printerHeaderFont() -> UIFont {
-        UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
+        sectionHeaderFont(for: traitCollection)
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {

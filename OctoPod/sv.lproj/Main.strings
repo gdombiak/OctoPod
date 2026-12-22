@@ -722,7 +722,7 @@
 "OJS-Cg-u9x.text" = "100";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "OPd-TD-yfb"; */
-"OPd-TD-yfb.headerTitle" = "Skrivaranslutning (KRÄVS)";
+"OPd-TD-yfb.headerTitle" = "Skrivaranslutning (krävs)";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "Or4-Wf-fDK"; */
 "Or4-Wf-fDK.text" = "Label";
@@ -1025,7 +1025,7 @@
 "uR6-pA-Rdj.text" = "Detaljer om anslutningsfel";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "uRd-RD-eAS"; */
-"uRd-RD-eAS.headerTitle" = "Skrivaranslutning (KRÄVS)";
+"uRd-RD-eAS.headerTitle" = "Skrivaranslutning (krävs)";
 
 /* Class = "UIBarButtonItem"; title = "Connect"; ObjectID = "uRz-Gy-YAf"; */
 "uRz-Gy-YAf.title" = "Anslut";

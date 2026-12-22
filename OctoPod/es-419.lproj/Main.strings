@@ -722,7 +722,7 @@
 "OJS-Cg-u9x.text" = "100";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "OPd-TD-yfb"; */
-"OPd-TD-yfb.headerTitle" = "Conexión Impresora (REQUERIDO)";
+"OPd-TD-yfb.headerTitle" = "Conexión Impresora (Requerido)";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "Or4-Wf-fDK"; */
 "Or4-Wf-fDK.text" = "Label";
@@ -1025,7 +1025,7 @@
 "uR6-pA-Rdj.text" = "Detalles de error de conexión";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "uRd-RD-eAS"; */
-"uRd-RD-eAS.headerTitle" = "Conexión Impresora (REQUERIDO)";
+"uRd-RD-eAS.headerTitle" = "Conexión Impresora (Requerido)";
 
 /* Class = "UIBarButtonItem"; title = "Connect"; ObjectID = "uRz-Gy-YAf"; */
 "uRz-Gy-YAf.title" = "Conectar";

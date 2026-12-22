@@ -722,7 +722,7 @@
 "OJS-Cg-u9x.text" = "100";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "OPd-TD-yfb"; */
-"OPd-TD-yfb.headerTitle" = "Printer Connectie (VERPLICHT)";
+"OPd-TD-yfb.headerTitle" = "Printer Connectie (verplicht)";
 
 /* Class = "UILabel"; text = "Label"; ObjectID = "Or4-Wf-fDK"; */
 "Or4-Wf-fDK.text" = "Label";
@@ -1025,7 +1025,7 @@
 "uR6-pA-Rdj.text" = "Details van verbindingsfout";
 
 /* Class = "UITableViewSection"; headerTitle = "Printer Connection (REQUIRED)"; ObjectID = "uRd-RD-eAS"; */
-"uRd-RD-eAS.headerTitle" = "Printerverbinding (VEREIST)";
+"uRd-RD-eAS.headerTitle" = "Printerverbinding (vereist)";
 
 /* Class = "UIBarButtonItem"; title = "Connect"; ObjectID = "uRz-Gy-YAf"; */
 "uRz-Gy-YAf.title" = "Verbinden";

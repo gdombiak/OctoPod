@@ -95,7 +95,14 @@ class DynamicTypeStaticUITableViewController: ThemedStaticUITableViewController 
 
     override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
         let title = self.tableView(tableView, titleForHeaderInSection: section)
-        return sectionHeight(for: title, tableView: tableView, configuredHeight: tableView.sectionHeaderHeight)
+        let font = sectionHeaderFont(for: tableView.traitCollection)
+        if let height = SettingsDynamicTypeLayout.height(for: title, width: tableView.bounds.width, font: font) {
+            return height
+        }
+        if tableView.style == .plain, title?.isEmpty != false {
+            return 0
+        }
+        return fixedSectionHeight(tableView.sectionHeaderHeight, fallback: 18)
     }
 
     override func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
@@ -279,11 +286,14 @@ enum SettingsDynamicTypeLayout {
     /// Height for a grouped header or footer. Nil when the title is empty or the
     /// table has not received a width yet, so the caller can keep the storyboard height.
     static func height(for title: String?, width: CGFloat, style: UIFont.TextStyle) -> CGFloat? {
+        height(for: title, width: width, font: UIFont.preferredFont(forTextStyle: style))
+    }
+
+    static func height(for title: String?, width: CGFloat, font requested: UIFont) -> CGFloat? {
         guard let title, !title.isEmpty, width > 1 else { return nil }
         // Recent iOS draws grouped headers near the body size at accessibility
-        // sizes. Measuring with the larger of the requested style and body keeps
+        // sizes. Measuring with the larger of the requested font and body keeps
         // that title inside the header instead of the old fixed 18pt height.
-        let requested = UIFont.preferredFont(forTextStyle: style)
         let body = UIFont.preferredFont(forTextStyle: .body)
         let font = body.lineHeight > requested.lineHeight ? body : requested
         let textWidth = max(width - 48, 40)

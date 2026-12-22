@@ -394,14 +394,14 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
                 let header = try XCTUnwrap(table.headerView(forSection: 0))
                 let visibleLabel = header.contentView.subviews.compactMap { $0 as? UILabel }.first { !$0.isHidden && $0.text?.isEmpty == false }
                 let label = try XCTUnwrap(visibleLabel ?? header.textLabel)
-                let settingsHeaderFont = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: form.traitCollection)
+                let settingsHeaderFont = ThemedUITableViewController.sectionHeaderFont(for: form.traitCollection)
                 XCTAssertEqual(label.font.pointSize, settingsHeaderFont.pointSize, accuracy: 0.1, category.rawValue)
                 let displayedTitle = try XCTUnwrap(label.text)
                 let storyboardTitle = try XCTUnwrap(form.tableView(table, titleForHeaderInSection: 0))
                 if Locale.preferredLanguages.first?.hasPrefix("lt") == true {
                     XCTAssertEqual(storyboardTitle, "Spausdintuvo prisijungimo informacija (Privaloma)")
                 }
-                XCTAssertEqual(displayedTitle.localizedCaseInsensitiveCompare(storyboardTitle), .orderedSame)
+                XCTAssertEqual(displayedTitle, storyboardTitle)
                 let title = label.convert(label.bounds, to: window)
                 let bar = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: window)
                 let firstRow = table.convert(table.rectForRow(at: IndexPath(row: 0, section: 0)), to: window)
@@ -447,6 +447,50 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
                 let actions = help.actions(forTarget: form, forControlEvent: .touchUpInside)
                 XCTAssertEqual(actions, [NSStringFromSelector(#selector(BasePrinterDetailsViewController.openSafariOnCloudflareSetup))])
             }
+        }
+    }
+
+    func testSectionHeaderTypographyMatchesAcrossPanelMoveSettingsAndPrinterForms() throws {
+        let panel = try instantiateStoryboardViewController("PrinterSubpanelViewController", as: PrinterSubpanelViewController.self)
+        let (moveTabs, moveVC) = try findTabController(MoveViewController.self)
+        let appearance = try instantiateStoryboardViewController("AppearanceViewController", as: AppearanceViewController.self)
+        let details = try instantiateStoryboardViewController("PrinterDetailsViewController", as: PrinterDetailsViewController.self)
+
+        host(panel, size: CGSize(width: 393, height: 852))
+        host(moveTabs, size: CGSize(width: 393, height: 852))
+        let move = try XCTUnwrap(moveVC.children.compactMap { $0 as? MoveSubViewController }.first)
+        host(appearance, size: CGSize(width: 393, height: 852))
+        host(details, size: CGSize(width: 393, height: 852))
+
+        let targets: [(String, UITableViewController, Int)] = [
+            ("Panel", panel, 0),
+            ("Move", move, 2),
+            ("Settings.Appearance", appearance, 0),
+            ("Settings.PrinterDetails", details, 0)
+        ]
+
+        var standardPointSizes: [CGFloat] = []
+        for (name, controller, section) in targets {
+            applyContentSizeCategory(.large, to: controller)
+            let table = try XCTUnwrap(controller.tableView, name)
+            table.reloadData()
+            table.layoutIfNeeded()
+            let header = try XCTUnwrap(table.headerView(forSection: section), name)
+            let customLabel = header.contentView.subviews.compactMap { $0 as? UILabel }.first { !$0.isHidden && $0.text?.isEmpty == false }
+            let label = try XCTUnwrap(customLabel ?? header.textLabel, name)
+            let expectedTitle = try XCTUnwrap(controller.tableView(table, titleForHeaderInSection: section), name)
+            let expectedFont = ThemedUITableViewController.sectionHeaderFont(for: table.traitCollection)
+
+            XCTAssertEqual(label.text, expectedTitle, "\(name) header should preserve natural casing instead of uppercasing")
+            XCTAssertEqual(label.font.pointSize, expectedFont.pointSize, accuracy: 0.1, "\(name) header point size should match shared style")
+            XCTAssertEqual(label.font.fontDescriptor.symbolicTraits.contains(.traitBold), expectedFont.fontDescriptor.symbolicTraits.contains(.traitBold), name)
+            standardPointSizes.append(label.font.pointSize)
+        }
+
+        // All four screens must share the exact same header point size at standard Dynamic Type.
+        let reference = try XCTUnwrap(standardPointSizes.first)
+        for size in standardPointSizes {
+            XCTAssertEqual(size, reference, accuracy: 0.1)
         }
     }
 

@@ -68,9 +68,45 @@ class ThemedUITableViewController: UITableViewController {
                                        lastRow: rows.last(where: isVisibleCardRow) == indexPath.row)
     }
 
+    static func sectionHeaderFont(for traits: UITraitCollection, maximumPointSize: CGFloat? = nil) -> UIFont {
+        let metrics = UIFontMetrics(forTextStyle: .subheadline)
+        let base = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        if let maximumPointSize {
+            return metrics.scaledFont(for: base, maximumPointSize: maximumPointSize, compatibleWith: traits)
+        }
+        return metrics.scaledFont(for: base, compatibleWith: traits)
+    }
+
+    func sectionHeaderFont(for traits: UITraitCollection) -> UIFont {
+        Self.sectionHeaderFont(for: traits)
+    }
+
+    func sectionHeaderHeight(for title: String?, in tableView: UITableView, minimumHeight: CGFloat = 36) -> CGFloat {
+        guard let title, !title.isEmpty else {
+            return .leastNonzeroMagnitude
+        }
+        let font = sectionHeaderFont(for: tableView.traitCollection)
+        let safeWidth = tableView.safeAreaLayoutGuide.layoutFrame.width
+        let width = max((safeWidth > 1 ? safeWidth : tableView.bounds.width) - 40, 40)
+        let textHeight = (title as NSString).boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: font],
+            context: nil
+        ).height
+        return max(minimumHeight, ceil(textHeight) + 18)
+    }
+
     override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
-        if let view = view as? UITableViewHeaderFooterView {
-            view.textLabel?.textColor = Theme.currentTheme().tableHeaderFooterTextColor()
+        if let header = view as? UITableViewHeaderFooterView {
+            header.textLabel?.textColor = Theme.currentTheme().tableHeaderFooterTextColor()
+            guard header.textLabel?.isHidden != true else { return }
+            if let title = self.tableView(tableView, titleForHeaderInSection: section), !title.isEmpty {
+                header.textLabel?.text = title
+            }
+            header.textLabel?.font = sectionHeaderFont(for: tableView.traitCollection)
+            header.textLabel?.numberOfLines = 0
+            header.textLabel?.lineBreakMode = .byWordWrapping
         }
     }
     
