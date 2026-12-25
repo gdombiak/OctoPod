@@ -5044,12 +5044,8 @@
                         <viewLayoutGuide key="safeArea" id="P0z-oH-kjx"/>
                         <color key="backgroundColor" systemColor="systemBackgroundColor"/>
                     </view>
-                    <connections>
-                        <segue destination="Jbg-jf-fzO" kind="unwind" identifier="backFromUploadFile" unwindAction="backFromUploadFile:" id="VIz-Tz-aPl"/>
-                    </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="JJR-ZZ-waZ" userLabel="First Responder" sceneMemberID="firstResponder"/>
-                <exit id="Jbg-jf-fzO" userLabel="Exit" sceneMemberID="exit"/>
             </objects>
             <point key="canvasLocation" x="4336.8000000000002" y="2173.7631184407796"/>
         </scene>

@@ -1,6 +1,11 @@
 import UIKit
 import UniformTypeIdentifiers
 
+protocol FileUploadHosting: AnyObject {
+    func handleFinishedFileUpload(_ controller: FileUploadViewController)
+    func showFileUploadFailure(message: String)
+}
+
 final class FileUploadViewController: PanelGuidanceViewController {
 
     private lazy var printerManager = (UIApplication.shared.delegate as! AppDelegate).printerManager
@@ -10,6 +15,7 @@ final class FileUploadViewController: PanelGuidanceViewController {
     private(set) var currentFolder: PrintFile?
     private(set) var selectedLocation: CloudFilesManager.Location?
     private(set) var uploaded = false
+    private weak var uploadHost: FileUploadHosting?
 
     let octoPrintButton = UIButton(type: .system)
     let sdCardButton = UIButton(type: .system)
@@ -23,6 +29,7 @@ final class FileUploadViewController: PanelGuidanceViewController {
     override var surfaceColor: UIColor { theme.backgroundColor() }
 
     func prepareToPresent(from presenter: UIViewController, in folder: PrintFile?) {
+        uploadHost = presenter as? FileUploadHosting
         currentFolder = folder
         if #available(iOS 26.0, *),
            let bar = presenter.navigationController?.navigationBar,
@@ -135,7 +142,7 @@ final class FileUploadViewController: PanelGuidanceViewController {
                 self.isUploading = false
                 self.uploaded = uploaded
                 if uploaded {
-                    self.performSegue(withIdentifier: "backFromUploadFile", sender: self)
+                    self.finishSuccessfulUpload()
                     return
                 }
 
@@ -150,9 +157,7 @@ final class FileUploadViewController: PanelGuidanceViewController {
                 default:
                     message = error?.localizedDescription ?? NSLocalizedString("Failed to upload file", comment: "")
                 }
-                self.showAlert(NSLocalizedString("Upload failed", comment: ""), message: message, done: {
-                    self.dismiss(animated: false, completion: nil)
-                })
+                self.finishFailedUpload(message: message)
             }
         }
 
@@ -168,6 +173,36 @@ final class FileUploadViewController: PanelGuidanceViewController {
 
     fileprivate func showAlert(_ title: String, message: String, done: (() -> Void)?) {
         UIUtils.showAlert(presenter: self, title: title, message: message, done: done)
+    }
+
+    private func finishSuccessfulUpload() {
+        finishUploadPresentation {
+            self.uploadHost?.handleFinishedFileUpload(self)
+        }
+    }
+
+    private func finishFailedUpload(message: String) {
+        finishUploadPresentation {
+            self.uploadHost?.showFileUploadFailure(message: message)
+        }
+    }
+
+    private func finishUploadPresentation(completion: @escaping () -> Void) {
+        if isBeingDismissed {
+            if let coordinator = transitionCoordinator {
+                coordinator.animate(alongsideTransition: nil) { _ in
+                    completion()
+                }
+            } else {
+                DispatchQueue.main.async(execute: completion)
+            }
+            return
+        }
+        if let presenter = presentingViewController {
+            presenter.dismiss(animated: false, completion: completion)
+            return
+        }
+        completion()
     }
 
 }

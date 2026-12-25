@@ -150,7 +150,7 @@ final class FileThumbnailImageView: UIImageView {
     }
 }
 
-class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UIPopoverPresentationControllerDelegate, DefaultPrinterManagerDelegate, UISearchBarDelegate {
+class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UIPopoverPresentationControllerDelegate, DefaultPrinterManagerDelegate, UISearchBarDelegate, FileUploadHosting {
     
     private var currentTheme: Theme.ThemeChoice!
 
@@ -417,20 +417,31 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         self.tableView.reloadData()
     }
     
-    @IBAction func backFromUploadFile(_ sender: UIStoryboardSegue) {
-        if let controller = sender.source as? FileUploadViewController {
-            if controller.uploaded {
-                if controller.selectedLocation == CloudFilesManager.Location.SDCard {
-                    // File is in OctoPrint and is being copied to SD Card so send user to main page
-                    self.showAlert(NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: {
-                        self.tabBarController?.selectedIndex = 0
-                    })
-                } else {
-                    // Refresh files since file was uploaded
-                    self.loadFiles(done: nil)
-                }
-            }
+    func handleFinishedFileUpload(_ controller: FileUploadViewController) {
+        guard controller.uploaded else { return }
+        if controller.selectedLocation == CloudFilesManager.Location.SDCard {
+            // File is in OctoPrint and is being copied to SD Card so send user to main page
+            UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: {
+                self.tabBarController?.selectedIndex = 0
+            })
+        } else {
+            // Refresh files since file was uploaded
+            self.loadFiles(done: nil)
         }
+    }
+
+    func showFileUploadFailure(message: String) {
+        UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("Upload failed", comment: ""), message: message, done: nil)
+    }
+
+    private var uploadAlertPresenter: UIViewController {
+        if viewIfLoaded?.window != nil {
+            return self
+        }
+        if let tabBarController, tabBarController.viewIfLoaded?.window != nil {
+            return tabBarController
+        }
+        return self
     }
     
     // MARK: - Navigation

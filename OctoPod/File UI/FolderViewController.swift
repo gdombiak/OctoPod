@@ -2,7 +2,7 @@ import UIKit
 
 // VC that renders content of a folder
 // Files were already fetched by FilesTreeViewController
-class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresentationControllerDelegate, DefaultPrinterManagerDelegate, UISearchBarDelegate {
+class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresentationControllerDelegate, DefaultPrinterManagerDelegate, UISearchBarDelegate, FileUploadHosting {
 
     let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
@@ -166,20 +166,38 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         deleteRow(forRowAt: tableView.indexPathForSelectedRow!)
     }
     
-    @IBAction func backFromUploadFile(_ sender: UIStoryboardSegue) {
-        if let controller = sender.source as? FileUploadViewController {
-            if controller.uploaded {
-                if controller.selectedLocation == CloudFilesManager.Location.SDCard {
-                    // File is in OctoPrint and is being copied to SD Card so send user to main page
-                    self.showAlert(NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: {
-                        self.tabBarController?.selectedIndex = 0
-                    })
-                } else {
-                    // Refresh files since file was uploaded
-                    self.refreshFiles(refreshControl: nil)
-                }
-            }
+    func handleFinishedFileUpload(_ controller: FileUploadViewController) {
+        guard controller.uploaded else { return }
+        if controller.selectedLocation == CloudFilesManager.Location.SDCard {
+            // File is in OctoPrint and is being copied to SD Card so send user to main page
+            UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: {
+                (self.tabBarController ?? self.filesTreeVC?.tabBarController)?.selectedIndex = 0
+            })
+        } else if navigationController == nil {
+            // The folder is already gone, so refresh the root Files list instead of unwinding from a detached controller.
+            filesTreeVC?.refreshFiles()
+        } else {
+            // Refresh files since file was uploaded
+            self.refreshFiles(refreshControl: nil)
         }
+    }
+
+    func showFileUploadFailure(message: String) {
+        UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("Upload failed", comment: ""), message: message, done: nil)
+    }
+
+    private var uploadAlertPresenter: UIViewController {
+        if viewIfLoaded?.window != nil {
+            return self
+        }
+        if filesTreeVC?.viewIfLoaded?.window != nil {
+            return filesTreeVC
+        }
+        if let tabBarController = tabBarController ?? filesTreeVC?.tabBarController,
+           tabBarController.viewIfLoaded?.window != nil {
+            return tabBarController
+        }
+        return filesTreeVC ?? self
     }
     
     // MARK: - Navigation
@@ -230,7 +248,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     func defaultPrinterChanged() {
         // Go back to root folder since we have a new printer
         DispatchQueue.main.async {
-            self.performSegue(withIdentifier: "gobackToRootFolder", sender: self)
+            self.returnToRootFolderIfNeeded()
         }
     }
     
@@ -360,7 +378,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
             } else {
                 // Go back to root folder since folder no longer exists
                 DispatchQueue.main.async {
-                    self.performSegue(withIdentifier: "gobackToRootFolder", sender: self)
+                    self.returnToRootFolderIfNeeded()
                 }
             }
         }
@@ -376,6 +394,14 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         }
     }
     
+    private func returnToRootFolderIfNeeded() {
+        guard navigationController != nil else {
+            filesTreeVC?.refreshFiles()
+            return
+        }
+        performSegue(withIdentifier: "gobackToRootFolder", sender: self)
+    }
+
     fileprivate func showAlert(_ title: String, message: String, done: (() -> Void)?) {
         UIUtils.showAlert(presenter: self, title: title, message: message, done: done)
     }
