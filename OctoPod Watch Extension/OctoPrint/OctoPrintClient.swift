@@ -33,8 +33,11 @@ class OctoPrintClient {
     /// via iOS app and if that fails then fallback to direct HTTP requests. When going via iOS app more information is included
     /// like printer state and Palette 2 ping statistics. Making many HTTP requests seems to be very slow so we only fetch job
     /// information in this case
-    func currentJobInfo(callback: @escaping ([String : Any]) -> Void) {
+    func currentJobInfo(isBackground: Bool = false, shouldContinue: @escaping () -> Bool = { true }, callback: @escaping ([String : Any]) -> Void) {
         let restCallback = { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
+            guard shouldContinue() else {
+                return
+            }
             if let error = error {
                 callback(["error": error.localizedDescription])
             } else if let result = result as? Dictionary<String, Any> {
@@ -61,19 +64,59 @@ class OctoPrintClient {
             }
         }
         if let printer = PrinterManager.instance.defaultPrinter() {
+            let runDirectHTTPFallback = {
+                guard shouldContinue() else {
+                    return
+                }
+                if isBackground {
+                    // Use a dedicated client with short timeouts and waitsForConnectivity disabled so
+                    // concurrent configure() calls or overlapping tasks cannot restore 16s defaults.
+                    let restClient = OctoPrintRESTClient()
+                    restClient.connectToServer(
+                        serverURL: PrinterManager.instance.hostname(printer: printer),
+                        apiKey: PrinterManager.instance.apiKey(printer: printer),
+                        username: PrinterManager.instance.username(printer: printer),
+                        password: PrinterManager.instance.password(printer: printer),
+                        headers: PrinterManager.instance.headers(printer: printer),
+                        preemptive: PrinterManager.instance.preemptive(printer: printer)
+                    )
+                    restClient.timeoutIntervalForRequest = WatchBackgroundRefreshCoordinator.backgroundRequestTimeout
+                    restClient.timeoutIntervalForResource = WatchBackgroundRefreshCoordinator.backgroundResourceTimeout
+                    restClient.waitsForConnectivity = false
+                    restClient.currentJobInfo(callback: restCallback)
+                } else if let restClient = self.octoPrintRESTClient, restClient.isConfigured() {
+                    restClient.currentJobInfo(callback: restCallback)
+                } else {
+                    callback(["error": NSLocalizedString("No printer", comment: "")])
+                }
+            }
             if let session = sessionToiOS() {
-                session.sendMessage(["panel_info" : PrinterManager.instance.name(printer: printer)], replyHandler: { (reply: [String : Any]) in
+                let message = WatchPanelInfoRequest.payload(
+                    printerName: PrinterManager.instance.name(printer: printer),
+                    isBackground: isBackground
+                )
+                session.sendMessage(message, replyHandler: { (reply: [String : Any]) in
+                    guard shouldContinue() else {
+                        return
+                    }
+                    if WatchPanelInfoRequest.shouldFallbackToDirectHTTP(reply: reply) {
+                        NSLog("iOS did not find printer for 'panel_info'; falling back to direct HTTP")
+                        runDirectHTTPFallback()
+                        return
+                    }
                     callback(reply)
                 }) { (error: Error) in
                     NSLog("Error asking 'panel_info' with Watch Connectivity Framework. Error: \(error)")
                     // Try making HTTP request instead of using Watch Connectivity Framework that uses the iOS app
-                    self.octoPrintRESTClient?.currentJobInfo(callback: restCallback)
+                    runDirectHTTPFallback()
                 }
             } else {
                 NSLog("Using fallback for 'panel_info' since Watch Connectivity Framework is not available.")
                 // Try making HTTP request instead of using Watch Connectivity Framework that uses the iOS app
-                octoPrintRESTClient?.currentJobInfo(callback: restCallback)
+                runDirectHTTPFallback()
             }
+        } else {
+            callback(["error": NSLocalizedString("No printer", comment: "")])
         }
     }
 

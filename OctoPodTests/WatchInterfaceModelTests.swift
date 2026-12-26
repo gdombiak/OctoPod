@@ -304,6 +304,266 @@ final class WatchInterfaceModelTests: XCTestCase {
         XCTAssertEqual(WatchTimeFormatting.eta(seconds: 7200, now: now, calendar: calendar), "11/15/23, 12:13\u{202F}AM")
     }
 
+    func testBackgroundRefreshSafetyDeadlineCompletesHangingTaskOnceOnMainThread() {
+        XCTAssertLessThanOrEqual(WatchBackgroundRefreshCoordinator.safetyDeadline, 8)
+
+        let completed = expectation(description: "background task completed by deadline")
+        var outcomes: [WatchBackgroundRefreshOutcome] = []
+        var completedOnMain = false
+        var expirationHandler: (() -> Void)?
+        var backgroundIsActive: (() -> Bool)?
+        var lateRefreshDone: (() -> Void)?
+
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 0.1,
+            installExpirationHandler: { expirationHandler = $0 },
+            clearExpirationHandler: { expirationHandler = nil },
+            startRefresh: { isActive, done in
+                XCTAssertTrue(isActive())
+                // Simulate a hanging WCSession.sendMessage or dropped callback
+                backgroundIsActive = isActive
+                lateRefreshDone = done
+            },
+            onComplete: { outcome in
+                completedOnMain = Thread.isMainThread
+                outcomes.append(outcome)
+                completed.fulfill()
+            }
+        )
+
+        wait(for: [completed], timeout: 1)
+        // After deadline completion, isActive is false (blocking late fallback/publication)
+        XCTAssertEqual(backgroundIsActive?(), false)
+        // Late callback arriving after the safety deadline must not double-complete the task
+        lateRefreshDone?()
+
+        XCTAssertTrue(completedOnMain)
+        XCTAssertEqual(outcomes, [.timedOut])
+        XCTAssertNil(expirationHandler)
+    }
+
+    func testBackgroundRefreshExpirationHandlerCompletesTaskOnceAndIgnoresLateCallback() {
+        let completed = expectation(description: "background task completed by expiration")
+        var outcomes: [WatchBackgroundRefreshOutcome] = []
+        var completedOnMain = false
+        var expirationHandler: (() -> Void)?
+        var backgroundIsActive: (() -> Bool)?
+        var lateRefreshDone: (() -> Void)?
+
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 5,
+            installExpirationHandler: { expirationHandler = $0 },
+            clearExpirationHandler: { expirationHandler = nil },
+            startRefresh: { isActive, done in
+                backgroundIsActive = isActive
+                lateRefreshDone = done
+            },
+            onComplete: { outcome in
+                completedOnMain = Thread.isMainThread
+                outcomes.append(outcome)
+                completed.fulfill()
+            }
+        )
+
+        XCTAssertNotNil(expirationHandler)
+        DispatchQueue.global(qos: .userInitiated).async {
+            expirationHandler?()
+        }
+        wait(for: [completed], timeout: 1)
+        XCTAssertEqual(backgroundIsActive?(), false)
+        lateRefreshDone?()
+
+        XCTAssertTrue(completedOnMain)
+        XCTAssertEqual(outcomes, [.expired])
+        XCTAssertNil(expirationHandler)
+    }
+
+    func testBackgroundRefreshNormalAsyncAndSyncCompletionRunOnMainAndCancelTimer() {
+        var syncOutcomes: [WatchBackgroundRefreshOutcome] = []
+        var syncExpiration: (() -> Void)?
+
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 0.05,
+            installExpirationHandler: { syncExpiration = $0 },
+            clearExpirationHandler: { syncExpiration = nil },
+            startRefresh: { isActive, done in
+                XCTAssertTrue(isActive())
+                // Synchronous completion (e.g., cached panel info < 10s old or no default printer)
+                done()
+                done()
+            },
+            onComplete: { outcome in
+                XCTAssertTrue(Thread.isMainThread)
+                syncOutcomes.append(outcome)
+            }
+        )
+
+        // Wait past the cancelled 0.05s deadline to confirm the timer cannot fire again
+        let settle = expectation(description: "cancelled timer does not refire")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            settle.fulfill()
+        }
+        wait(for: [settle], timeout: 1)
+
+        XCTAssertEqual(syncOutcomes, [.refreshed])
+        XCTAssertNil(syncExpiration)
+
+        // Async completion from a background thread must hop to main for setTaskCompletedWithSnapshot
+        let asyncCompleted = expectation(description: "background callback completes on main")
+        var asyncOutcomes: [WatchBackgroundRefreshOutcome] = []
+        var asyncOnMain = false
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 5,
+            installExpirationHandler: { _ in },
+            clearExpirationHandler: {},
+            startRefresh: { isActive, done in
+                DispatchQueue.global(qos: .utility).async {
+                    XCTAssertTrue(isActive())
+                    done()
+                }
+            },
+            onComplete: { outcome in
+                asyncOnMain = Thread.isMainThread
+                asyncOutcomes.append(outcome)
+                asyncCompleted.fulfill()
+            }
+        )
+        wait(for: [asyncCompleted], timeout: 1)
+        XCTAssertTrue(asyncOnMain)
+        XCTAssertEqual(asyncOutcomes, [.refreshed])
+
+        let foregroundPayload = WatchPanelInfoRequest.payload(printerName: "MK4", isBackground: false)
+        XCTAssertEqual(foregroundPayload["panel_info"] as? String, "MK4")
+        XCTAssertNil(foregroundPayload["background"])
+
+        let backgroundPayload = WatchPanelInfoRequest.payload(printerName: "MK4", isBackground: true)
+        XCTAssertEqual(backgroundPayload["panel_info"] as? String, "MK4")
+        XCTAssertEqual(backgroundPayload["background"] as? Bool, true)
+
+        XCTAssertTrue(WatchPanelInfoRequest.shouldFallbackToDirectHTTP(reply: [
+            "error": "No printer",
+            WatchPanelInfoRequest.errorCodeKey: WatchPanelInfoRequest.printerNotFoundCode
+        ]))
+        XCTAssertFalse(WatchPanelInfoRequest.shouldFallbackToDirectHTTP(reply: ["error": "Incorrect API Key"]))
+        XCTAssertFalse(WatchPanelInfoRequest.shouldFallbackToDirectHTTP(reply: ["state": "Operational"]))
+    }
+
+    func testTimedOutOrOlderBackgroundReplyCannotOverwriteNewerForegroundResult() {
+        var gate = WatchPanelRefreshGate()
+        let timedOut = expectation(description: "background refresh timed out")
+        var backgroundIsActive: (() -> Bool)?
+        var backgroundGeneration: UInt64 = 0
+
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 0.05,
+            installExpirationHandler: { _ in },
+            clearExpirationHandler: {},
+            startRefresh: { isActive, _ in
+                backgroundIsActive = isActive
+                backgroundGeneration = gate.beginRefresh()
+            },
+            onComplete: { _ in
+                timedOut.fulfill()
+            }
+        )
+
+        wait(for: [timedOut], timeout: 1)
+
+        // A newer foreground refresh succeeds after the background task timed out
+        let foregroundGeneration = gate.beginRefresh()
+        XCTAssertEqual(
+            gate.action(generation: foregroundGeneration, isBackground: false, isError: false, isPartial: false, isActive: true),
+            .updatePanel
+        )
+
+        // Late background reply arrives afterwards: blocked both by isActive == false and generation order
+        XCTAssertEqual(backgroundIsActive?(), false)
+        XCTAssertEqual(
+            gate.action(
+                generation: backgroundGeneration,
+                isBackground: true,
+                isError: false,
+                isPartial: false,
+                isActive: backgroundIsActive?() ?? false
+            ),
+            .ignore
+        )
+
+        // Even while still active, an older background refresh cannot overwrite a newer applied foreground result
+        let slowBackground = gate.beginRefresh()
+        let fastForeground = gate.beginRefresh()
+        XCTAssertEqual(
+            gate.action(generation: fastForeground, isBackground: false, isError: false, isPartial: false, isActive: true),
+            .updatePanel
+        )
+        XCTAssertEqual(
+            gate.action(generation: slowBackground, isBackground: true, isError: false, isPartial: false, isActive: true),
+            .ignore
+        )
+    }
+
+    func testBackgroundErrorOrPartialReplyCannotOverwriteOrBlockForegroundPanelState() {
+        var gate = WatchPanelRefreshGate()
+
+        // Arrival order 1: Foreground starts, newer background error returns first -> foreground still applies
+        let foreground1 = gate.beginRefresh()
+        let backgroundError = gate.beginRefresh()
+        XCTAssertEqual(
+            gate.action(generation: backgroundError, isBackground: true, isError: true, isPartial: true, isActive: true),
+            .ignore
+        )
+        XCTAssertEqual(
+            gate.action(generation: foreground1, isBackground: false, isError: false, isPartial: false, isActive: true),
+            .updatePanel
+        )
+
+        // Arrival order 2: Foreground starts, newer job-only background reply arrives first ->
+        // updates complications only, and in-flight foreground full result still updates panel
+        let foreground2 = gate.beginRefresh()
+        let backgroundPartialFirst = gate.beginRefresh()
+        XCTAssertEqual(
+            gate.action(generation: backgroundPartialFirst, isBackground: true, isError: false, isPartial: true, isActive: true),
+            .updateComplicationsOnly
+        )
+        XCTAssertEqual(
+            gate.action(generation: foreground2, isBackground: false, isError: false, isPartial: false, isActive: true),
+            .updatePanel
+        )
+
+        // Arrival order 3 (reverse): Complete foreground result is already applied, then a newer job-only
+        // background reply arrives -> updates complications only so complete panel cache/controls stay intact
+        let backgroundPartialAfterForeground = gate.beginRefresh()
+        XCTAssertEqual(
+            gate.action(generation: backgroundPartialAfterForeground, isBackground: true, isError: false, isPartial: true, isActive: true),
+            .updateComplicationsOnly
+        )
+
+        // Full (non-partial) newer background reply still updates panel normally
+        let backgroundFull = gate.beginRefresh()
+        XCTAssertEqual(
+            gate.action(generation: backgroundFull, isBackground: true, isError: false, isPartial: false, isActive: true),
+            .updatePanel
+        )
+
+        // Foreground errors still display to the user when they are the latest foreground refresh
+        let foregroundError = gate.beginRefresh()
+        XCTAssertEqual(
+            gate.action(generation: foregroundError, isBackground: false, isError: true, isPartial: true, isActive: true),
+            .updatePanel
+        )
+        XCTAssertEqual(
+            gate.action(generation: foreground2, isBackground: false, isError: false, isPartial: false, isActive: true),
+            .ignore
+        )
+
+        // Complication state normalization matches ComplicationController.panelInfoUpdate
+        XCTAssertEqual(WatchComplicationState.normalizedState(from: "Printing from SD"), "Printing")
+        XCTAssertEqual(WatchComplicationState.normalizedState(from: "Offline (Error: timeout)"), "Offline")
+        XCTAssertEqual(WatchComplicationState.normalizedState(from: "Operational"), "Operational")
+        XCTAssertEqual(WatchComplicationState.normalizedState(from: "Paused"), "Paused")
+        XCTAssertNil(WatchComplicationState.normalizedState(from: "Connecting"))
+    }
+
     private func printer(name: String, position: Int16?, isDefault: Bool) -> [String: Any] {
         var printer: [String: Any] = ["name": name, "isDefault": isDefault]
         if let position = position {

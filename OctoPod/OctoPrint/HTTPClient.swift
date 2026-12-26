@@ -16,6 +16,7 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
     
     var timeoutIntervalForRequest = 10.0
     var timeoutIntervalForResource = 16.0
+    var waitsForConnectivity = true
 
     var preRequest: (() -> Void)?
     var postRequest: (() -> Void)?
@@ -424,7 +425,7 @@ class HTTPClient: NSObject, URLSessionTaskDelegate {
         // Timeout to receive data
         config.timeoutIntervalForResource = timeoutIntervalForResource
         // iOS 14 might prompt user to allow connectivity to local network so we need to wait
-        config.waitsForConnectivity = true
+        config.waitsForConnectivity = waitsForConnectivity
         return config
     }
     

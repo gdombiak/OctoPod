@@ -181,7 +181,10 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         if message["printers"] != nil {
             replyHandler(encodePrinters())
         } else if let printerName = message["panel_info"] as? String {
-            panel_info(printerName: printerName, replyHandler: replyHandler)
+            let isBackground = (message["background"] as? Bool)
+                ?? (message["background"] as? NSNumber)?.boolValue
+                ?? false
+            panel_info(printerName: printerName, isBackground: isBackground, replyHandler: replyHandler)
         } else if let camera = message["camera_take"] as? Dictionary<String, Any> {
             camera_take(replyHandler, camera: camera)
         } else if let printerName = message["pause_job"] as? String {
@@ -242,7 +245,7 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         }
     }
 
-    fileprivate func panel_info(printerName: String, replyHandler: @escaping ([String : Any]) -> Void) {
+    fileprivate func panel_info(printerName: String, isBackground: Bool = false, replyHandler: @escaping ([String : Any]) -> Void) {
         // iOS app and Apple Watch may be working on different printers.
         // No need to force synch for this operation. If we do then a user that quickly
         // switches between printers from the iOS app may end up with the wrong printer since
@@ -250,26 +253,68 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         // of a no longer selected printer and we do not want to revert it back to the old one. To prevent
         // all this problem we allow out-of-sync-selected printer for this operation only
 
-        let printerURL: String
-        if let printer = printerManager.getPrinterByName(context: printerManager.safePrivateContext(), name: printerName) {
-            printerURL = printer.objectID.uriRepresentation().absoluteString
-        } else {
+        let backgroundBudget: TimeInterval = 6
+        let backgroundMinimumStep: TimeInterval = 1.5
+        let startedAt = isBackground ? Date() : nil
+
+        let context = printerManager.safePrivateContext()
+        let lookup: (printerURL: String, restClient: OctoPrintRESTClient, sharedNozzle: Bool, palette2PluginInstalled: Bool)? = context.performAndWait {
+            // Prefer the iPhone's selected printer when names collide, matching previous precedence,
+            // while still using a dedicated REST client immune to background disconnects.
+            let printer: Printer?
+            if let defaultPrinter = printerManager.getDefaultPrinter(context: context), defaultPrinter.name == printerName {
+                printer = defaultPrinter
+            } else {
+                printer = printerManager.getPrinterByName(context: context, name: printerName)
+            }
+            guard let printer else {
+                return nil
+            }
+            let client = makeRESTClient(for: printer)
+            if isBackground {
+                client.waitsForConnectivity = false
+            }
+            return (
+                printerURL: printer.objectID.uriRepresentation().absoluteString,
+                restClient: client,
+                sharedNozzle: printer.sharedNozzle,
+                palette2PluginInstalled: printer.palette2Installed
+            )
+        }
+        guard let lookup else {
+            replyHandler([
+                "error": NSLocalizedString("No printer", comment: ""),
+                "errorCode": "printer_not_found"
+            ])
             return
         }
-        
-        // If requested printer is selected printer then use existing REST client
-        // if not then create a new REST client for this operation
-        let tuple = restClientToPrinter(printerName: printerName)
-        let restClient: OctoPrintRESTClient? = tuple.restClient
-        let sharedNozzle: Bool = tuple.sharedNozzle
-        let palette2PluginInstalled = tuple.palette2PluginInstalled
-        if restClient == nil {
-            replyHandler(["error": NSLocalizedString("No printer", comment: "")])
+
+        let printerURL = lookup.printerURL
+        let restClient = lookup.restClient
+        let sharedNozzle = lookup.sharedNozzle
+        let palette2PluginInstalled = lookup.palette2PluginInstalled
+
+        let applyRemainingBudget: () -> Bool = {
+            guard let startedAt else {
+                return true
+            }
+            let elapsed = max(0, Date().timeIntervalSince(startedAt))
+            let remaining = backgroundBudget - elapsed
+            guard remaining >= backgroundMinimumStep else {
+                return false
+            }
+            restClient.timeoutIntervalForRequest = min(3, remaining)
+            restClient.timeoutIntervalForResource = min(4, remaining)
+            return true
+        }
+
+        guard applyRemainingBudget() else {
+            replyHandler(["error": NSLocalizedString("Connection failed", comment: "")])
             return
         }
-        
+
         // Execute request
-        restClient!.currentJobInfo { (result: NSObject?, error: Error?, response :HTTPURLResponse) in
+        restClient.currentJobInfo { (result: NSObject?, error: Error?, response :HTTPURLResponse) in
             if let error = error {
                 replyHandler(["error": error.localizedDescription])
             } else if let result = result as? Dictionary<String, Any> {
@@ -287,9 +332,14 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
                         reply["printTimeLeft"] = NSLocalizedString("Still stabilizing", comment: "Print time is being calculated")
                     }
                 }
-                
+
+                guard applyRemainingBudget() else {
+                    replyHandler(reply)
+                    return
+                }
+
                 // Gather now info about printer (paused/printing/temps)
-                restClient!.printerState { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
+                restClient.printerState { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
                     if let json = result as? NSDictionary {
                         let event = CurrentStateEvent(printerURL: printerURL)
                         if let state = json["state"] as? NSDictionary {
@@ -331,8 +381,8 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
                     }
                     
                     // Gather now Palette 2 pings stats
-                    if palette2PluginInstalled {
-                        restClient!.palette2PingHistory(plugin: Plugins.PALETTE_2) { (lastPing: (number: String, percent: String, variance: String)?, pingStats: (max: String, average: String, min: String)?, error: Error?, response: HTTPURLResponse) in
+                    if palette2PluginInstalled && applyRemainingBudget() {
+                        restClient.palette2PingHistory(plugin: Plugins.PALETTE_2) { (lastPing: (number: String, percent: String, variance: String)?, pingStats: (max: String, average: String, min: String)?, error: Error?, response: HTTPURLResponse) in
                             if let lastPing = lastPing, let pingStats = pingStats {
                                 reply["palette2LastPing"] = lastPing.percent
                                 reply["palette2LastVariation"] = lastPing.variance

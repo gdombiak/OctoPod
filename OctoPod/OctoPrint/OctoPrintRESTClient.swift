@@ -49,6 +49,14 @@ class OctoPrintRESTClient {
             httpClient?.timeoutIntervalForResource = value
         }
     }
+    var waitsForConnectivity: Bool {
+        get {
+            return httpClient?.waitsForConnectivity ?? true
+        }
+        set(value) {
+            httpClient?.waitsForConnectivity = value
+        }
+    }
 
     // MARK: - OctoPrint connection
 

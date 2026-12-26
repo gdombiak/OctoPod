@@ -411,3 +411,188 @@ enum WatchTimeFormatting {
         url.hasSuffix(".m3u8")
     }
 }
+
+enum WatchBackgroundRefreshOutcome: Equatable {
+    case refreshed
+    case expired
+    case timedOut
+}
+
+enum WatchPanelInfoRequest {
+    static let errorCodeKey = "errorCode"
+    static let printerNotFoundCode = "printer_not_found"
+
+    static func payload(printerName: String, isBackground: Bool) -> [String: Any] {
+        if isBackground {
+            return ["panel_info": printerName, "background": true]
+        }
+        return ["panel_info": printerName]
+    }
+
+    static func shouldFallbackToDirectHTTP(reply: [String: Any]) -> Bool {
+        (reply[errorCodeKey] as? String) == printerNotFoundCode
+    }
+}
+
+enum WatchPanelRefreshAction: Equatable {
+    case ignore
+    case updateComplicationsOnly
+    case updatePanel
+}
+
+enum WatchComplicationState {
+    static func normalizedState(from rawState: String) -> String? {
+        let state: String
+        if rawState == "Printing from SD" {
+            state = "Printing"
+        } else if rawState.starts(with: "Offline (Error:") {
+            state = "Offline"
+        } else {
+            state = rawState
+        }
+        switch state {
+        case "Offline", "Operational", "Printing", "Paused":
+            return state
+        default:
+            return nil
+        }
+    }
+}
+
+/// Tracks panel refresh generations on the main queue so a timed-out or slower older refresh cannot
+/// overwrite a newer result, background errors cannot discard a foreground refresh, and job-only
+/// background replies update complications without overwriting or freshening a complete panel cache.
+struct WatchPanelRefreshGate {
+    private var nextGeneration: UInt64 = 0
+    private var latestAppliedGeneration: UInt64 = 0
+    private var latestAppliedForegroundGeneration: UInt64 = 0
+
+    mutating func beginRefresh() -> UInt64 {
+        nextGeneration += 1
+        return nextGeneration
+    }
+
+    mutating func action(
+        generation: UInt64,
+        isBackground: Bool,
+        isError: Bool,
+        isPartial: Bool,
+        isActive: Bool
+    ) -> WatchPanelRefreshAction {
+        guard isActive else {
+            return .ignore
+        }
+        if isBackground {
+            if isError {
+                return .ignore
+            }
+            guard generation >= latestAppliedGeneration else {
+                return .ignore
+            }
+            latestAppliedGeneration = generation
+            return isPartial ? .updateComplicationsOnly : .updatePanel
+        } else {
+            guard generation >= latestAppliedForegroundGeneration else {
+                return .ignore
+            }
+            latestAppliedForegroundGeneration = generation
+            latestAppliedGeneration = max(latestAppliedGeneration, generation)
+            return .updatePanel
+        }
+    }
+}
+
+/// Guards a watchOS background refresh task against the 15-second wall-clock watchdog (0xc51bad02).
+/// Guarantees `onComplete` runs exactly once on `queue` (default `.main`) — on refresh completion,
+/// watchOS expiration, or the safety deadline. The coordinator keeps itself alive via its active
+/// timer/callbacks until `finish` runs, then releases them.
+final class WatchBackgroundRefreshCoordinator {
+    static let backgroundRequestTimeout: TimeInterval = 3
+    static let backgroundResourceTimeout: TimeInterval = 5
+    static let safetyDeadline: TimeInterval = 8
+
+    private let lock = NSLock()
+    private var completed = false
+    private var timer: DispatchSourceTimer?
+
+    static func run(
+        deadline: TimeInterval = safetyDeadline,
+        queue: DispatchQueue = .main,
+        installExpirationHandler: (@escaping () -> Void) -> Void,
+        clearExpirationHandler: @escaping () -> Void,
+        startRefresh: (_ isActive: @escaping () -> Bool, _ done: @escaping () -> Void) -> Void,
+        onComplete: @escaping (WatchBackgroundRefreshOutcome) -> Void
+    ) {
+        let coordinator = WatchBackgroundRefreshCoordinator()
+        coordinator.start(
+            deadline: deadline,
+            queue: queue,
+            installExpirationHandler: installExpirationHandler,
+            clearExpirationHandler: clearExpirationHandler,
+            startRefresh: startRefresh,
+            onComplete: onComplete
+        )
+    }
+
+    private func start(
+        deadline: TimeInterval,
+        queue: DispatchQueue,
+        installExpirationHandler: (@escaping () -> Void) -> Void,
+        clearExpirationHandler: @escaping () -> Void,
+        startRefresh: (_ isActive: @escaping () -> Bool, _ done: @escaping () -> Void) -> Void,
+        onComplete: @escaping (WatchBackgroundRefreshOutcome) -> Void
+    ) {
+        let isActive: () -> Bool = {
+            self.lock.lock()
+            defer { self.lock.unlock() }
+            return !self.completed
+        }
+
+        // Strong `self` capture keeps the coordinator alive until completion cancels the timer
+        // and clears `expirationHandler`.
+        let finish: (WatchBackgroundRefreshOutcome) -> Void = { outcome in
+            self.lock.lock()
+            if self.completed {
+                self.lock.unlock()
+                return
+            }
+            self.completed = true
+            let activeTimer = self.timer
+            self.timer = nil
+            self.lock.unlock()
+
+            activeTimer?.setEventHandler {}
+            activeTimer?.cancel()
+
+            let complete = {
+                clearExpirationHandler()
+                onComplete(outcome)
+            }
+            if queue === DispatchQueue.main && Thread.isMainThread {
+                complete()
+            } else {
+                queue.async(execute: complete)
+            }
+        }
+
+        installExpirationHandler {
+            finish(.expired)
+        }
+
+        lock.lock()
+        if !completed {
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.schedule(deadline: .now() + deadline)
+            timer.setEventHandler {
+                finish(.timedOut)
+            }
+            self.timer = timer
+            timer.resume()
+        }
+        lock.unlock()
+
+        startRefresh(isActive) {
+            finish(.refreshed)
+        }
+    }
+}

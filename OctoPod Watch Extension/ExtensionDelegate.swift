@@ -25,27 +25,29 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
             switch task {
             case let backgroundTask as WKApplicationRefreshBackgroundTask:
                 NSLog("Background task running. Refreshing current job info")
-                var oldRequestTimeout = 0.0, oldResourceTimeout = 0.0
                 // Make sure we have an OctoPrintClient
                 OctoPrintClient.instance.configure()
-                // Reduce timeouts since backgound task has 15 seconds limit before it's killed/crashes.
-                // This is only used for http traffic (when phone is not around)
-                if let restClient = OctoPrintClient.instance.octoPrintRESTClient {
-                    // Store old timeouts
-                    oldRequestTimeout = restClient.timeoutIntervalForRequest
-                    oldResourceTimeout = restClient.timeoutIntervalForResource
-                    // Set new timeouts
-                    restClient.timeoutIntervalForRequest = 3
-                    restClient.timeoutIntervalForResource = 5
-                }
-                // Refresh information
-                PanelManager.instance.refresh(forceRefresh: false) { (refreshed: Bool) in
-                    // Restore previous timeout values
-                    OctoPrintClient.instance.octoPrintRESTClient?.timeoutIntervalForRequest = oldRequestTimeout
-                    OctoPrintClient.instance.octoPrintRESTClient?.timeoutIntervalForResource = oldResourceTimeout
-                    // Be sure to complete the background task once you’re done.
-                    backgroundTask.setTaskCompletedWithSnapshot(false)
-                }
+                WatchBackgroundRefreshCoordinator.run(
+                    installExpirationHandler: { handler in
+                        backgroundTask.expirationHandler = handler
+                    },
+                    clearExpirationHandler: {
+                        backgroundTask.expirationHandler = nil
+                    },
+                    startRefresh: { isActive, done in
+                        // Refresh information
+                        PanelManager.instance.refresh(forceRefresh: false, isBackground: true, shouldContinue: isActive) { _ in
+                            done()
+                        }
+                    },
+                    onComplete: { outcome in
+                        if outcome != .refreshed {
+                            NSLog("Background refresh task completed early (\(outcome))")
+                        }
+                        // Be sure to complete the background task once you're done.
+                        backgroundTask.setTaskCompletedWithSnapshot(false)
+                    }
+                )
             case let snapshotTask as WKSnapshotRefreshBackgroundTask:
                 // Snapshot tasks have a unique completion call, make sure to set your expiration date
                 snapshotTask.setTaskCompleted(restoredDefaultState: true, estimatedSnapshotExpiration: Date.distantFuture, userInfo: nil)
