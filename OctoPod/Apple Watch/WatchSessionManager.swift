@@ -55,61 +55,65 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
     /// if there is still budget. If not the same information will be sent via updateApplicationContext as a fallback mechanism
     func updateComplications(printerName: String, printerState: String, completion: Double?, useBudget: Bool) {
         if let session = getSession(), session.activationState == .activated {
-            var info = ["printer": printerName, "state": printerState, "completion": completion ?? 0.0] as [String : Any]
-            let complicationRequest = ["complications" : info]
-            
-            let transmitDataBlock = {
-                if session.isComplicationEnabled {
-                    if useBudget && session.remainingComplicationUserInfoTransfers > 0 {
-                        // We can update complications using high priority #transferCurrentComplicationUserInfo
-                        session.transferCurrentComplicationUserInfo(complicationRequest)
+            guard session.isComplicationEnabled else {
+                NSLog("Complication not installed on Apple Watch")
+                return
+            }
+            buildComplicationPayload(printerName: printerName, printerState: printerState, completion: completion) { complicationRequest in
+                guard session.isComplicationEnabled else {
+                    NSLog("Complication not installed on Apple Watch")
+                    return
+                }
+                if useBudget && session.remainingComplicationUserInfoTransfers > 0 {
+                    // We can update complications using high priority #transferCurrentComplicationUserInfo
+                    session.transferCurrentComplicationUserInfo(complicationRequest)
+                    // Remember last time we requested to update complication
+                    self.lastPushComplicationUpdate = Date()
+                    self.lastPushedCompletion = completion
+                } else {
+                    if useBudget {
+                        NSLog("Out of budget so updating complications via #updateApplicationContext")
+                    } else {
+                        NSLog("Requested to send complication update as low priority to not consume budget")
+                    }
+                    // We are out of budget so attempt updating complications this other way
+                    do {
+                        try session.updateApplicationContext(complicationRequest)
                         // Remember last time we requested to update complication
                         self.lastPushComplicationUpdate = Date()
                         self.lastPushedCompletion = completion
-                    } else {
-                        if useBudget {
-                            NSLog("Out of budget so updating complications via #updateApplicationContext")
-                        } else {
-                            NSLog("Requested to send complication update as low priority to not consume budget")
-                        }
-                        // We are out of budget so attempt updating complications this other way
-                        do {
-                            try session.updateApplicationContext(complicationRequest)
-                            // Remember last time we requested to update complication
-                            self.lastPushComplicationUpdate = Date()
-                            self.lastPushedCompletion = completion
-                        }
-                        catch {
-                            NSLog("Failed to request WatchOS app to update context \(complicationRequest). Error: \(error)")
-                        }
                     }
-                } else {
-                    NSLog("Complication not installed on Apple Watch")
+                    catch {
+                        NSLog("Failed to request WatchOS app to update context \(complicationRequest). Error: \(error)")
+                    }
                 }
             }
-            
-            let tuple = restClientToPrinter(printerName: printerName)
-            let restClient: OctoPrintRESTClient? = tuple.restClient
-            let palette2PluginInstalled = tuple.palette2PluginInstalled
-            if restClient == nil || !palette2PluginInstalled {
-                transmitDataBlock()
-            } else {
-                // Gather now Palette 2 pings stats
-                if palette2PluginInstalled {
-                    restClient!.palette2PingHistory(plugin: Plugins.PALETTE_2) { (lastPing: (number: String, percent: String, variance: String)?, pingStats: (max: String, average: String, min: String)?, error: Error?, response: HTTPURLResponse) in
-                        if let lastPing = lastPing, let pingStats = pingStats {
-                            info["palette2LastPing"] = lastPing.percent
-                            info["palette2LastVariation"] = lastPing.variance
-                            info["palette2MaxVariation"] = pingStats.max
-                        }
-                        // Send data to Apple Watch with updated data including Palette 2 pings information
-                        transmitDataBlock()
-                    }
-                } else {
-                    // Send data to Apple Watch with whatever data we have
-                    transmitDataBlock()
-                }
+        }
+    }
+
+    /// Builds the Watch complication payload for `printerName`, fetching Palette 2 ping history
+    /// on a dedicated REST client when the plugin is installed so background disconnects on the
+    /// shared iPhone client cannot drop the push.
+    internal func buildComplicationPayload(
+        printerName: String,
+        printerState: String,
+        completion: Double?,
+        ready: @escaping ([String : Any]) -> Void
+    ) {
+        var info = ["printer": printerName, "state": printerState, "completion": completion ?? 0.0] as [String : Any]
+        guard let lookup = makeDedicatedRESTClient(printerName: printerName), lookup.palette2PluginInstalled else {
+            ready(["complications": info])
+            return
+        }
+        // Gather Palette 2 ping stats using the dedicated client
+        lookup.restClient.palette2PingHistory(plugin: Plugins.PALETTE_2) { (lastPing: (number: String, percent: String, variance: String)?, pingStats: (max: String, average: String, min: String)?, error: Error?, response: HTTPURLResponse) in
+            if let lastPing = lastPing, let pingStats = pingStats {
+                info["palette2LastPing"] = lastPing.percent
+                info["palette2LastVariation"] = lastPing.variance
+                info["palette2MaxVariation"] = pingStats.max
             }
+            // Send data to Apple Watch with updated data including Palette 2 pings information
+            ready(["complications": info])
         }
     }
     
@@ -257,31 +261,7 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         let backgroundMinimumStep: TimeInterval = 1.5
         let startedAt = isBackground ? Date() : nil
 
-        let context = printerManager.safePrivateContext()
-        let lookup: (printerURL: String, restClient: OctoPrintRESTClient, sharedNozzle: Bool, palette2PluginInstalled: Bool)? = context.performAndWait {
-            // Prefer the iPhone's selected printer when names collide, matching previous precedence,
-            // while still using a dedicated REST client immune to background disconnects.
-            let printer: Printer?
-            if let defaultPrinter = printerManager.getDefaultPrinter(context: context), defaultPrinter.name == printerName {
-                printer = defaultPrinter
-            } else {
-                printer = printerManager.getPrinterByName(context: context, name: printerName)
-            }
-            guard let printer else {
-                return nil
-            }
-            let client = makeRESTClient(for: printer)
-            if isBackground {
-                client.waitsForConnectivity = false
-            }
-            return (
-                printerURL: printer.objectID.uriRepresentation().absoluteString,
-                restClient: client,
-                sharedNozzle: printer.sharedNozzle,
-                palette2PluginInstalled: printer.palette2Installed
-            )
-        }
-        guard let lookup else {
+        guard let lookup = makeDedicatedRESTClient(printerName: printerName, isBackground: isBackground) else {
             replyHandler([
                 "error": NSLocalizedString("No printer", comment: ""),
                 "errorCode": "printer_not_found"
@@ -534,31 +514,34 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         return nil
     }
     
-    fileprivate func restClientToPrinter(printerName: String) -> (restClient: OctoPrintRESTClient?, sharedNozzle: Bool, palette2PluginInstalled: Bool) {
-        var restClient: OctoPrintRESTClient?
-        var sharedNozzle = false
-        var palette2PluginInstalled = false
-
-        let newObjectContext = self.printerManager.safePrivateContext()
-        newObjectContext.performAndWait {
-            if let printer = printerManager.getDefaultPrinter(context: newObjectContext) {
-                if printer.name == printerName && octoprintClient.octoPrintRESTClient.isConfigured() {
-                    restClient = octoprintClient.octoPrintRESTClient
-                    sharedNozzle = printer.sharedNozzle
-                    palette2PluginInstalled = printer.palette2Installed
-                }
+    private func makeDedicatedRESTClient(
+        printerName: String,
+        isBackground: Bool = false
+    ) -> (printerURL: String, restClient: OctoPrintRESTClient, sharedNozzle: Bool, palette2PluginInstalled: Bool)? {
+        let context = printerManager.safePrivateContext()
+        return context.performAndWait {
+            // Prefer the iPhone's selected printer when names collide, while always building a
+            // dedicated REST client immune to background disconnects on the shared iPhone client.
+            let printer: Printer?
+            if let defaultPrinter = printerManager.getDefaultPrinter(context: context), defaultPrinter.name == printerName {
+                printer = defaultPrinter
+            } else {
+                printer = printerManager.getPrinterByName(context: context, name: printerName)
             }
-            if restClient == nil {
-                if let printer = printerManager.getPrinterByName(context: newObjectContext, name: printerName) {
-                    restClient = makeRESTClient(for: printer)
-                    sharedNozzle = printer.sharedNozzle
-                    palette2PluginInstalled = printer.palette2Installed
-                }
+            guard let printer else {
+                return nil
             }
+            let client = makeRESTClient(for: printer)
+            if isBackground {
+                client.waitsForConnectivity = false
+            }
+            return (
+                printerURL: printer.objectID.uriRepresentation().absoluteString,
+                restClient: client,
+                sharedNozzle: printer.sharedNozzle,
+                palette2PluginInstalled: printer.palette2Installed
+            )
         }
-
-        return (restClient, sharedNozzle, palette2PluginInstalled)
-
     }
 
     private func makeRESTClient(for printer: Printer) -> OctoPrintRESTClient {

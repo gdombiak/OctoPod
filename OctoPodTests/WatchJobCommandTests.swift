@@ -222,18 +222,118 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         XCTAssertFalse(defaultServer.requests.isEmpty)
     }
 
+    func testBuildComplicationPayloadFetchesPalette2WithDedicatedClientWhenSharedClientConfiguredOrDisconnected() throws {
+        let dedicatedServer = try LoopbackHTTPServer()
+        let sharedServer = try LoopbackHTTPServer()
+        defer {
+            dedicatedServer.stop()
+            sharedServer.stop()
+        }
+        try addPrinter(named: "Workshop", on: dedicatedServer, isDefault: true, palette2Installed: true)
+        let manager = makeWatchSessionManager()
+        // Keep the shared client configured to a distinct endpoint so accidental reuse of
+        // octoprintClient.octoPrintRESTClient fails immediately instead of hitting dedicatedServer.
+        manager.octoprintClient.octoPrintRESTClient.connectToServer(
+            serverURL: "http://127.0.0.1:\(sharedServer.port)",
+            apiKey: "shared-fixture",
+            username: nil,
+            password: nil,
+            headers: nil,
+            preemptive: false
+        )
+        XCTAssertTrue(manager.octoprintClient.octoPrintRESTClient.isConfigured())
+
+        dedicatedServer.reply = { _, target, _ in
+            if target == "/api/plugin/palette2" {
+                manager.octoprintClient.disconnectFromServer()
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: "{\"data\":[{\"number\":1,\"percent\":99.5},{\"number\":2,\"percent\":99.8}]}"
+                )
+            }
+            return LoopbackHTTPResponse(status: 404, body: "")
+        }
+
+        let built = expectation(description: "complication payload built with Palette 2 stats")
+        var payload: [String: Any] = [:]
+        manager.buildComplicationPayload(printerName: "Workshop", printerState: "Printing", completion: 55.0) { result in
+            payload = result
+            built.fulfill()
+        }
+
+        wait(for: [built], timeout: 3)
+        XCTAssertTrue(sharedServer.requests.isEmpty)
+        XCTAssertFalse(dedicatedServer.requests.isEmpty)
+        let info = try XCTUnwrap(payload["complications"] as? [String: Any])
+        XCTAssertEqual(info["printer"] as? String, "Workshop")
+        XCTAssertEqual(info["state"] as? String, "Printing")
+        XCTAssertEqual(info["completion"] as? Double, 55.0)
+        XCTAssertEqual(info["palette2LastPing"] as? String, "99.80%")
+        XCTAssertEqual(info["palette2LastVariation"] as? String, "0.30%")
+        XCTAssertEqual(info["palette2MaxVariation"] as? String, "0.30%")
+    }
+
+    func testBuildComplicationPayloadPrefersDefaultPrinterOnNameCollisionAndSkipsHTTPWithoutPalette2() throws {
+        let nonDefaultServer = try LoopbackHTTPServer()
+        let defaultServer = try LoopbackHTTPServer()
+        let plainServer = try LoopbackHTTPServer()
+        defer {
+            nonDefaultServer.stop()
+            defaultServer.stop()
+            plainServer.stop()
+        }
+        nonDefaultServer.reply = { _, _, _ in
+            LoopbackHTTPResponse(status: 200, body: "{\"data\":[{\"number\":1,\"percent\":90.0},{\"number\":2,\"percent\":95.0}]}")
+        }
+        defaultServer.reply = { _, _, _ in
+            LoopbackHTTPResponse(status: 200, body: "{\"data\":[{\"number\":1,\"percent\":99.0},{\"number\":2,\"percent\":99.5}]}")
+        }
+
+        try addPrinter(named: "Workshop", on: nonDefaultServer, isDefault: false, palette2Installed: true)
+        try addPrinter(named: "Workshop", on: defaultServer, isDefault: true, palette2Installed: true)
+        try addPrinter(named: "Plain", on: plainServer, isDefault: false, palette2Installed: false)
+        let manager = makeWatchSessionManager()
+
+        let collided = expectation(description: "colliding printer name hits default printer")
+        var collidedPayload: [String: Any] = [:]
+        manager.buildComplicationPayload(printerName: "Workshop", printerState: "Printing", completion: 40.0) { result in
+            collidedPayload = result
+            collided.fulfill()
+        }
+        wait(for: [collided], timeout: 3)
+        let collidedInfo = try XCTUnwrap(collidedPayload["complications"] as? [String: Any])
+        XCTAssertEqual(collidedInfo["palette2LastPing"] as? String, "99.50%")
+        XCTAssertTrue(nonDefaultServer.requests.isEmpty)
+        XCTAssertFalse(defaultServer.requests.isEmpty)
+
+        // Printer without Palette 2 skips HTTP completely and delivers base complication payload
+        let plain = expectation(description: "non-Palette 2 printer delivers immediately")
+        var plainPayload: [String: Any] = [:]
+        manager.buildComplicationPayload(printerName: "Plain", printerState: "Operational", completion: nil) { result in
+            plainPayload = result
+            plain.fulfill()
+        }
+        wait(for: [plain], timeout: 2)
+        let plainInfo = try XCTUnwrap(plainPayload["complications"] as? [String: Any])
+        XCTAssertEqual(plainInfo["printer"] as? String, "Plain")
+        XCTAssertEqual(plainInfo["completion"] as? Double, 0.0)
+        XCTAssertNil(plainInfo["palette2LastPing"])
+        XCTAssertTrue(plainServer.requests.isEmpty)
+    }
+
     private func makeServer() throws -> LoopbackHTTPServer {
         let server = try LoopbackHTTPServer()
         server.reply = { _, _, _ in LoopbackHTTPResponse(status: 204, body: "") }
         return server
     }
 
-    private func addPrinter(named name: String, on server: LoopbackHTTPServer, isDefault: Bool = false) throws {
+    private func addPrinter(named name: String, on server: LoopbackHTTPServer, isDefault: Bool = false, palette2Installed: Bool = false) throws {
         let id = try insertPrinter(defaultPrinter: isDefault, hostname: "http://127.0.0.1:\(server.port)")
         let context = persistentContainer.viewContext
         let printer = try XCTUnwrap(context.existingObject(with: id) as? Printer)
         printer.name = name
         printer.apiKey = "fixture"
+        printer.palette2Installed = palette2Installed
         try context.save()
     }
 
