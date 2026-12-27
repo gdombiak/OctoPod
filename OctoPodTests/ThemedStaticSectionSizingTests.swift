@@ -326,6 +326,122 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertTrue(nav.topViewController is FilesTreeViewController)
     }
 
+    func testSuccessfulUploadFromFolderRefreshesFolderWithoutCrashing() throws {
+        let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        let folder = PrintFile()
+        folder.type = "folder"
+        folder.display = "Print files"
+        folder.origin = "local"
+        folder.path = "Print files"
+        folder.children = []
+        let folderVC = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
+        folderVC.folder = folder
+        folderVC.filesTreeVC = filesVC
+        let nav = try XCTUnwrap(filesVC.navigationController)
+        folderVC.loadViewIfNeeded()
+        nav.pushViewController(folderVC, animated: false)
+        tabBar.view.layoutIfNeeded()
+        nav.view.layoutIfNeeded()
+        let pushed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            nav.topViewController === folderVC
+        }, object: nil)
+        wait(for: [pushed], timeout: 5)
+        folderVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
+        let upload = try XCTUnwrap((folderVC.presentedViewController ?? filesVC.presentedViewController ?? tabBar.presentedViewController) as? FileUploadViewController)
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.viewIfLoaded?.window != nil && !upload.isBeingPresented
+        }, object: nil)
+        wait(for: [appeared], timeout: 5)
+
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
+        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+        client.filesJSON = [
+            "files": [[
+                "name": "Print files",
+                "path": "Print files",
+                "type": "folder",
+                "origin": "local",
+                "children": []
+            ]]
+        ]
+        upload.octoprintClient = client
+        filesVC.octoprintClient = client
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
+        try Data("; test file".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        XCTAssertEqual(upload.currentFolder?.path, "Print files")
+        upload.uploadFile(at: url, to: .OctoPrint)
+        let success = try XCTUnwrap(HTTPURLResponse(url: URL(string: "http://fixture.local/api/files/local")!,
+                                                   statusCode: 201, httpVersion: nil, headerFields: nil))
+        try XCTUnwrap(client.completion)(true, nil, success)
+        let finished = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentingViewController == nil && client.filesRequested && nav.topViewController === folderVC
+        }, object: nil)
+        wait(for: [finished], timeout: 5)
+        XCTAssertTrue(upload.uploaded)
+        XCTAssertNil(upload.presentingViewController)
+        XCTAssertTrue(client.filesRequested)
+        XCTAssertTrue(nav.topViewController === folderVC)
+    }
+
+    func testFailedUploadFromFolderAfterPopoverDismissedShowsAlert() throws {
+        let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        let folder = PrintFile()
+        folder.type = "folder"
+        folder.display = "Print files"
+        folder.origin = "local"
+        folder.path = "Print files"
+        folder.children = []
+        let folderVC = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
+        folderVC.folder = folder
+        folderVC.filesTreeVC = filesVC
+        let nav = try XCTUnwrap(filesVC.navigationController)
+        folderVC.loadViewIfNeeded()
+        nav.pushViewController(folderVC, animated: false)
+        tabBar.view.layoutIfNeeded()
+        nav.view.layoutIfNeeded()
+        folderVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
+        let upload = try XCTUnwrap((folderVC.presentedViewController ?? filesVC.presentedViewController ?? tabBar.presentedViewController) as? FileUploadViewController)
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.viewIfLoaded?.window != nil && !upload.isBeingPresented
+        }, object: nil)
+        wait(for: [appeared], timeout: 5)
+
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
+        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+        upload.octoprintClient = client
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
+        try Data("; test file".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        upload.uploadFile(at: url, to: .OctoPrint)
+        upload.dismiss(animated: false)
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            upload.presentingViewController == nil
+        }, object: nil)
+        wait(for: [dismissed], timeout: 5)
+
+        let failure = try XCTUnwrap(HTTPURLResponse(url: URL(string: "http://fixture.local/api/files/local")!,
+                                                   statusCode: 409, httpVersion: nil, headerFields: nil))
+        try XCTUnwrap(client.completion)(false, nil, failure)
+        let alertShown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            folderVC.presentedViewController is UIAlertController
+                || filesVC.presentedViewController is UIAlertController
+                || tabBar.presentedViewController is UIAlertController
+        }, object: nil)
+        wait(for: [alertShown], timeout: 5)
+        let alert = try XCTUnwrap((folderVC.presentedViewController ?? filesVC.presentedViewController ?? tabBar.presentedViewController) as? UIAlertController)
+        XCTAssertEqual(alert.title, NSLocalizedString("Upload failed", comment: ""))
+        XCTAssertEqual(alert.message, NSLocalizedString("Cannot replace file that is being printed or printer is busy", comment: ""))
+        XCTAssertFalse(upload.uploaded)
+        XCTAssertTrue(nav.topViewController === folderVC)
+    }
+
     func testSuccessfulSDCardUploadDuringAnimatedDismissalShowsCopyAlert() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
         host(tabBar, size: CGSize(width: 375, height: 667))
