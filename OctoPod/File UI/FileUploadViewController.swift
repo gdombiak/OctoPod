@@ -16,6 +16,7 @@ final class FileUploadViewController: PanelGuidanceViewController {
     private(set) var selectedLocation: CloudFilesManager.Location?
     private(set) var uploaded = false
     private weak var uploadHost: FileUploadHosting?
+    private weak var fallbackUploadHost: FileUploadHosting?
 
     let octoPrintButton = UIButton(type: .system)
     let sdCardButton = UIButton(type: .system)
@@ -28,8 +29,9 @@ final class FileUploadViewController: PanelGuidanceViewController {
 
     override var surfaceColor: UIColor { theme.backgroundColor() }
 
-    func prepareToPresent(from presenter: UIViewController, in folder: PrintFile?) {
+    func prepareToPresent(from presenter: UIViewController, in folder: PrintFile?, fallbackHost: FileUploadHosting? = nil) {
         uploadHost = presenter as? FileUploadHosting
+        fallbackUploadHost = fallbackHost
         currentFolder = folder
         if #available(iOS 26.0, *),
            let bar = presenter.navigationController?.navigationBar,
@@ -177,13 +179,13 @@ final class FileUploadViewController: PanelGuidanceViewController {
 
     private func finishSuccessfulUpload() {
         finishUploadPresentation {
-            self.uploadHost?.handleFinishedFileUpload(self)
+            (self.uploadHost ?? self.fallbackUploadHost)?.handleFinishedFileUpload(self)
         }
     }
 
     private func finishFailedUpload(message: String) {
         finishUploadPresentation {
-            self.uploadHost?.showFileUploadFailure(message: message)
+            (self.uploadHost ?? self.fallbackUploadHost)?.showFileUploadFailure(message: message)
         }
     }
 

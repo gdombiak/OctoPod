@@ -326,6 +326,48 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertTrue(nav.topViewController is FilesTreeViewController)
     }
 
+    func testSuccessfulUploadAfterFolderIsReleasedRefreshesRootFiles() throws {
+        let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
+        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+        client.filesJSON = ["files": []]
+        filesVC.octoprintClient = client
+
+        let folder = PrintFile()
+        folder.type = "folder"
+        folder.path = "Print files"
+        let upload = FileUploadViewController()
+        upload.modalPresentationStyle = .popover
+        upload.octoprintClient = client
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
+        try Data("; test file".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        weak var folderHost: FolderViewController?
+        try autoreleasepool {
+            let folderVC = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
+            folderHost = folderVC
+            folderVC.folder = folder
+            folderVC.filesTreeVC = filesVC
+            let segue = UIStoryboardSegue(identifier: "gotoUploadLocation", source: folderVC, destination: upload)
+            folderVC.prepare(for: segue, sender: nil)
+            upload.uploadFile(at: url, to: .OctoPrint)
+        }
+        XCTAssertNil(folderHost)
+        XCTAssertFalse(client.filesRequested)
+
+        let success = try XCTUnwrap(HTTPURLResponse(url: URL(string: "http://fixture.local/api/files/local")!,
+                                                   statusCode: 201, httpVersion: nil, headerFields: nil))
+        try XCTUnwrap(client.completion)(true, nil, success)
+        let refreshed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            client.filesRequested
+        }, object: nil)
+        wait(for: [refreshed], timeout: 3)
+        XCTAssertTrue(upload.uploaded)
+    }
+
     func testSuccessfulUploadFromFolderRefreshesFolderWithoutCrashing() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
         host(tabBar, size: CGSize(width: 375, height: 667))

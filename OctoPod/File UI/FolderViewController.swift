@@ -217,7 +217,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         } else if segue.identifier == "gotoUploadLocation" {
             if let controller = segue.destination as? FileUploadViewController {
                 controller.popoverPresentationController!.delegate = self
-                controller.prepareToPresent(from: self, in: folder)
+                controller.prepareToPresent(from: self, in: folder, fallbackHost: filesTreeVC)
             }
         }
     }
