@@ -713,6 +713,115 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         XCTAssertNil(result["palette2LastPing"])
     }
 
+    func testPeriodicBackgroundFetchUsesDedicatedClientWhenSharedClientConfiguredOrDisconnected() throws {
+        let dedicatedServer = try LoopbackHTTPServer()
+        let sharedServer = try LoopbackHTTPServer()
+        defer {
+            dedicatedServer.stop()
+            sharedServer.stop()
+        }
+
+        let id = try insertPrinter(defaultPrinter: true, hostname: "http://127.0.0.1:\(dedicatedServer.port)")
+        let context = persistentContainer.viewContext
+        let printer = try XCTUnwrap(context.existingObject(with: id) as? Printer)
+        printer.name = "DedicatedPeriodic"
+        printer.apiKey = "fixture"
+        printer.octopodPluginInstalled = false
+        printer.palette2Installed = false
+        try context.save()
+
+        let client = OctoPrintClient(printerManager: printerManager, appConfiguration: AppConfiguration())
+        // Configure the shared client to a distinct endpoint so accidental reuse fails immediately.
+        client.octoPrintRESTClient.connectToServer(
+            serverURL: "http://127.0.0.1:\(sharedServer.port)",
+            apiKey: "shared-fixture",
+            username: nil,
+            password: nil,
+            headers: nil,
+            preemptive: false
+        )
+        XCTAssertTrue(client.octoPrintRESTClient.isConfigured())
+
+        dedicatedServer.reply = { _, target, _ in
+            if target == "/api/job" {
+                client.disconnectFromServer()
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: "{\"state\":\"Operational\",\"progress\":{\"completion\":0}}"
+                )
+            }
+            return LoopbackHTTPResponse(status: 404, body: "")
+        }
+
+        let watchManager = WatchSessionManager(
+            printerManager: printerManager,
+            cloudKitPrinterManager: CloudKitPrinterManager(printerManager: printerManager),
+            octoprintClient: client
+        )
+        let refresher = BackgroundRefresher(
+            octoPrintClient: client,
+            printerManager: printerManager,
+            watchSessionManager: watchManager
+        )
+
+        let completed = expectation(description: "Periodic fetch completes via dedicated client")
+        var fetchResult: UIBackgroundFetchResult?
+        refresher.refresh { result in
+            fetchResult = result
+            completed.fulfill()
+        }
+
+        wait(for: [completed], timeout: 3)
+        XCTAssertEqual(fetchResult, .newData)
+        XCTAssertTrue(sharedServer.requests.isEmpty)
+        XCTAssertEqual(dedicatedServer.requests.map(\.target), ["/api/job"])
+    }
+
+    func testPeriodicBackgroundFetchStalledPrinterFailsFastWithinBackgroundBudget() throws {
+        let stallGate = DispatchSemaphore(value: 0)
+        let server = try LoopbackHTTPServer()
+        defer {
+            stallGate.signal()
+            server.stop()
+        }
+        server.reply = { _, _, _ in
+            _ = stallGate.wait(timeout: .now() + 15)
+            return nil
+        }
+
+        let id = try insertPrinter(defaultPrinter: true, hostname: "http://127.0.0.1:\(server.port)")
+        let context = persistentContainer.viewContext
+        let printer = try XCTUnwrap(context.existingObject(with: id) as? Printer)
+        printer.name = "StalledPeriodic"
+        printer.apiKey = "fixture"
+        printer.octopodPluginInstalled = false
+        try context.save()
+
+        let client = OctoPrintClient(printerManager: printerManager, appConfiguration: AppConfiguration())
+        let watchManager = WatchSessionManager(
+            printerManager: printerManager,
+            cloudKitPrinterManager: CloudKitPrinterManager(printerManager: printerManager),
+            octoprintClient: client
+        )
+        let refresher = BackgroundRefresher(
+            octoPrintClient: client,
+            printerManager: printerManager,
+            watchSessionManager: watchManager
+        )
+
+        let completed = expectation(description: "Stalled periodic fetch fails within background timeout")
+        var fetchResult: UIBackgroundFetchResult?
+        let startedAt = Date()
+        refresher.refresh { result in
+            fetchResult = result
+            completed.fulfill()
+        }
+
+        wait(for: [completed], timeout: 9)
+        XCTAssertEqual(fetchResult, .failed)
+        XCTAssertLessThan(Date().timeIntervalSince(startedAt), 9.0)
+    }
+
     private func makeServer() throws -> LoopbackHTTPServer {
         let server = try LoopbackHTTPServer()
         server.reply = { _, _, _ in LoopbackHTTPResponse(status: 204, body: "") }

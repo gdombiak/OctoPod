@@ -76,17 +76,15 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
                 return
             }
             
-            let restClient: OctoPrintRESTClient
-            // Make sure that we have a REST Client to the default printer
-            // If the app was not even in background then we need to create
-            // a REST client, otherwise we will reuse what we already have
-            if octoprintClient.octoPrintRESTClient.isConfigured() {
-                restClient = octoprintClient.octoPrintRESTClient
-            } else {
-                // We need to create a new rest client to the default printer
-                restClient = OctoPrintRESTClient()
-                restClient.connectToServer(serverURL: printer.hostname, apiKey: printer.apiKey, username: printer.username, password: printer.password, headers: printer.headers, preemptive: printer.preemptiveAuthentication())
-            }
+            let printerName = printer.name
+            let octopodPluginInstalled = printer.octopodPluginInstalled
+            // Always use a dedicated REST client so background disconnects on the shared iPhone
+            // client cannot drop the callback, and bound timeouts for iOS background execution.
+            let restClient = OctoPrintRESTClient()
+            restClient.connectToServer(serverURL: printer.hostname, apiKey: printer.apiKey, username: printer.username, password: printer.password, headers: printer.headers, preemptive: printer.preemptiveAuthentication())
+            restClient.timeoutIntervalForRequest = 5
+            restClient.timeoutIntervalForResource = 8
+            restClient.waitsForConnectivity = false
             
             restClient.currentJobInfo { (result: NSObject?, error: Error?, response :HTTPURLResponse) in
                 if let error = error {
@@ -98,7 +96,7 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
                         if let progress = result["progress"] as? NSDictionary {
                             progressCompletion = progress["completion"] as? Double
                         }
-                        self.pushComplicationUpdate(printerName: printer.name, octopodPluginInstalled: printer.octopodPluginInstalled, state: state, mediaURL: nil, completion: progressCompletion, forceUpdate: false, isBackground: true) {
+                        self.pushComplicationUpdate(printerName: printerName, octopodPluginInstalled: octopodPluginInstalled, state: state, mediaURL: nil, completion: progressCompletion, forceUpdate: false, isBackground: true) {
                             completionHandler(.newData)
                         }
                     } else {
