@@ -539,6 +539,180 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         XCTAssertEqual(info["palette2LastPing"] as? String, "99.00%")
     }
 
+    func testPeriodicBackgroundFetchWaitsForAsyncPalette2PushAndSkipPathsCompleteOnce() throws {
+        final class CapturingWatchSessionManager: WatchSessionManager {
+            var capturedPayloads: [[String: Any]] = []
+
+            override func updateComplications(
+                printerName: String,
+                printerState: String,
+                completion: Double?,
+                useBudget: Bool,
+                isBackground: Bool = false,
+                done: (() -> Void)? = nil
+            ) {
+                buildComplicationPayload(
+                    printerName: printerName,
+                    printerState: printerState,
+                    completion: completion,
+                    isBackground: isBackground
+                ) { payload in
+                    self.capturedPayloads.append(payload)
+                    done?()
+                }
+            }
+        }
+
+        let server = try LoopbackHTTPServer()
+        let palette2Entered = expectation(description: "Periodic fetch reached Palette 2")
+        let palette2Gate = DispatchSemaphore(value: 0)
+        defer {
+            palette2Gate.signal()
+            server.stop()
+        }
+        server.reply = { _, target, _ in
+            if target == "/api/job" {
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: "{\"state\":\"Printing\",\"progress\":{\"completion\":40.0,\"printTimeLeft\":600}}"
+                )
+            }
+            if target == "/api/plugin/palette2" {
+                palette2Entered.fulfill()
+                _ = palette2Gate.wait(timeout: .now() + 3)
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: "{\"data\":[{\"number\":1,\"percent\":99.0},{\"number\":2,\"percent\":99.4}]}"
+                )
+            }
+            return LoopbackHTTPResponse(status: 404, body: "")
+        }
+
+        let id = try insertPrinter(defaultPrinter: true, hostname: "http://127.0.0.1:\(server.port)")
+        let context = persistentContainer.viewContext
+        let printer = try XCTUnwrap(context.existingObject(with: id) as? Printer)
+        printer.name = "PeriodicPalette"
+        printer.apiKey = "fixture"
+        printer.palette2Installed = true
+        printer.octopodPluginInstalled = false
+        try context.save()
+        let printerURI = printer.objectID.uriRepresentation().absoluteString
+
+        let client = OctoPrintClient(printerManager: printerManager, appConfiguration: AppConfiguration())
+        let watchManager = CapturingWatchSessionManager(
+            printerManager: printerManager,
+            cloudKitPrinterManager: CloudKitPrinterManager(printerManager: printerManager),
+            octoprintClient: client
+        )
+        let refresher = BackgroundRefresher(
+            octoPrintClient: client,
+            printerManager: printerManager,
+            watchSessionManager: watchManager
+        )
+
+        let fetchDone = expectation(description: "Periodic background fetch completed")
+        var fetchResult: UIBackgroundFetchResult?
+        var payloadCountAtCompletion = 0
+        refresher.refresh { result in
+            payloadCountAtCompletion = watchManager.capturedPayloads.count
+            fetchResult = result
+            fetchDone.fulfill()
+        }
+
+        wait(for: [palette2Entered], timeout: 3)
+        XCTAssertNil(fetchResult)
+        XCTAssertEqual(watchManager.capturedPayloads.count, 0)
+
+        palette2Gate.signal()
+        wait(for: [fetchDone], timeout: 3)
+        XCTAssertEqual(fetchResult, .newData)
+        XCTAssertEqual(payloadCountAtCompletion, 1)
+
+        // Non-Watch state ("Connecting") and unchanged non-Printing state must still invoke completionHandler once
+        let nonWatchDone = expectation(description: "Non-Watch state still invokes completionHandler")
+        var nonWatchCalls = 0
+        refresher.refresh(
+            printerID: printerURI,
+            printerState: "Connecting",
+            progressCompletion: nil,
+            mediaURL: nil,
+            test: false,
+            forceComplicationUpdate: false,
+            isBackground: true
+        ) { result in
+            XCTAssertEqual(result, .newData)
+            nonWatchCalls += 1
+            nonWatchDone.fulfill()
+        }
+        wait(for: [nonWatchDone], timeout: 2)
+        XCTAssertEqual(nonWatchCalls, 1)
+
+        let unchangedDone = expectation(description: "Unchanged non-Printing state still invokes completionHandler")
+        var unchangedCalls = 0
+        refresher.refresh(
+            printerID: printerURI,
+            printerState: "Connecting",
+            progressCompletion: nil,
+            mediaURL: nil,
+            test: false,
+            forceComplicationUpdate: false,
+            isBackground: true
+        ) { result in
+            XCTAssertEqual(result, .newData)
+            unchangedCalls += 1
+            unchangedDone.fulfill()
+        }
+        wait(for: [unchangedDone], timeout: 2)
+        XCTAssertEqual(unchangedCalls, 1)
+    }
+
+    func testBackgroundPanelInfoSkipsPalette2WhenPriorRequestsConsumeWatchBudget() throws {
+        let server = try LoopbackHTTPServer()
+        defer { server.stop() }
+        var palette2Requested = false
+        server.reply = { _, target, _ in
+            if target == "/api/job" {
+                Thread.sleep(forTimeInterval: 2.4)
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: "{\"state\":\"Printing\",\"progress\":{\"completion\":88.0,\"printTimeLeft\":90}}"
+                )
+            }
+            if target == "/api/printer" {
+                Thread.sleep(forTimeInterval: 2.3)
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: "{\"state\":{\"flags\":{\"printing\":true}},\"temperature\":{\"bed\":{\"actual\":60.0}}}"
+                )
+            }
+            if target == "/api/plugin/palette2" {
+                palette2Requested = true
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: "{\"data\":[{\"number\":1,\"percent\":99.0},{\"number\":2,\"percent\":99.5}]}"
+                )
+            }
+            return LoopbackHTTPResponse(status: 404, body: "")
+        }
+
+        try addPrinter(named: "SlowPalette", on: server, isDefault: true, palette2Installed: true)
+        let manager = makeWatchSessionManager()
+
+        let received = expectation(description: "panel_info skips Palette 2 when remaining budget < 1.5s")
+        var result: [String: Any] = [:]
+        manager.session(WCSession.default, didReceiveMessage: ["panel_info": "SlowPalette", "background": true]) { reply in
+            result = reply
+            received.fulfill()
+        }
+
+        wait(for: [received], timeout: 7)
+        XCTAssertFalse(palette2Requested)
+        XCTAssertEqual(result["state"] as? String, "Printing")
+        XCTAssertEqual(result["completion"] as? Double, 88.0)
+        XCTAssertEqual(result["printer"] as? String, "printing")
+        XCTAssertNil(result["palette2LastPing"])
+    }
+
     private func makeServer() throws -> LoopbackHTTPServer {
         let server = try LoopbackHTTPServer()
         server.reply = { _, _, _ in LoopbackHTTPResponse(status: 204, body: "") }
