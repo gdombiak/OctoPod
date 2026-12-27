@@ -1098,13 +1098,16 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         client.octoPrintSettingsDelegates.append(collector)
         let urlA = printerA.objectID.uriRepresentation().absoluteString
         let urlB = printerB.objectID.uriRepresentation().absoluteString
+        let disconnected = expectation(description: "Printer A disconnects before its queued settings delivery")
         client.beforeDeliveringTimeToFilament = {
             client.beforeDeliveringTimeToFilament = nil
             client.disconnectFromServer()
+            disconnected.fulfill()
         }
         client.connectToServer(printer: printerA)
         let kept = [TimeToFilamentDisplayLine(description: "Kept", regex: "^M600", enabled: true)]
-        waitUntil { client.cachedTimeToFilamentLines(printerURL: urlA) == kept }
+        wait(for: [disconnected], timeout: 5)
+        XCTAssertEqual(client.cachedTimeToFilamentLines(printerURL: urlA), kept)
         XCTAssertTrue(collector.updates.isEmpty)
         client.connectToServer(printer: printerB)
         waitForSettings(collector) { lines, url in
