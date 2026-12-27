@@ -10,6 +10,7 @@ class PanelManager: PrinterManagerDelegate {
     private(set) var printerName: String? // Name of the printer whose information we last refreshed
     private(set) var panelInfo: [String : Any]? // Keep track of current (last known) panel information
     private(set) var lastRefresh: Date? // Date when panel information was last fetched
+    private(set) var latestCompletion: Double? // Latest accepted job completion (including job-only background replies)
     private var refreshGate = WatchPanelRefreshGate()
 
     init() {
@@ -61,6 +62,7 @@ class PanelManager: PrinterManagerDelegate {
                                let rawState = reply["state"] as? String,
                                let state = WatchComplicationState.normalizedState(from: rawState) {
                                 let completion = reply["completion"] as? Double ?? 0
+                                self.latestCompletion = completion
                                 let palette2LastPing = reply["palette2LastPing"] as? String
                                 let palette2LastVariation = reply["palette2LastVariation"] as? String
                                 let palette2MaxVariation = reply["palette2MaxVariation"] as? String
@@ -85,6 +87,9 @@ class PanelManager: PrinterManagerDelegate {
                                 self.printerName = currentPrinterName
                                 self.panelInfo = reply
                                 self.lastRefresh = Date()
+                                if reply["error"] == nil, let rawState = reply["state"] as? String, WatchComplicationState.normalizedState(from: rawState) != nil {
+                                    self.latestCompletion = reply["completion"] as? Double ?? 0
+                                }
 
                                 // Notify listeners that we have new panel information
                                 for delegate in self.delegates {
@@ -101,6 +106,7 @@ class PanelManager: PrinterManagerDelegate {
                 self.printerName = nil
                 self.panelInfo = nil
                 self.lastRefresh = nil
+                self.latestCompletion = nil
                 done?(false)
             }
         }
@@ -112,6 +118,7 @@ class PanelManager: PrinterManagerDelegate {
     func updateComplications(info: [String : Any]) {
         runOnMain {
             if let printerName = info["printer"] as? String, let state = info["state"] as? String, let completion = info["completion"] as? Double {
+                self.latestCompletion = completion
                 // Retrieve Palette 2 information if available
                 let palette2LastPing: String? = info["palette2LastPing"] as? String
                 let palette2LastVariation: String? = info["palette2LastVariation"] as? String
@@ -150,6 +157,7 @@ class PanelManager: PrinterManagerDelegate {
             self.printerName = nil
             self.panelInfo = nil
             self.lastRefresh = nil
+            self.latestCompletion = nil
 
             // Fetch state
             self.refresh(forceRefresh: true, done: nil)
@@ -165,6 +173,7 @@ class PanelManager: PrinterManagerDelegate {
             self.printerName = nil
             self.panelInfo = nil
             self.lastRefresh = nil
+            self.latestCompletion = nil
 
             // Fetch state
             self.refresh(forceRefresh: true, done: nil)

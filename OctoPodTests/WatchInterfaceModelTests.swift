@@ -564,6 +564,167 @@ final class WatchInterfaceModelTests: XCTestCase {
         XCTAssertNil(WatchComplicationState.normalizedState(from: "Connecting"))
     }
 
+    func testBackgroundRefreshScheduleRearmsAfterFailedOrColdLaunchTasksWithoutDoubleScheduling() throws {
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+        var schedule = WatchBackgroundRefreshSchedule()
+
+        // Cold launch: background task is consumed before ComplicationController ever scheduled
+        schedule.markTaskConsumed()
+        let coldIdle = try XCTUnwrap(schedule.beginRearmIfNeeded(fallbackCompletion: nil, now: t0))
+        XCTAssertEqual(coldIdle.minutes, 60)
+        XCTAssertEqual(coldIdle.date, t0.addingTimeInterval(3600))
+        XCTAssertTrue(schedule.hasInFlightRequest)
+        XCTAssertFalse(schedule.hasAcceptedSchedule(at: t0))
+        let coldDone = schedule.finishSchedule(id: coldIdle.id, succeeded: true, now: t0)
+        XCTAssertTrue(coldDone.matched)
+        XCTAssertNil(coldDone.nextRequest)
+        XCTAssertTrue(schedule.hasAcceptedSchedule(forMinutes: 60, at: t0))
+        XCTAssertFalse(schedule.hasInFlightRequest)
+
+        // Cold launch with job-only active print completion (42.5%) -> 15 min, then finished (100%) -> 60 min
+        var coldPrintingSchedule = WatchBackgroundRefreshSchedule()
+        coldPrintingSchedule.markTaskConsumed(token: "previous-process-token")
+        let coldPrinting = try XCTUnwrap(coldPrintingSchedule.beginRearmIfNeeded(fallbackCompletion: 42.5, now: t0))
+        XCTAssertEqual(coldPrinting.minutes, 15)
+        XCTAssertNil(coldPrintingSchedule.finishSchedule(id: coldPrinting.id, succeeded: true, now: t0).nextRequest)
+        coldPrintingSchedule.markTaskConsumed(token: coldPrinting.token)
+        let coldFinished = try XCTUnwrap(coldPrintingSchedule.beginRearmIfNeeded(fallbackCompletion: 100.0, now: t0.addingTimeInterval(15 * 60)))
+        XCTAssertEqual(coldFinished.minutes, 60)
+
+        // Warm launch: ComplicationController schedules 15m while printing; duplicate schedule is skipped
+        var warm = WatchBackgroundRefreshSchedule()
+        let first = try XCTUnwrap(warm.beginSchedule(completion: 50.0, now: t0))
+        XCTAssertEqual(first.minutes, 15)
+        XCTAssertNil(warm.beginSchedule(completion: 55.0, now: t0.addingTimeInterval(60)))
+        XCTAssertNil(warm.finishSchedule(id: first.id, succeeded: true, now: t0.addingTimeInterval(60)).nextRequest)
+
+        // watchOS delivers task 2 minutes early (before acceptedDate), then refresh fails/times out
+        let earlyFire = t0.addingTimeInterval(13 * 60)
+        warm.markTaskConsumed(token: first.token)
+        // Rearm uses lastKnownCompletion (55.0 -> 15m) when latestCompletion is nil (e.g. failed refresh)
+        let rearmed = try XCTUnwrap(warm.beginRearmIfNeeded(fallbackCompletion: nil, now: earlyFire))
+        XCTAssertEqual(rearmed.minutes, 15)
+        XCTAssertEqual(rearmed.date, earlyFire.addingTimeInterval(15 * 60))
+        XCTAssertNil(warm.finishSchedule(id: rearmed.id, succeeded: true, now: earlyFire).nextRequest)
+
+        // Removing the last printer clears remembered printing cadence back to 60m
+        warm.markTaskConsumed(token: rearmed.token)
+        let noPrinterRearm = try XCTUnwrap(warm.beginRearmIfNeeded(fallbackCompletion: nil, hasDefaultPrinter: false, now: earlyFire.addingTimeInterval(60)))
+        XCTAssertEqual(noPrinterRearm.minutes, 60)
+        XCTAssertNil(warm.lastKnownCompletion)
+        XCTAssertNil(warm.finishSchedule(id: noPrinterRearm.id, succeeded: true, now: earlyFire.addingTimeInterval(60)).nextRequest)
+
+        // If refresh succeeded and ComplicationController submitted a request that is accepted, rearm is a no-op
+        let nextFire = earlyFire.addingTimeInterval(15 * 60)
+        warm.markTaskConsumed(token: noPrinterRearm.token)
+        let scheduledDuringRefresh = try XCTUnwrap(warm.beginSchedule(completion: 100.0, now: nextFire))
+        XCTAssertEqual(scheduledDuringRefresh.minutes, 60)
+        XCTAssertNil(warm.beginRearmIfNeeded(fallbackCompletion: nil, now: nextFire.addingTimeInterval(1)))
+        XCTAssertNil(warm.finishSchedule(id: scheduledDuringRefresh.id, succeeded: true, now: nextFire.addingTimeInterval(1)).nextRequest)
+        XCTAssertTrue(warm.hasAcceptedSchedule(forMinutes: 60, at: nextFire.addingTimeInterval(1)))
+        XCTAssertNil(warm.beginRearmIfNeeded(fallbackCompletion: nil, now: nextFire.addingTimeInterval(1)))
+        XCTAssertEqual(warm.lastKnownCompletion, 100.0)
+    }
+
+    func testBackgroundRefreshSchedulePreservesAcceptedSuccessorAndCapsRetries() throws {
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+
+        // Case 1: Expiration while a newly learned cadence change (60m -> 15m) arrives must NOT
+        // cancel the already-accepted 60m successor; the learned 15m cadence applies on the next wake.
+        var schedule = WatchBackgroundRefreshSchedule()
+        schedule.markTaskConsumed()
+        let prearm = try XCTUnwrap(schedule.beginRearmIfNeeded(fallbackCompletion: nil, now: t0))
+        XCTAssertEqual(prearm.minutes, 60)
+        XCTAssertNil(schedule.finishSchedule(id: prearm.id, succeeded: true, now: t0.addingTimeInterval(0.1)).nextRequest)
+        XCTAssertTrue(schedule.hasAcceptedSchedule(forMinutes: 60, at: t0.addingTimeInterval(0.1)))
+
+        let expiredExpectation = expectation(description: "Background task expires while cadence change arrives")
+        var expireTask: (() -> Void)?
+        var completionOutcome: WatchBackgroundRefreshOutcome?
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 5.0,
+            installExpirationHandler: { expireTask = $0 },
+            clearExpirationHandler: { expireTask = nil },
+            startRefresh: { _, _ in
+                // Printer replies 42.5% (Printing) during the wake, then watchOS expires the task
+                XCTAssertNil(schedule.beginRearmIfNeeded(fallbackCompletion: 42.5, now: t0.addingTimeInterval(1)))
+                XCTAssertNil(schedule.beginSchedule(completion: 42.5, now: t0.addingTimeInterval(1.1)))
+                expireTask?()
+            },
+            onComplete: { outcome in
+                completionOutcome = outcome
+                expiredExpectation.fulfill()
+            }
+        )
+        wait(for: [expiredExpectation], timeout: 1.0)
+        XCTAssertEqual(completionOutcome, .expired)
+        XCTAssertFalse(schedule.hasInFlightRequest)
+        // Accepted 60m successor stays untouched across expiration
+        XCTAssertTrue(schedule.hasAcceptedSchedule(forMinutes: 60, at: t0.addingTimeInterval(8)))
+        XCTAssertEqual(schedule.acceptedToken, prearm.token)
+        XCTAssertEqual(schedule.lastKnownCompletion, 42.5)
+
+        // Next wake fires -> consumes prearm and immediately schedules at the learned 15m cadence
+        let nextWake = t0.addingTimeInterval(60 * 60)
+        schedule.markTaskConsumed(token: prearm.token)
+        let nextPrinting = try XCTUnwrap(schedule.beginRearmIfNeeded(fallbackCompletion: nil, now: nextWake))
+        XCTAssertEqual(nextPrinting.minutes, 15)
+        XCTAssertNil(schedule.finishSchedule(id: nextPrinting.id, succeeded: true, now: nextWake).nextRequest)
+        XCTAssertTrue(schedule.hasAcceptedSchedule(forMinutes: 15, at: nextWake))
+
+        // Case 2: Fast printer reply (42.5%) arrives while 60m pre-arm is STILL in flight.
+        // If pre-arm fails, the single retry immediately uses the newly learned 15m cadence.
+        var inFlightRetry = WatchBackgroundRefreshSchedule()
+        inFlightRetry.markTaskConsumed()
+        let pendingPrearm = try XCTUnwrap(inFlightRetry.beginRearmIfNeeded(fallbackCompletion: nil, now: t0))
+        XCTAssertEqual(pendingPrearm.minutes, 60)
+        XCTAssertNil(inFlightRetry.beginRearmIfNeeded(fallbackCompletion: 42.5, now: t0.addingTimeInterval(0.1)))
+        let retryWithLearnedCadence = try XCTUnwrap(
+            inFlightRetry.finishSchedule(id: pendingPrearm.id, succeeded: false, now: t0.addingTimeInterval(0.2)).nextRequest
+        )
+        XCTAssertEqual(retryWithLearnedCadence.minutes, 15)
+        XCTAssertNil(inFlightRetry.finishSchedule(id: retryWithLearnedCadence.id, succeeded: true, now: t0.addingTimeInterval(0.3)).nextRequest)
+        XCTAssertTrue(inFlightRetry.hasAcceptedSchedule(forMinutes: 15, at: t0.addingTimeInterval(0.3)))
+
+        // Case 3: Retry budget is capped to 1 retry within the 60s cooldown, then reopens after cooldown.
+        var capSchedule = WatchBackgroundRefreshSchedule()
+        capSchedule.markTaskConsumed()
+        let attempt1 = try XCTUnwrap(capSchedule.beginRearmIfNeeded(fallbackCompletion: nil, now: t0))
+        let attempt2 = try XCTUnwrap(capSchedule.finishSchedule(id: attempt1.id, succeeded: false, now: t0.addingTimeInterval(1)).nextRequest)
+        XCTAssertNil(capSchedule.finishSchedule(id: attempt2.id, succeeded: false, now: t0.addingTimeInterval(2)).nextRequest)
+        // Post-refresh rearm or complication update within cooldown stays capped (no 3rd submission)
+        XCTAssertNil(capSchedule.beginRearmIfNeeded(fallbackCompletion: 0, now: t0.addingTimeInterval(3)))
+        XCTAssertNil(capSchedule.beginSchedule(completion: 35, now: t0.addingTimeInterval(4)))
+        XCTAssertFalse(capSchedule.hasInFlightRequest)
+        // After cooldown (60s), a later update can schedule again with the latest cadence (15m)
+        let afterCooldown = try XCTUnwrap(capSchedule.beginSchedule(completion: 35, now: t0.addingTimeInterval(65)))
+        XCTAssertEqual(afterCooldown.minutes, 15)
+
+        // Case 4: Delivering an untagged (nil userInfo) or older task while a newer identified schedule
+        // is accepted or in flight must preserve the newer schedule without redundant submissions.
+        var overlapSchedule = WatchBackgroundRefreshSchedule()
+        let current = try XCTUnwrap(overlapSchedule.beginSchedule(completion: 40, now: t0))
+        XCTAssertNil(overlapSchedule.finishSchedule(id: current.id, succeeded: true, now: t0).nextRequest)
+        overlapSchedule.markTaskConsumed(token: "older-task-token")
+        XCTAssertTrue(overlapSchedule.hasAcceptedSchedule(forMinutes: 15, at: t0.addingTimeInterval(1)))
+        overlapSchedule.markTaskConsumed(token: nil)
+        XCTAssertTrue(overlapSchedule.hasAcceptedSchedule(forMinutes: 15, at: t0.addingTimeInterval(1)))
+        XCTAssertNil(overlapSchedule.beginRearmIfNeeded(fallbackCompletion: 40, now: t0.addingTimeInterval(1)))
+
+        // Case 5: If WatchKit delivers an in-flight task before its own acknowledgement arrives,
+        // its late acknowledgement is not treated as a future successor and a fresh request is submitted.
+        var fastFireSchedule = WatchBackgroundRefreshSchedule()
+        let fastFire = try XCTUnwrap(fastFireSchedule.beginSchedule(completion: 40, now: t0))
+        fastFireSchedule.markTaskConsumed(token: fastFire.token)
+        // Printer is now idle (0%); late acknowledgement for fastFire schedules fresh 60m successor
+        XCTAssertNil(fastFireSchedule.beginSchedule(completion: 0, now: t0.addingTimeInterval(1)))
+        let afterFastFire = fastFireSchedule.finishSchedule(id: fastFire.id, succeeded: true, now: t0.addingTimeInterval(2))
+        XCTAssertTrue(afterFastFire.matched)
+        XCTAssertFalse(fastFireSchedule.hasAcceptedSchedule(at: t0.addingTimeInterval(2)))
+        let freshReq = try XCTUnwrap(afterFastFire.nextRequest)
+        XCTAssertEqual(freshReq.minutes, 60)
+    }
+
     private func printer(name: String, position: Int16?, isDefault: Bool) -> [String: Any] {
         var printer: [String: Any] = ["name": name, "isDefault": isDefault]
         if let position = position {

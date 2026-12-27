@@ -457,6 +457,9 @@
 		A7C3E1B926A40F2E00913704 /* PanelWatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1B826A40F2E00913704 /* PanelWatchView.swift */; };
 		A7C3E1BB26A40F2E00913705 /* CamerasWatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1BA26A40F2E00913705 /* CamerasWatchView.swift */; };
 		A7C3E1BD26A40F2E00913706 /* WatchInterfaceModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1BC26A40F2E00913706 /* WatchInterfaceModelTests.swift */; };
+		A7C3E1C126A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1C026A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift */; };
+		A7C3E1C326A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1C226A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift */; };
+		A7C3E1C426A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1C226A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift */; };
 		B7E4A1D126A30F2E00913701 /* OctoLightHAContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D026A30F2E00913701 /* OctoLightHAContractTests.swift */; };
 		B7E4A1D326A30F2E00913702 /* OctoLightHAHTTPTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D226A30F2E00913702 /* OctoLightHAHTTPTests.swift */; };
 		B7E4A1D726A30F2E00913707 /* WatchJobCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D626A30F2E00913707 /* WatchJobCommandTests.swift */; };
@@ -1124,6 +1127,8 @@
 		A7C3E1B826A40F2E00913704 /* PanelWatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelWatchView.swift; sourceTree = "<group>"; };
 		A7C3E1BA26A40F2E00913705 /* CamerasWatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CamerasWatchView.swift; sourceTree = "<group>"; };
 		A7C3E1BC26A40F2E00913706 /* WatchInterfaceModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchInterfaceModelTests.swift; sourceTree = "<group>"; };
+		A7C3E1C026A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBackgroundRefreshScheduler.swift; sourceTree = "<group>"; };
+		A7C3E1C226A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBackgroundRefreshSchedule.swift; sourceTree = "<group>"; };
 		B7E4A1D026A30F2E00913701 /* OctoLightHAContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctoLightHAContractTests.swift; sourceTree = "<group>"; };
 		B7E4A1D226A30F2E00913702 /* OctoLightHAHTTPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctoLightHAHTTPTests.swift; sourceTree = "<group>"; };
 		B7E4A1D626A30F2E00913707 /* WatchJobCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchJobCommandTests.swift; sourceTree = "<group>"; };
@@ -1619,6 +1624,7 @@
 				3DB5107D217C4473006CF8C3 /* PrinterManagerDelegate.swift */,
 				3D680FA7218E12BC006C9A79 /* PanelManager.swift */,
 				3D680FAA218E12E9006C9A79 /* PanelManagerDelegate.swift */,
+				A7C3E1C226A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift */,
 				A7C3E1B126A40F2E00913701 /* WatchInterfaceModel.swift */,
 			);
 			path = Model;
@@ -1645,6 +1651,7 @@
 				3DB51071217C11B8006CF8C3 /* WatchSessionManager.swift */,
 				A7C3E1B426A40F2E00913702 /* OctoPodWatchApp.swift */,
 				3D6EB0BB217B0D270093EC79 /* ExtensionDelegate.swift */,
+				A7C3E1C026A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift */,
 				3D6EB0BD217B0D270093EC79 /* NotificationController.swift */,
 				3D6EB0BF217B0D270093EC79 /* ComplicationController.swift */,
 				3D3CBABB2182D31C00D4FD54 /* UIUtils.swift */,
@@ -2482,6 +2489,7 @@
 				B7E4A1D326A30F2E00913702 /* OctoLightHAHTTPTests.swift in Sources */,
 				A7C3E1BD26A40F2E00913706 /* WatchInterfaceModelTests.swift in Sources */,
 				B7E4A1D726A30F2E00913707 /* WatchJobCommandTests.swift in Sources */,
+				A7C3E1C426A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift in Sources */,
 				A7C3E1B326A40F2E00913701 /* WatchInterfaceModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2858,6 +2866,8 @@
 				3DFB777123D4D50F00ADF315 /* Palette2Utils.swift in Sources */,
 				0B1C6FD9271F72A4007F3AC9 /* Octorelay.swift in Sources */,
 				3D6EB0BC217B0D270093EC79 /* ExtensionDelegate.swift in Sources */,
+				A7C3E1C126A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift in Sources */,
+				A7C3E1C326A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift in Sources */,
 				A7C3E1B226A40F2E00913701 /* WatchInterfaceModel.swift in Sources */,
 				A7C3E1B526A40F2E00913702 /* OctoPodWatchApp.swift in Sources */,
 				3D680FA8218E12BC006C9A79 /* PanelManager.swift in Sources */,

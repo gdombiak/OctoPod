@@ -21,9 +21,6 @@ class ComplicationController: NSObject, CLKComplicationDataSource, PanelManagerD
         }
     }
     
-    /// Time when the next background task should run
-    private var scheduledBackgroundTask: Date?
-    
     private var complicationContentType: ContentType = .defaultText
 
     private var currentPrinterName: String!
@@ -297,17 +294,12 @@ class ComplicationController: NSObject, CLKComplicationDataSource, PanelManagerD
         // rate when they do not use the app. There is a limit of 50 complication updates per day. Long
         // prints > 12.5 hours will exceed the 50 complications upates per day :(
 
-        if completion > 0 && completion < 100 {
-            // Schedule next background refresh in 15 minutes if we are printing
-            scheduleNextBackgroundRefresh(minutes: 15)
-        } else {
-            // Schedule next background refresh in 60 minutes if we are NOT printing to save battery
-            // If print started before next background refresh then complication will be updated if
-            // 1. OctoPrint plugin is installed and a print started (iOS app will receive notification and ask Apple Watch
-            // to refresh complication) or 2. iOS app did background refresh and a print is running and there is no
-            // OctoPrint plugin installed or 3. user opened Apple Watch app while print is running
-            scheduleNextBackgroundRefresh(minutes: 60)
-        }
+        // Schedule next background refresh in 15 minutes if we are printing, or 60 minutes if NOT printing to save battery.
+        // If print started before next background refresh then complication will be updated if
+        // 1. OctoPrint plugin is installed and a print started (iOS app will receive notification and ask Apple Watch
+        // to refresh complication) or 2. iOS app did background refresh and a print is running and there is no
+        // OctoPrint plugin installed or 3. user opened Apple Watch app while print is running
+        WatchBackgroundRefreshScheduler.shared.schedule(completion: completion)
         
         let majorChange = currentPrinterName != printerName || currentPrinterState != state
         let printProgressChange = self.completion != completion
@@ -360,25 +352,5 @@ class ComplicationController: NSObject, CLKComplicationDataSource, PanelManagerD
             }
         }
         return initial
-    }
-
-    // MARK: - Background refresh task
-    
-    fileprivate func scheduleNextBackgroundRefresh(minutes: Int) {
-        if scheduledBackgroundTask == nil || scheduledBackgroundTask! < Date() {
-            // Schedule a background refresh task to run in the requested minutes
-            let now = Date()
-            scheduledBackgroundTask = Date(timeIntervalSinceNow: Double(minutes * 60))
-
-            WKExtension.shared().scheduleBackgroundRefresh(withPreferredDate: scheduledBackgroundTask!, userInfo: nil) { (error: Error?) in
-                if let error = error {
-                    self.scheduledBackgroundTask = nil
-                    NSLog("Error schedulding background refresh task: \(error.localizedDescription)")
-                    // TODO: There is no retry logic if scheduling task failed
-                } else {
-                    NSLog("ComplicationController: Next background update at %@", "\(self.scheduledBackgroundTask!) now: \(now) seconds: \(Double(minutes * 60))")
-                }
-            }
-        }
     }
 }

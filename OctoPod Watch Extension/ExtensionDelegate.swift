@@ -25,6 +25,13 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
             switch task {
             case let backgroundTask as WKApplicationRefreshBackgroundTask:
                 NSLog("Background task running. Refreshing current job info")
+                WatchBackgroundRefreshScheduler.shared.markTaskConsumed(userInfo: backgroundTask.userInfo)
+                // Pre-arm the next refresh before starting network work so WatchKit acceptance
+                // (and any rejection retry) finishes well inside the 8s coordinator deadline.
+                WatchBackgroundRefreshScheduler.shared.rearmIfNeeded(
+                    fallbackCompletion: PanelManager.instance.latestCompletion,
+                    hasDefaultPrinter: PrinterManager.instance.defaultPrinter() != nil
+                )
                 // Make sure we have an OctoPrintClient
                 OctoPrintClient.instance.configure()
                 WatchBackgroundRefreshCoordinator.run(
@@ -37,7 +44,15 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
                     startRefresh: { isActive, done in
                         // Refresh information
                         PanelManager.instance.refresh(forceRefresh: false, isBackground: true, shouldContinue: isActive) { _ in
-                            done()
+                            guard isActive() else {
+                                return
+                            }
+                            // Wait for WatchKit acceptance (and retry once on rejection) inside the watchdog deadline
+                            WatchBackgroundRefreshScheduler.shared.ensureScheduled(
+                                fallbackCompletion: PanelManager.instance.latestCompletion,
+                                hasDefaultPrinter: PrinterManager.instance.defaultPrinter() != nil,
+                                completion: done
+                            )
                         }
                     },
                     onComplete: { outcome in
