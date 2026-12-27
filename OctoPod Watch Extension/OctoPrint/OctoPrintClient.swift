@@ -158,7 +158,6 @@ class OctoPrintClient {
                 callback(false, "HTTP \(response.statusCode)")
             }
         }
-        let printerName = PrinterManager.instance.defaultPrinter().map { PrinterManager.instance.name(printer: $0) }
         let sendViaWatchConnectivity: (([String: Any], @escaping ([String: Any]) -> Void, @escaping (Error) -> Void) -> Void)?
         if let session = sessionToiOS() {
             sendViaWatchConnectivity = { message, replyHandler, errorHandler in
@@ -168,12 +167,16 @@ class OctoPrintClient {
             sendViaWatchConnectivity = nil
         }
         WatchJobCommandDispatcher.dispatch(
-            printerName: printerName,
+            target: PrinterManager.instance.defaultPrinter(),
+            printerName: { PrinterManager.instance.name(printer: $0) },
             messageKey: messageKey,
             noPrinterError: NSLocalizedString("No printer", comment: ""),
             sendViaWatchConnectivity: sendViaWatchConnectivity,
-            sendViaDirectHTTP: {
-                guard let restClient = self.octoPrintRESTClient, restClient.isConfigured() else {
+            sendViaDirectHTTP: { targetPrinter in
+                // Build a dedicated REST client from the printer captured when the command started
+                // so a mid-flight printer switch cannot redirect fallback to a different printer.
+                let restClient = self.makeRESTClient(for: targetPrinter)
+                guard restClient.isConfigured() else {
                     return false
                 }
                 directHTTP(restClient, restCallback)
@@ -181,6 +184,19 @@ class OctoPrintClient {
             },
             callback: callback
         )
+    }
+
+    private func makeRESTClient(for printer: [String: Any]) -> OctoPrintRESTClient {
+        let restClient = OctoPrintRESTClient()
+        restClient.connectToServer(
+            serverURL: PrinterManager.instance.hostname(printer: printer),
+            apiKey: PrinterManager.instance.apiKey(printer: printer),
+            username: PrinterManager.instance.username(printer: printer),
+            password: PrinterManager.instance.password(printer: printer),
+            headers: PrinterManager.instance.headers(printer: printer),
+            preemptive: PrinterManager.instance.preemptive(printer: printer)
+        )
+        return restClient
     }
     
     // MARK: - Camera operations

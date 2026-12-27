@@ -1,28 +1,31 @@
 import Foundation
 
 /// Dispatches Watch job commands (`pause_job`, `resume_job`, `cancel_job`) via WatchConnectivity
-/// with direct-HTTP fallback, guaranteeing `callback` is always invoked even when no default
-/// printer or configured direct REST client is available.
+/// with direct-HTTP fallback, capturing the target printer snapshot at command start so a
+/// mid-flight default-printer switch can never redirect fallback to a different printer, and
+/// guaranteeing `callback` is always invoked even when no printer or REST client is available.
 enum WatchJobCommandDispatcher {
-    static func dispatch(
-        printerName: String?,
+    static func dispatch<Target>(
+        target: Target?,
+        printerName: (Target) -> String,
         messageKey: String,
         noPrinterError: String,
         sendViaWatchConnectivity: ((_ message: [String: Any], _ replyHandler: @escaping ([String: Any]) -> Void, _ errorHandler: @escaping (Error) -> Void) -> Void)?,
-        sendViaDirectHTTP: @escaping () -> Bool,
+        sendViaDirectHTTP: @escaping (Target) -> Bool,
         callback: @escaping (Bool, String?) -> Void
     ) {
-        guard let printerName else {
+        guard let target else {
             callback(false, noPrinterError)
             return
         }
+        let targetName = printerName(target)
         let runDirectHTTPFallback = {
-            if !sendViaDirectHTTP() {
+            if !sendViaDirectHTTP(target) {
                 callback(false, noPrinterError)
             }
         }
         if let sendViaWatchConnectivity {
-            sendViaWatchConnectivity([messageKey: printerName], { reply in
+            sendViaWatchConnectivity([messageKey: targetName], { reply in
                 if let error = reply["error"] as? String {
                     callback(false, error)
                 } else {
