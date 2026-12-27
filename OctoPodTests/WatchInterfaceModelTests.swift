@@ -864,6 +864,130 @@ final class WatchInterfaceModelTests: XCTestCase {
         XCTAssertEqual(outcomes, [.timedOut])
     }
 
+    func testWatchJobCommandDispatcherAlwaysInvokesCallbackWhenPrinterOrDirectClientUnavailable() {
+        let commands = ["pause_job", "resume_job", "cancel_job"]
+
+        for key in commands {
+            // Missing default printer -> invokes callback(false, "No printer") without touching WC or HTTP
+            var missingPrinterResult: (Bool, String?)?
+            var wcCalled = false
+            var httpCalled = false
+            WatchJobCommandDispatcher.dispatch(
+                printerName: nil,
+                messageKey: key,
+                noPrinterError: "No printer",
+                sendViaWatchConnectivity: { _, _, _ in wcCalled = true },
+                sendViaDirectHTTP: {
+                    httpCalled = true
+                    return true
+                },
+                callback: { requested, error in
+                    missingPrinterResult = (requested, error)
+                }
+            )
+            XCTAssertEqual(missingPrinterResult?.0, false)
+            XCTAssertEqual(missingPrinterResult?.1, "No printer")
+            XCTAssertFalse(wcCalled)
+            XCTAssertFalse(httpCalled)
+
+            // WatchConnectivity unavailable + direct HTTP client unavailable -> invokes callback(false, "No printer")
+            var noWCResult: (Bool, String?)?
+            WatchJobCommandDispatcher.dispatch(
+                printerName: "MK4",
+                messageKey: key,
+                noPrinterError: "No printer",
+                sendViaWatchConnectivity: nil,
+                sendViaDirectHTTP: { false },
+                callback: { requested, error in
+                    noWCResult = (requested, error)
+                }
+            )
+            XCTAssertEqual(noWCResult?.0, false)
+            XCTAssertEqual(noWCResult?.1, "No printer")
+
+            // WatchConnectivity sendMessage fails + direct HTTP client unavailable -> invokes callback(false, "No printer")
+            var failedWCResult: (Bool, String?)?
+            var sentPayload: [String: Any]?
+            WatchJobCommandDispatcher.dispatch(
+                printerName: "MK4",
+                messageKey: key,
+                noPrinterError: "No printer",
+                sendViaWatchConnectivity: { message, _, onError in
+                    sentPayload = message
+                    onError(NSError(domain: "WCSession", code: 7007, userInfo: nil))
+                },
+                sendViaDirectHTTP: { false },
+                callback: { requested, error in
+                    failedWCResult = (requested, error)
+                }
+            )
+            XCTAssertEqual(sentPayload?[key] as? String, "MK4")
+            XCTAssertEqual(failedWCResult?.0, false)
+            XCTAssertEqual(failedWCResult?.1, "No printer")
+        }
+
+        // WatchConnectivity sendMessage fails + direct HTTP client IS configured -> falls back to HTTP
+        var fallbackUsed = false
+        WatchJobCommandDispatcher.dispatch(
+            printerName: "MK4",
+            messageKey: "pause_job",
+            noPrinterError: "No printer",
+            sendViaWatchConnectivity: { _, _, onError in
+                onError(NSError(domain: "WCSession", code: 7007, userInfo: nil))
+            },
+            sendViaDirectHTTP: {
+                fallbackUsed = true
+                return true
+            },
+            callback: { _, _ in
+                XCTFail("Dispatcher should let configured direct HTTP client invoke callback")
+            }
+        )
+        XCTAssertTrue(fallbackUsed)
+
+        // WatchConnectivity replies with explicit error -> reports error without direct HTTP fallback
+        var wcErrorResult: (Bool, String?)?
+        var httpCalledOnWCError = false
+        WatchJobCommandDispatcher.dispatch(
+            printerName: "MK4",
+            messageKey: "cancel_job",
+            noPrinterError: "No printer",
+            sendViaWatchConnectivity: { _, replyHandler, _ in
+                replyHandler(["error": "Ambiguous printer"])
+            },
+            sendViaDirectHTTP: {
+                httpCalledOnWCError = true
+                return true
+            },
+            callback: { requested, error in
+                wcErrorResult = (requested, error)
+            }
+        )
+        XCTAssertEqual(wcErrorResult?.0, false)
+        XCTAssertEqual(wcErrorResult?.1, "Ambiguous printer")
+        XCTAssertFalse(httpCalledOnWCError)
+
+        // WatchConnectivity succeeds -> reports success
+        var wcSuccessResult: (Bool, String?)?
+        WatchJobCommandDispatcher.dispatch(
+            printerName: "MK4",
+            messageKey: "resume_job",
+            noPrinterError: "No printer",
+            sendViaWatchConnectivity: { _, replyHandler, _ in
+                replyHandler(["": ""])
+            },
+            sendViaDirectHTTP: {
+                XCTFail("Direct HTTP should not run after WC success")
+                return false
+            },
+            callback: { requested, error in
+                wcSuccessResult = (requested, error)
+            }
+        )
+        XCTAssertEqual(wcSuccessResult?.0, true)
+        XCTAssertNil(wcSuccessResult?.1)
+    }
+
     private func printer(name: String, position: Int16?, isDefault: Bool) -> [String: Any] {
         var printer: [String: Any] = ["name": name, "isDefault": isDefault]
         if let position = position {

@@ -121,90 +121,66 @@ class OctoPrintClient {
     }
 
     func pauseCurrentJob(callback: @escaping (Bool, String?) -> Void) {
-        let restCallback = { (requested: Bool, error: Error?, response: HTTPURLResponse) in
-            if let error = error {
-                callback(false, error.localizedDescription)
-            } else {
-                callback(true, nil)
-            }
-        }
-        if let printer = PrinterManager.instance.defaultPrinter() {
-            if let session = sessionToiOS() {
-                session.sendMessage(["pause_job" : PrinterManager.instance.name(printer: printer)], replyHandler: { (reply: [String : Any]) in
-                    if let error = reply["error"] as? String {
-                        callback(false, error)
-                    } else {
-                        callback(true, nil)
-                    }
-                }) { (error: Error) in
-                    NSLog("Error asking 'pause_job' with Watch Connectivity Framework. Error: \(error)")
-                    // Try making HTTP request instead of using Watch Connectivity Framework that uses the iOS app
-                    self.octoPrintRESTClient?.pauseCurrentJob(callback: restCallback)
-                }
-            } else {
-                NSLog("Using fallback for 'pause_job' since Watch Connectivity Framework is not available.")
-                // Try making HTTP request instead of using Watch Connectivity Framework that uses the iOS app
-                octoPrintRESTClient?.pauseCurrentJob(callback: restCallback)
-            }
-        }
+        sendJobCommand(
+            messageKey: "pause_job",
+            directHTTP: { $0.pauseCurrentJob(callback: $1) },
+            callback: callback
+        )
     }
-    
+
     func resumeCurrentJob(callback: @escaping (Bool, String?) -> Void) {
-        let restCallback = { (requested: Bool, error: Error?, response: HTTPURLResponse) in
-            if let error = error {
-                callback(false, error.localizedDescription)
-            } else {
-                callback(true, nil)
-            }
-        }
-        if let printer = PrinterManager.instance.defaultPrinter() {
-            if let session = sessionToiOS() {
-                session.sendMessage(["resume_job" : PrinterManager.instance.name(printer: printer)], replyHandler: { (reply: [String : Any]) in
-                    if let error = reply["error"] as? String {
-                        callback(false, error)
-                    } else {
-                        callback(true, nil)
-                    }
-                }) { (error: Error) in
-                    NSLog("Error asking 'resume_job' with Watch Connectivity Framework. Error: \(error)")
-                    // Try making HTTP request instead of using Watch Connectivity Framework that uses the iOS app
-                    self.octoPrintRESTClient?.resumeCurrentJob(callback: restCallback)
-                }
-            } else {
-                NSLog("Using fallback for 'resume_job' since Watch Connectivity Framework is not available.")
-                // Try making HTTP request instead of using Watch Connectivity Framework that uses the iOS app
-                octoPrintRESTClient?.resumeCurrentJob(callback: restCallback)
-            }
-        }
+        sendJobCommand(
+            messageKey: "resume_job",
+            directHTTP: { $0.resumeCurrentJob(callback: $1) },
+            callback: callback
+        )
     }
-    
+
     func cancelCurrentJob(callback: @escaping (Bool, String?) -> Void) {
-        let restCallback = { (requested: Bool, error: Error?, response: HTTPURLResponse) in
+        sendJobCommand(
+            messageKey: "cancel_job",
+            directHTTP: { $0.cancelCurrentJob(callback: $1) },
+            callback: callback
+        )
+    }
+
+    private func sendJobCommand(
+        messageKey: String,
+        directHTTP: @escaping (OctoPrintRESTClient, @escaping (Bool, Error?, HTTPURLResponse) -> Void) -> Void,
+        callback: @escaping (Bool, String?) -> Void
+    ) {
+        let restCallback: (Bool, Error?, HTTPURLResponse) -> Void = { requested, error, response in
             if let error = error {
                 callback(false, error.localizedDescription)
-            } else {
+            } else if requested {
                 callback(true, nil)
-            }
-        }
-        if let printer = PrinterManager.instance.defaultPrinter() {
-            if let session = sessionToiOS() {
-                session.sendMessage(["cancel_job" : PrinterManager.instance.name(printer: printer)], replyHandler: { (reply: [String : Any]) in
-                    if let error = reply["error"] as? String {
-                        callback(false, error)
-                    } else {
-                        callback(true, nil)
-                    }
-                }) { (error: Error) in
-                    NSLog("Error asking 'cancel_job' with Watch Connectivity Framework. Error: \(error)")
-                    // Try making HTTP request instead of using Watch Connectivity Framework that uses the iOS app
-                    self.octoPrintRESTClient?.cancelCurrentJob(callback: restCallback)
-                }
             } else {
-                NSLog("Using fallback for 'cancel_job' since Watch Connectivity Framework is not available.")
-                // Try making HTTP request instead of using Watch Connectivity Framework that uses the iOS app
-                octoPrintRESTClient?.cancelCurrentJob(callback: restCallback)
+                callback(false, "HTTP \(response.statusCode)")
             }
         }
+        let printerName = PrinterManager.instance.defaultPrinter().map { PrinterManager.instance.name(printer: $0) }
+        let sendViaWatchConnectivity: (([String: Any], @escaping ([String: Any]) -> Void, @escaping (Error) -> Void) -> Void)?
+        if let session = sessionToiOS() {
+            sendViaWatchConnectivity = { message, replyHandler, errorHandler in
+                session.sendMessage(message, replyHandler: replyHandler, errorHandler: errorHandler)
+            }
+        } else {
+            sendViaWatchConnectivity = nil
+        }
+        WatchJobCommandDispatcher.dispatch(
+            printerName: printerName,
+            messageKey: messageKey,
+            noPrinterError: NSLocalizedString("No printer", comment: ""),
+            sendViaWatchConnectivity: sendViaWatchConnectivity,
+            sendViaDirectHTTP: {
+                guard let restClient = self.octoPrintRESTClient, restClient.isConfigured() else {
+                    return false
+                }
+                directHTTP(restClient, restCallback)
+                return true
+            },
+            callback: callback
+        )
     }
     
     // MARK: - Camera operations
