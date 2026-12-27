@@ -725,6 +725,145 @@ final class WatchInterfaceModelTests: XCTestCase {
         XCTAssertEqual(freshReq.minutes, 60)
     }
 
+    func testConnectivityTaskDrainWaitsForActivationAndPendingContentThenDrainsAllWaiters() {
+        var drain = WatchConnectivityTaskDrain()
+        var completedTasks: [String] = []
+
+        // Cold launch: session is still activating -> task waits
+        let result1 = drain.enqueue(status: .activating) {
+            completedTasks.append("task-1")
+        }
+        guard case .queued = result1 else {
+            return XCTFail("Expected task-1 to be queued while activating")
+        }
+        XCTAssertEqual(drain.pendingCount, 1)
+        XCTAssertEqual(completedTasks, [])
+
+        // Session activates with pending transfers -> still waits; second task joins queue
+        XCTAssertTrue(drain.update(status: .activated(hasContentPending: true)).isEmpty)
+        let result2 = drain.enqueue(status: .activated(hasContentPending: true)) {
+            completedTasks.append("task-2")
+        }
+        guard case .queued = result2 else {
+            return XCTFail("Expected task-2 to be queued while content is pending")
+        }
+        XCTAssertEqual(drain.pendingCount, 2)
+        XCTAssertEqual(completedTasks, [])
+
+        // Pending transfers finish -> both callbacks are returned and run once after mutation ends
+        let drainedCallbacks = drain.update(status: .activated(hasContentPending: false))
+        XCTAssertEqual(drainedCallbacks.count, 2)
+        XCTAssertEqual(drain.pendingCount, 0)
+        for callback in drainedCallbacks {
+            callback()
+        }
+        XCTAssertEqual(completedTasks, ["task-1", "task-2"])
+        // Repeated notification is a no-op
+        XCTAssertTrue(drain.update(status: .activated(hasContentPending: false)).isEmpty)
+        XCTAssertEqual(completedTasks, ["task-1", "task-2"])
+
+        // Already activated with no pending content -> signals immediate completion without mutating callback
+        let immediateResult = drain.enqueue(status: .activated(hasContentPending: false)) {
+            completedTasks.append("task-3")
+        }
+        XCTAssertEqual(immediateResult, .completeNow)
+        XCTAssertEqual(completedTasks, ["task-1", "task-2"])
+    }
+
+    func testConnectivityTaskDrainCompletesOnFailureUnsupportedAndAllowsReEntrantCancelOnDrain() {
+        // Activation failure drains queued tasks immediately instead of hanging until deadline
+        var failureDrain = WatchConnectivityTaskDrain()
+        var completed = 0
+        guard case .queued = failureDrain.enqueue(status: .activating, complete: { completed += 1 }) else {
+            return XCTFail("Expected task to queue while activating")
+        }
+        let failureCallbacks = failureDrain.update(status: .activationFailed)
+        XCTAssertEqual(failureCallbacks.count, 1)
+        failureCallbacks.forEach { $0() }
+        XCTAssertEqual(completed, 1)
+        XCTAssertEqual(failureDrain.pendingCount, 0)
+
+        // Unsupported device signals immediate completion
+        var unsupportedDrain = WatchConnectivityTaskDrain()
+        XCTAssertEqual(unsupportedDrain.enqueue(status: .unsupported, complete: {}), .completeNow)
+
+        // Regression: a queued task that drains normally and runs its cancellation closure
+        // (calling drain.remove on the owning class property) must NOT trigger Swift's
+        // simultaneous-access exclusivity crash.
+        final class DrainHolder {
+            var drain = WatchConnectivityTaskDrain()
+        }
+        let holder = DrainHolder()
+        let normalDrainExpectation = expectation(description: "Queued connectivity task drains and runs cancelWait cleanly")
+        var drainedOutcomes: [WatchBackgroundRefreshOutcome] = []
+        var cancelWait: (() -> Void)?
+
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 5.0,
+            installExpirationHandler: { _ in },
+            clearExpirationHandler: {},
+            startRefresh: { _, done in
+                var waiterID: UInt64?
+                switch holder.drain.enqueue(status: .activated(hasContentPending: true), complete: done) {
+                case .completeNow:
+                    done()
+                case .queued(let id):
+                    waiterID = id
+                }
+                cancelWait = {
+                    if let id = waiterID {
+                        waiterID = nil
+                        holder.drain.remove(id: id)
+                    }
+                }
+            },
+            onComplete: { outcome in
+                cancelWait?()
+                cancelWait = nil
+                drainedOutcomes.append(outcome)
+                normalDrainExpectation.fulfill()
+            }
+        )
+        let normalCallbacks = holder.drain.update(status: .activated(hasContentPending: false))
+        XCTAssertEqual(normalCallbacks.count, 1)
+        normalCallbacks.forEach { $0() }
+        wait(for: [normalDrainExpectation], timeout: 1.0)
+        XCTAssertEqual(drainedOutcomes, [.refreshed])
+        XCTAssertEqual(holder.drain.pendingCount, 0)
+
+        // Expiration/deadline via WatchBackgroundRefreshCoordinator removes the waiter and completes once
+        let timeoutHolder = DrainHolder()
+        let timeoutExpectation = expectation(description: "Stalled connectivity task times out cleanly")
+        var outcomes: [WatchBackgroundRefreshOutcome] = []
+        var timeoutWaiterID: UInt64?
+
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 0.1,
+            installExpirationHandler: { _ in },
+            clearExpirationHandler: {},
+            startRefresh: { _, done in
+                if case .queued(let id) = timeoutHolder.drain.enqueue(status: .activated(hasContentPending: true), complete: done) {
+                    timeoutWaiterID = id
+                }
+            },
+            onComplete: { outcome in
+                if let id = timeoutWaiterID {
+                    timeoutHolder.drain.remove(id: id)
+                    timeoutWaiterID = nil
+                }
+                outcomes.append(outcome)
+                timeoutExpectation.fulfill()
+            }
+        )
+
+        wait(for: [timeoutExpectation], timeout: 1.0)
+        XCTAssertEqual(outcomes, [.timedOut])
+        XCTAssertEqual(timeoutHolder.drain.pendingCount, 0)
+        // Late drain after timeout does not double-complete
+        XCTAssertTrue(timeoutHolder.drain.update(status: .activated(hasContentPending: false)).isEmpty)
+        XCTAssertEqual(outcomes, [.timedOut])
+    }
+
     private func printer(name: String, position: Int16?, isDefault: Bool) -> [String: Any] {
         var printer: [String: Any] = ["name": name, "isDefault": isDefault]
         if let position = position {

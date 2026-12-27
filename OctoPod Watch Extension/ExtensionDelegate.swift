@@ -67,8 +67,30 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
                 // Snapshot tasks have a unique completion call, make sure to set your expiration date
                 snapshotTask.setTaskCompleted(restoredDefaultState: true, estimatedSnapshotExpiration: Date.distantFuture, userInfo: nil)
             case let connectivityTask as WKWatchConnectivityRefreshBackgroundTask:
-                // Be sure to complete the connectivity task once you’re done.
-                connectivityTask.setTaskCompletedWithSnapshot(false)
+                var cancelWait: (() -> Void)?
+                WatchBackgroundRefreshCoordinator.run(
+                    installExpirationHandler: { handler in
+                        connectivityTask.expirationHandler = handler
+                    },
+                    clearExpirationHandler: {
+                        connectivityTask.expirationHandler = nil
+                    },
+                    startRefresh: { isActive, done in
+                        cancelWait = WatchSessionManager.instance.waitForPendingBackgroundTransfers(
+                            isActive: isActive,
+                            completion: done
+                        )
+                    },
+                    onComplete: { outcome in
+                        cancelWait?()
+                        cancelWait = nil
+                        if outcome != .refreshed {
+                            NSLog("WatchConnectivity background task completed early (\(outcome))")
+                        }
+                        // Be sure to complete the connectivity task once you’re done.
+                        connectivityTask.setTaskCompletedWithSnapshot(false)
+                    }
+                )
             case let urlSessionTask as WKURLSessionRefreshBackgroundTask:
                 // Be sure to complete the URL session task once you’re done.
                 urlSessionTask.setTaskCompletedWithSnapshot(false)
