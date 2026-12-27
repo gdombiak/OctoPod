@@ -53,39 +53,52 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
     /// data.
     /// Push will be done only if Apple Watch has a complication installed. It will first be attempted via #transferCurrentComplicationUserInfo
     /// if there is still budget. If not the same information will be sent via updateApplicationContext as a fallback mechanism
-    func updateComplications(printerName: String, printerState: String, completion: Double?, useBudget: Bool) {
-        if let session = getSession(), session.activationState == .activated {
+    func updateComplications(
+        printerName: String,
+        printerState: String,
+        completion: Double?,
+        useBudget: Bool,
+        isBackground: Bool = false,
+        done: (() -> Void)? = nil
+    ) {
+        guard let session = getSession(), session.activationState == .activated else {
+            done?()
+            return
+        }
+        guard session.isComplicationEnabled else {
+            NSLog("Complication not installed on Apple Watch")
+            done?()
+            return
+        }
+        buildComplicationPayload(printerName: printerName, printerState: printerState, completion: completion, isBackground: isBackground) { complicationRequest in
+            defer {
+                done?()
+            }
             guard session.isComplicationEnabled else {
                 NSLog("Complication not installed on Apple Watch")
                 return
             }
-            buildComplicationPayload(printerName: printerName, printerState: printerState, completion: completion) { complicationRequest in
-                guard session.isComplicationEnabled else {
-                    NSLog("Complication not installed on Apple Watch")
-                    return
+            if useBudget && session.remainingComplicationUserInfoTransfers > 0 {
+                // We can update complications using high priority #transferCurrentComplicationUserInfo
+                session.transferCurrentComplicationUserInfo(complicationRequest)
+                // Remember last time we requested to update complication
+                self.lastPushComplicationUpdate = Date()
+                self.lastPushedCompletion = completion
+            } else {
+                if useBudget {
+                    NSLog("Out of budget so updating complications via #updateApplicationContext")
+                } else {
+                    NSLog("Requested to send complication update as low priority to not consume budget")
                 }
-                if useBudget && session.remainingComplicationUserInfoTransfers > 0 {
-                    // We can update complications using high priority #transferCurrentComplicationUserInfo
-                    session.transferCurrentComplicationUserInfo(complicationRequest)
+                // We are out of budget so attempt updating complications this other way
+                do {
+                    try session.updateApplicationContext(complicationRequest)
                     // Remember last time we requested to update complication
                     self.lastPushComplicationUpdate = Date()
                     self.lastPushedCompletion = completion
-                } else {
-                    if useBudget {
-                        NSLog("Out of budget so updating complications via #updateApplicationContext")
-                    } else {
-                        NSLog("Requested to send complication update as low priority to not consume budget")
-                    }
-                    // We are out of budget so attempt updating complications this other way
-                    do {
-                        try session.updateApplicationContext(complicationRequest)
-                        // Remember last time we requested to update complication
-                        self.lastPushComplicationUpdate = Date()
-                        self.lastPushedCompletion = completion
-                    }
-                    catch {
-                        NSLog("Failed to request WatchOS app to update context \(complicationRequest). Error: \(error)")
-                    }
+                }
+                catch {
+                    NSLog("Failed to request WatchOS app to update context \(complicationRequest). Error: \(error)")
                 }
             }
         }
@@ -93,17 +106,23 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
 
     /// Builds the Watch complication payload for `printerName`, fetching Palette 2 ping history
     /// on a dedicated REST client when the plugin is installed so background disconnects on the
-    /// shared iPhone client cannot drop the push.
+    /// shared iPhone client cannot drop the push. When `isBackground` is true, bounds HTTP
+    /// timeouts and disables `waitsForConnectivity` so iOS background execution finishes cleanly.
     internal func buildComplicationPayload(
         printerName: String,
         printerState: String,
         completion: Double?,
+        isBackground: Bool = false,
         ready: @escaping ([String : Any]) -> Void
     ) {
         var info = ["printer": printerName, "state": printerState, "completion": completion ?? 0.0] as [String : Any]
-        guard let lookup = makeDedicatedRESTClient(printerName: printerName), lookup.palette2PluginInstalled else {
+        guard let lookup = makeDedicatedRESTClient(printerName: printerName, isBackground: isBackground), lookup.palette2PluginInstalled else {
             ready(["complications": info])
             return
+        }
+        if isBackground {
+            lookup.restClient.timeoutIntervalForRequest = 3
+            lookup.restClient.timeoutIntervalForResource = 5
         }
         // Gather Palette 2 ping stats using the dedicated client
         lookup.restClient.palette2PingHistory(plugin: Plugins.PALETTE_2) { (lastPing: (number: String, percent: String, variance: String)?, pingStats: (max: String, average: String, min: String)?, error: Error?, response: HTTPURLResponse) in
@@ -120,13 +139,21 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
     /// Printer is printing and made more progress so check if it is time to request complications to be updated. There is a daily budget on
     /// the Apple Watch for updating complications so we need to be carefull frequency for updating things. Not updating enough is also bad
     /// since users will find complications useless
-    func optionalUpdateComplications(printerName: String, printerState: String, completion: Double, forceUpdate: Bool) {
+    func optionalUpdateComplications(
+        printerName: String,
+        printerState: String,
+        completion: Double,
+        forceUpdate: Bool,
+        isBackground: Bool = false,
+        done: (() -> Void)? = nil
+    ) {
         if let session = getSession(), session.activationState == .activated, session.isComplicationEnabled {
             if forceUpdate {
                 // Check if progress is bigger by 10%
                 if completion - (lastPushedCompletion ?? 0) > 10 {
                     // Request to update complications and use #transferCurrentComplicationUserInfo budget
-                    updateComplications(printerName: printerName, printerState: printerState, completion: completion, useBudget: true)
+                    updateComplications(printerName: printerName, printerState: printerState, completion: completion, useBudget: true, isBackground: isBackground, done: done)
+                    return
                 }
             } else {
                 if let lastPushedDate = lastPushComplicationUpdate, let lastPushedCompletion = lastPushedCompletion {
@@ -135,7 +162,8 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
                     if (completion - lastPushedCompletion > 10 && elapsedSeconds >= 600) || completion < lastPushedCompletion {
                         // Request to update complications but without consuming #transferCurrentComplicationUserInfo budget
                         // since frequency of this type of updates could be high
-                        updateComplications(printerName: printerName, printerState: printerState, completion: completion, useBudget: false)
+                        updateComplications(printerName: printerName, printerState: printerState, completion: completion, useBudget: false, isBackground: isBackground, done: done)
+                        return
                     }
                 } else {
                     // No complication update has been sent yet (that we tracked) so start counting from this point
@@ -144,6 +172,7 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
                 }
             }
         }
+        done?()
     }
     
     /// Tell the Apple Watch to use the specified content type when rendering complications. Dependeing on

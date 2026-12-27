@@ -321,6 +321,224 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         XCTAssertTrue(plainServer.requests.isEmpty)
     }
 
+    func testBackgroundRefresherWaitsForAsyncPalette2ComplicationPushBeforeCompleting() throws {
+        final class CapturingWatchSessionManager: WatchSessionManager {
+            var capturedPayloads: [[String: Any]] = []
+
+            override func updateComplications(
+                printerName: String,
+                printerState: String,
+                completion: Double?,
+                useBudget: Bool,
+                isBackground: Bool = false,
+                done: (() -> Void)? = nil
+            ) {
+                buildComplicationPayload(
+                    printerName: printerName,
+                    printerState: printerState,
+                    completion: completion,
+                    isBackground: isBackground
+                ) { payload in
+                    self.capturedPayloads.append(payload)
+                    done?()
+                }
+            }
+        }
+
+        let server = try LoopbackHTTPServer()
+        let palette2Entered = expectation(description: "Palette 2 request reached server")
+        let palette2Gate = DispatchSemaphore(value: 0)
+        defer {
+            palette2Gate.signal()
+            server.stop()
+        }
+        server.reply = { _, target, _ in
+            if target == "/api/plugin/palette2" {
+                palette2Entered.fulfill()
+                _ = palette2Gate.wait(timeout: .now() + 3)
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: "{\"data\":[{\"number\":1,\"percent\":99.2},{\"number\":2,\"percent\":99.7}]}"
+                )
+            }
+            return LoopbackHTTPResponse(status: 404, body: "")
+        }
+
+        let id = try insertPrinter(defaultPrinter: true, hostname: "http://127.0.0.1:\(server.port)")
+        let context = persistentContainer.viewContext
+        let printer = try XCTUnwrap(context.existingObject(with: id) as? Printer)
+        printer.name = "Workshop"
+        printer.apiKey = "fixture"
+        printer.palette2Installed = true
+        printer.octopodPluginInstalled = true
+        try context.save()
+        let printerURI = printer.objectID.uriRepresentation().absoluteString
+
+        let client = OctoPrintClient(printerManager: printerManager, appConfiguration: AppConfiguration())
+        let watchManager = CapturingWatchSessionManager(
+            printerManager: printerManager,
+            cloudKitPrinterManager: CloudKitPrinterManager(printerManager: printerManager),
+            octoprintClient: client
+        )
+        let refresher = BackgroundRefresher(
+            octoPrintClient: client,
+            printerManager: printerManager,
+            watchSessionManager: watchManager
+        )
+
+        let refreshCompleted = expectation(description: "BackgroundRefresher completionHandler invoked")
+        var fetchResult: UIBackgroundFetchResult?
+        var payloadCountAtCompletion = 0
+
+        refresher.refresh(
+            printerID: printerURI,
+            printerState: "Printing",
+            progressCompletion: 30.0,
+            mediaURL: nil,
+            test: false,
+            forceComplicationUpdate: true
+        ) { result in
+            payloadCountAtCompletion = watchManager.capturedPayloads.count
+            fetchResult = result
+            refreshCompleted.fulfill()
+        }
+
+        // Palette 2 request is in flight -> BackgroundRefresher must NOT have completed yet
+        wait(for: [palette2Entered], timeout: 2)
+        XCTAssertNil(fetchResult)
+        XCTAssertEqual(watchManager.capturedPayloads.count, 0)
+
+        // Release Palette 2 response -> payload is captured BEFORE completionHandler(.newData) runs
+        palette2Gate.signal()
+        wait(for: [refreshCompleted], timeout: 3)
+        XCTAssertEqual(fetchResult, .newData)
+        XCTAssertEqual(payloadCountAtCompletion, 1)
+        let info = try XCTUnwrap(watchManager.capturedPayloads.first?["complications"] as? [String: Any])
+        XCTAssertEqual(info["palette2LastPing"] as? String, "99.70%")
+    }
+
+    func testBackgroundComplicationPayloadStalledPalette2TimesOutFastAndStillDeliversBaseStatus() throws {
+        let stallGate = DispatchSemaphore(value: 0)
+        let server = try LoopbackHTTPServer()
+        defer {
+            stallGate.signal()
+            server.stop()
+        }
+        server.reply = { _, _, _ in
+            _ = stallGate.wait(timeout: .now() + 12)
+            return nil
+        }
+        try addPrinter(named: "StalledPalette", on: server, isDefault: true, palette2Installed: true)
+        let manager = makeWatchSessionManager()
+
+        let ready = expectation(description: "Stalled background Palette 2 fetch times out fast")
+        var payload: [String: Any] = [:]
+        let startedAt = Date()
+        manager.buildComplicationPayload(
+            printerName: "StalledPalette",
+            printerState: "Printing",
+            completion: 75.0,
+            isBackground: true
+        ) { result in
+            payload = result
+            ready.fulfill()
+        }
+
+        wait(for: [ready], timeout: 7)
+        XCTAssertLessThan(Date().timeIntervalSince(startedAt), 7.0)
+        let info = try XCTUnwrap(payload["complications"] as? [String: Any])
+        XCTAssertEqual(info["printer"] as? String, "StalledPalette")
+        XCTAssertEqual(info["state"] as? String, "Printing")
+        XCTAssertEqual(info["completion"] as? Double, 75.0)
+        XCTAssertNil(info["palette2LastPing"])
+    }
+
+    func testForegroundRemoteNotificationKeepsForegroundPalette2Timeout() throws {
+        XCTAssertFalse(BackgroundRefresher.isBackgroundExecution(applicationState: .active))
+        XCTAssertFalse(BackgroundRefresher.isBackgroundExecution(applicationState: .inactive))
+        XCTAssertTrue(BackgroundRefresher.isBackgroundExecution(applicationState: .background))
+
+        final class CapturingWatchSessionManager: WatchSessionManager {
+            var capturedPayloads: [[String: Any]] = []
+
+            override func updateComplications(
+                printerName: String,
+                printerState: String,
+                completion: Double?,
+                useBudget: Bool,
+                isBackground: Bool = false,
+                done: (() -> Void)? = nil
+            ) {
+                buildComplicationPayload(
+                    printerName: printerName,
+                    printerState: printerState,
+                    completion: completion,
+                    isBackground: isBackground
+                ) { payload in
+                    self.capturedPayloads.append(payload)
+                    done?()
+                }
+            }
+        }
+
+        let server = try LoopbackHTTPServer()
+        defer { server.stop() }
+        // 3.5s delay exceeds the 3s background request timeout, so this only succeeds
+        // when foreground notifications preserve foreground HTTP timeouts.
+        server.reply = { _, target, _ in
+            if target == "/api/plugin/palette2" {
+                Thread.sleep(forTimeInterval: 3.5)
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: "{\"data\":[{\"number\":1,\"percent\":98.5},{\"number\":2,\"percent\":99.0}]}"
+                )
+            }
+            return LoopbackHTTPResponse(status: 404, body: "")
+        }
+
+        let id = try insertPrinter(defaultPrinter: true, hostname: "http://127.0.0.1:\(server.port)")
+        let context = persistentContainer.viewContext
+        let printer = try XCTUnwrap(context.existingObject(with: id) as? Printer)
+        printer.name = "ForegroundPalette"
+        printer.apiKey = "fixture"
+        printer.palette2Installed = true
+        printer.octopodPluginInstalled = true
+        try context.save()
+        let printerURI = printer.objectID.uriRepresentation().absoluteString
+
+        let client = OctoPrintClient(printerManager: printerManager, appConfiguration: AppConfiguration())
+        let watchManager = CapturingWatchSessionManager(
+            printerManager: printerManager,
+            cloudKitPrinterManager: CloudKitPrinterManager(printerManager: printerManager),
+            octoprintClient: client
+        )
+        let refresher = BackgroundRefresher(
+            octoPrintClient: client,
+            printerManager: printerManager,
+            watchSessionManager: watchManager
+        )
+
+        let completed = expectation(description: "Foreground remote notification preserves Palette 2 stats")
+        var fetchResult: UIBackgroundFetchResult?
+        refresher.refresh(
+            printerID: printerURI,
+            printerState: "Printing",
+            progressCompletion: 45.0,
+            mediaURL: nil,
+            test: false,
+            forceComplicationUpdate: true,
+            isBackground: false
+        ) { result in
+            fetchResult = result
+            completed.fulfill()
+        }
+
+        wait(for: [completed], timeout: 7)
+        XCTAssertEqual(fetchResult, .newData)
+        let info = try XCTUnwrap(watchManager.capturedPayloads.first?["complications"] as? [String: Any])
+        XCTAssertEqual(info["palette2LastPing"] as? String, "99.00%")
+    }
+
     private func makeServer() throws -> LoopbackHTTPServer {
         let server = try LoopbackHTTPServer()
         server.reply = { _, _, _ in LoopbackHTTPResponse(status: 204, body: "") }

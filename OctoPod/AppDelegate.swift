@@ -327,7 +327,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                     let mediaURL = dict["media-url"] as? String
                     let test = dict["test"] as? Bool
                     let forceComplicationUpdate = dict["complication-update"] as? Bool
-                    backgroundRefresher.refresh(printerID: printerID, printerState: printerState, progressCompletion: progressCompletion, mediaURL: mediaURL, test: test, forceComplicationUpdate: forceComplicationUpdate, completionHandler: completionHandler)
+                    let isBackground = BackgroundRefresher.isBackgroundExecution(applicationState: application.applicationState)
+                    backgroundRefresher.refresh(printerID: printerID, printerState: printerState, progressCompletion: progressCompletion, mediaURL: mediaURL, test: test, forceComplicationUpdate: forceComplicationUpdate, isBackground: isBackground, completionHandler: completionHandler)
                 } else if let bedEvent = dict["bed-event"] as? String {
                     // This is a bed event notification
                     let bedTemperature = dict["bed-temperature"] as! Double

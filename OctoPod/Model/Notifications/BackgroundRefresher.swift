@@ -27,6 +27,12 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
         octoprintClient.delegates.append(self)
     }
 
+    /// Only `.background` runs under iOS background suspension limits; `.active` and `.inactive`
+    /// are foreground states and should preserve standard foreground HTTP timeouts.
+    static func isBackgroundExecution(applicationState: UIApplication.State) -> Bool {
+        return applicationState == .background
+    }
+
     /// OctoPod plugin for OctoPrint sent a remote notification to the iOS app about the print job. If this is a test then display a local notification.
     /// If not a test then instruct the Apple Watch app to update its complication. There is a 50 daily limit/budget for updating complications immediatelly
     /// after that we will use a fallback mechanism that will eventually update the complication
@@ -39,14 +45,16 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
     ///     - forceUpdate: True uses #transferCurrentComplicationUserInfo that asks AppleWatch to update complication asap. This depends on budget availability. If no buget then use low priority messaging. Only applies to print completion progress
     ///     - completionHandler: Block of code to execute once refresh has been processed
     ///     - result: UIBackgroundFetchResult indicating if new data was processed
-    func refresh(printerID: String, printerState: String, progressCompletion: Double?, mediaURL: String?, test: Bool?, forceComplicationUpdate: Bool?, completionHandler: @escaping (_ result: UIBackgroundFetchResult) -> Void) {
+    func refresh(printerID: String, printerState: String, progressCompletion: Double?, mediaURL: String?, test: Bool?, forceComplicationUpdate: Bool?, isBackground: Bool = true, completionHandler: @escaping (_ result: UIBackgroundFetchResult) -> Void) {
         if let idURL = URL(string: printerID), let printer = printerManager.getPrinterByObjectURL(url: idURL) {
             if test == true {
                 self.checkCompletedJobLocalNotification(printerName: printer.name, state: printerState, mediaURL: mediaURL, completion: 100, test: true)
+                completionHandler(.newData)
             } else {
-                self.pushComplicationUpdate(printerName: printer.name, octopodPluginInstalled: printer.octopodPluginInstalled, state: printerState, mediaURL: mediaURL, completion: progressCompletion, forceUpdate: forceComplicationUpdate)
+                self.pushComplicationUpdate(printerName: printer.name, octopodPluginInstalled: printer.octopodPluginInstalled, state: printerState, mediaURL: mediaURL, completion: progressCompletion, forceUpdate: forceComplicationUpdate, isBackground: isBackground) {
+                    completionHandler(.newData)
+                }
             }
-            completionHandler(.newData)
         } else {
             // Unkown ID of printer
             completionHandler(.noData)
@@ -90,8 +98,9 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
                         if let progress = result["progress"] as? NSDictionary {
                             progressCompletion = progress["completion"] as? Double
                         }
-                        self.pushComplicationUpdate(printerName: printer.name, octopodPluginInstalled: printer.octopodPluginInstalled, state: state, mediaURL: nil, completion: progressCompletion, forceUpdate: false)
-                        completionHandler(.newData)
+                        self.pushComplicationUpdate(printerName: printer.name, octopodPluginInstalled: printer.octopodPluginInstalled, state: state, mediaURL: nil, completion: progressCompletion, forceUpdate: false, isBackground: true) {
+                            completionHandler(.newData)
+                        }
                     } else {
                         completionHandler(.noData)
                     }
@@ -146,7 +155,7 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
     ///     - mediaURL: URL that holds a snapshot of the print
     ///     - completion: % of progress of the print
     ///     - forceUpdate: True uses #transferCurrentComplicationUserInfo that asks AppleWatch to update complication asap. This depends on budget availability. If no buget then use low priority messaging. Only applies to print completion progress
-    fileprivate func pushComplicationUpdate(printerName: String, octopodPluginInstalled: Bool, state: String, mediaURL: String?, completion: Double?, forceUpdate: Bool?) {
+    fileprivate func pushComplicationUpdate(printerName: String, octopodPluginInstalled: Bool, state: String, mediaURL: String?, completion: Double?, forceUpdate: Bool?, isBackground: Bool = false, done: (() -> Void)? = nil) {
         // Normalize state
         var pushState = state
         if state == "Printing from SD" {
@@ -166,6 +175,7 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
                 // Send local notification if OctoPod plugin for OctoPrint is not installed
                 checkCompletedJobLocalNotification(printerName: printerName, state: state, mediaURL: mediaURL, completion: completion, test: false)
             }
+            WidgetCenter.shared.reloadAllTimelines()
             // There is a budget of 50 pushes to the Apple Watch so let's only send relevant events
             // Ignore event with Printing and no completion
             if pushState != "Printing" || completion != nil {
@@ -176,18 +186,21 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
                 }
                 if pushState == "Offline" || pushState == "Operational" || pushState == "Printing" || pushState == "Paused" {
                     // Update complication with received data
-                    self.watchSessionManager.updateComplications(printerName: printerName, printerState: pushState, completion: completion, useBudget: true)
+                    self.watchSessionManager.updateComplications(printerName: printerName, printerState: pushState, completion: completion, useBudget: true, isBackground: isBackground, done: done)
+                    return
                 }
             }
-            WidgetCenter.shared.reloadAllTimelines()
+            done?()
         } else if let completion = completion, pushState == "Printing" {
-            // State is the same (still printing) and completion is not nil
-            // so check if we should send a complication update or not
-            self.watchSessionManager.optionalUpdateComplications(printerName: printerName, printerState: pushState, completion: completion, forceUpdate: forceUpdate ?? false)
             if completion.remainder(dividingBy: 5.0) == 0 {
                 // Refresh widgets when progress is a multiple of 5. This prevents updating widget every time. Helps save battery
                 WidgetCenter.shared.reloadAllTimelines()
             }
+            // State is the same (still printing) and completion is not nil
+            // so check if we should send a complication update or not
+            self.watchSessionManager.optionalUpdateComplications(printerName: printerName, printerState: pushState, completion: completion, forceUpdate: forceUpdate ?? false, isBackground: isBackground, done: done)
+        } else {
+            done?()
         }
     }
     
