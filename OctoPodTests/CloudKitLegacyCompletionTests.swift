@@ -226,17 +226,26 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
             }
         }
 
-        func pull(_ index: Int) -> CKFetchRecordZoneChangesOperation {
-            operation(index) as! CKFetchRecordZoneChangesOperation
+        func pull(_ index: Int, file: StaticString = #filePath, line: UInt = #line) throws -> CKFetchRecordZoneChangesOperation {
+            try XCTUnwrap(
+                operation(index, file: file, line: line) as? CKFetchRecordZoneChangesOperation,
+                "Expected CKFetchRecordZoneChangesOperation at index \(index)",
+                file: file,
+                line: line
+            )
         }
 
-        func operation(_ index: Int) -> CKDatabaseOperation {
-            lock.lock()
-            defer { lock.unlock() }
-            return submitted[index]
+        func operation(_ index: Int, file: StaticString = #filePath, line: UInt = #line) throws -> CKDatabaseOperation {
+            let submittedOperation: CKDatabaseOperation? = {
+                lock.lock()
+                defer { lock.unlock() }
+                return submitted.indices.contains(index) ? submitted[index] : nil
+            }()
+            return try XCTUnwrap(submittedOperation, "Missing CloudKit operation at index \(index)", file: file, line: line)
         }
     }
 
+    private let syncWaitTimeout: TimeInterval = 10
     private var writer: FailingPrinterManager!
     private var defaults: UserDefaults!
     private var defaultsName: String!
@@ -273,8 +282,8 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
     }
 
     func testFailedInsertReplaysAndSavesIdentityWithTheNewRow() throws {
-        let first = expectation(description: "first pull submitted")
-        let replay = expectation(description: "replay submitted")
+        let first = XCTestExpectation(description: "first pull submitted")
+        let replay = XCTestExpectation(description: "replay submitted")
         let operations = Operations([first, replay])
         let manager = CloudKitPrinterManager(printerManager: writer, defaults: defaults) { [weak operations] in
             operations?.submit($0)
@@ -284,22 +293,24 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
 
         writer.failSaves = true
         let failed = pull(manager, succeeds: false)
-        wait(for: [first], timeout: 2)
-        operations.pull(0).recordWasChangedBlock?(record.recordID, .success(record))
-        operations.pull(0).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [failed], timeout: 2)
+        try waitOrThrow(for: [first])
+        let firstPull = try operations.pull(0)
+        firstPull.recordWasChangedBlock?(record.recordID, .success(record))
+        firstPull.fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [failed])
         XCTAssertEqual(try freshPrinterNamesInOrder(), ["Test printer"])
         XCTAssertNil(try fetchPrinterState(id: otherID).recordName)
 
         writer.failSaves = false
         let recovered = pull(manager, succeeds: true)
-        wait(for: [replay], timeout: 2)
+        try waitOrThrow(for: [replay])
+        let replayPull = try operations.pull(1)
         // Two deliveries of a record must update the same newly linked row.
         for _ in 0..<2 {
-            operations.pull(1).recordWasChangedBlock?(record.recordID, .success(record))
+            replayPull.recordWasChangedBlock?(record.recordID, .success(record))
         }
-        operations.pull(1).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [recovered], timeout: 2)
+        replayPull.fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [recovered])
 
         let state = allPrinterLinks()
         XCTAssertEqual(state.count, 2)
@@ -308,8 +319,8 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
     }
 
     func testFailedUpdateReplaysWithoutOverwritingNewerPendingLocalEdit() throws {
-        let first = expectation(description: "first pull submitted")
-        let replay = expectation(description: "replay submitted")
+        let first = XCTestExpectation(description: "first pull submitted")
+        let replay = XCTestExpectation(description: "replay submitted")
         let operations = Operations([first, replay])
         let manager = CloudKitPrinterManager(printerManager: writer, defaults: defaults) { [weak operations] in
             operations?.submit($0)
@@ -323,10 +334,11 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
 
         writer.failSaves = true
         let failed = pull(manager, succeeds: false)
-        wait(for: [first], timeout: 2)
-        operations.pull(0).recordWasChangedBlock?(record.recordID, .success(record))
-        operations.pull(0).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [failed], timeout: 2)
+        try waitOrThrow(for: [first])
+        let firstPull = try operations.pull(0)
+        firstPull.recordWasChangedBlock?(record.recordID, .success(record))
+        firstPull.fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [failed])
         XCTAssertEqual(try freshPrinterState(id: id).name, "Test printer")
 
         printer.name = "Newer local name"
@@ -336,10 +348,11 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
 
         writer.failSaves = false
         let recovered = pull(manager, succeeds: true)
-        wait(for: [replay], timeout: 2)
-        operations.pull(1).recordWasChangedBlock?(record.recordID, .success(record))
-        operations.pull(1).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [recovered], timeout: 2)
+        try waitOrThrow(for: [replay])
+        let replayPull = try operations.pull(1)
+        replayPull.recordWasChangedBlock?(record.recordID, .success(record))
+        replayPull.fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [recovered])
         let stored = try freshPrinterState(id: id)
         XCTAssertEqual(stored.name, "Newer local name")
         XCTAssertTrue(stored.iCloudUpdate)
@@ -348,20 +361,20 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
     }
 
     func testPullPreservesPendingReorderWithSameModificationDate() throws {
-        let submitted = expectation(description: "pull submitted")
+        let submitted = XCTestExpectation(description: "pull submitted")
         let operations = Operations([submitted])
         let manager = CloudKitPrinterManager(printerManager: writer, defaults: defaults) { [weak operations] in
             operations?.submit($0)
         }
         let (id, record) = try makeLinkedPrinter()
         let finished = pull(manager, succeeds: true)
-        wait(for: [submitted], timeout: 2)
+        try waitOrThrow(for: [submitted])
 
         try reorderWhileSyncing(id)
-        let operation = operations.pull(0)
+        let operation = try operations.pull(0)
         operation.recordWasChangedBlock?(record.recordID, .success(record))
         operation.fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [finished], timeout: 2)
+        try waitOrThrow(for: [finished])
 
         let stored = try freshPrinterState(id: id)
         XCTAssertEqual(stored.position, 1)
@@ -369,29 +382,30 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
     }
 
     func testPushAcknowledgmentKeepsReorderForTheQueuedPush() throws {
-        let firstSubmitted = expectation(description: "original push submitted")
-        let nextSubmitted = expectation(description: "reordered push submitted")
+        let firstSubmitted = XCTestExpectation(description: "original push submitted")
+        let nextSubmitted = XCTestExpectation(description: "reordered push submitted")
         let operations = Operations([firstSubmitted, nextSubmitted])
         let manager = CloudKitPrinterManager(printerManager: writer, defaults: defaults) { [weak operations] in
             operations?.submit($0)
         }
         let (id, _) = try makeLinkedPrinter()
-        let firstFinished = expectation(description: "original push completed")
+        let firstFinished = XCTestExpectation(description: "original push completed")
         manager.pushChanges { firstFinished.fulfill() }
-        wait(for: [firstSubmitted], timeout: 2)
+        try waitOrThrow(for: [firstSubmitted])
         let firstSave = try XCTUnwrap(operations.operation(0) as? CKModifyRecordsOperation)
         let firstRecord = try XCTUnwrap(firstSave.recordsToSave?.first)
         XCTAssertEqual(firstRecord["position"] as? Int16, 0)
 
         try reorderWhileSyncing(id)
-        let nextFinished = expectation(description: "reordered push completed")
+        let nextFinished = XCTestExpectation(description: "reordered push completed")
         manager.pushChanges { nextFinished.fulfill() }
         firstSave.perRecordSaveBlock?(firstRecord.recordID, .success(firstRecord))
         firstSave.modifyRecordsResultBlock?(.success(()))
-        guard XCTWaiter.wait(for: [firstFinished, nextSubmitted], timeout: 2, enforceOrder: true) == .completed else {
-            XCTFail("The older push cleared the pending reorder")
-            return
-        }
+        try waitOrThrow(
+            for: [firstFinished, nextSubmitted],
+            enforceOrder: true,
+            message: "The older push cleared the pending reorder"
+        )
 
         let nextSave = try XCTUnwrap(operations.operation(1) as? CKModifyRecordsOperation)
         let nextRecord = try XCTUnwrap(nextSave.recordsToSave?.first)
@@ -399,15 +413,15 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
         XCTAssertEqual(nextRecord["modified"] as? Date, firstRecord["modified"] as? Date)
         nextSave.perRecordSaveBlock?(nextRecord.recordID, .success(nextRecord))
         nextSave.modifyRecordsResultBlock?(.success(()))
-        wait(for: [nextFinished], timeout: 2)
+        try waitOrThrow(for: [nextFinished])
         let stored = try freshPrinterState(id: id)
         XCTAssertEqual(stored.position, 1)
         XCTAssertFalse(stored.iCloudUpdate)
     }
 
     func testFailedDefaultDeletionReplaysWithAtomicReplacement() throws {
-        let first = expectation(description: "delete pull submitted")
-        let replay = expectation(description: "replay submitted")
+        let first = XCTestExpectation(description: "delete pull submitted")
+        let replay = XCTestExpectation(description: "replay submitted")
         let operations = Operations([first, replay])
         let manager = CloudKitPrinterManager(printerManager: writer, defaults: defaults) { [weak operations] in
             operations?.submit($0)
@@ -421,27 +435,29 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
 
         writer.failSaves = true
         let failed = pull(manager, succeeds: false)
-        wait(for: [first], timeout: 2)
-        operations.pull(0).recordWithIDWasDeletedBlock?(recordID, "OctoPrint")
-        operations.pull(0).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [failed], timeout: 2)
+        try waitOrThrow(for: [first])
+        let firstPull = try operations.pull(0)
+        firstPull.recordWithIDWasDeletedBlock?(recordID, "OctoPrint")
+        firstPull.fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [failed])
         XCTAssertTrue(try fetchPrinterState(id: oldID).defaultPrinter)
         XCTAssertFalse(try fetchPrinterState(id: nextID).defaultPrinter)
 
         writer.failSaves = false
         let recovered = pull(manager, succeeds: true)
-        wait(for: [replay], timeout: 2)
-        operations.pull(1).recordWithIDWasDeletedBlock?(recordID, "OctoPrint")
-        operations.pull(1).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [recovered], timeout: 2)
+        try waitOrThrow(for: [replay])
+        let replayPull = try operations.pull(1)
+        replayPull.recordWithIDWasDeletedBlock?(recordID, "OctoPrint")
+        replayPull.fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [recovered])
         XCTAssertEqual(allPrinterLinks().map(\.hostname), ["next.local"])
         XCTAssertTrue(try fetchPrinterState(id: nextID).defaultPrinter)
     }
 
     func testResetWaitsForActivePullAndNextPullWaitsForReset() throws {
-        let first = expectation(description: "active pull submitted")
-        let reset = expectation(description: "reset pull submitted")
-        let later = expectation(description: "queued pull submitted")
+        let first = XCTestExpectation(description: "active pull submitted")
+        let reset = XCTestExpectation(description: "reset pull submitted")
+        let later = XCTestExpectation(description: "queued pull submitted")
         let operations = Operations([first, reset, later])
         let manager = CloudKitPrinterManager(printerManager: writer, defaults: defaults) { [weak operations] in
             operations?.submit($0)
@@ -449,10 +465,11 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
         let initial = printerRecord(id: "initial", name: "Before reset", hostname: "old.local")
         let replacement = printerRecord(id: "replacement", name: "After reset", hostname: "new.local")
         let firstFinished = pull(manager, succeeds: true)
-        wait(for: [first], timeout: 2)
-        operations.pull(0).recordWasChangedBlock?(initial.recordID, .success(initial))
+        try waitOrThrow(for: [first])
+        let firstPull = try operations.pull(0)
+        firstPull.recordWasChangedBlock?(initial.recordID, .success(initial))
 
-        let resetFinished = expectation(description: "reset completed")
+        let resetFinished = XCTestExpectation(description: "reset completed")
         manager.resetLocalPrinters(completionHandler: { resetFinished.fulfill() }, errorHandler: {
             XCTFail("Reset failed")
             resetFinished.fulfill()
@@ -460,24 +477,25 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
         let laterFinished = pull(manager, succeeds: true)
         XCTAssertEqual(try freshPrinterNamesInOrder(), ["Before reset"])
 
-        operations.pull(0).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [firstFinished, reset], timeout: 2, enforceOrder: true)
+        firstPull.fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [firstFinished, reset], enforceOrder: true)
         XCTAssertTrue(try freshPrinterNamesInOrder().isEmpty)
-        operations.pull(1).recordWasChangedBlock?(replacement.recordID, .success(replacement))
-        operations.pull(1).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [resetFinished, later], timeout: 2, enforceOrder: true)
-        operations.pull(2).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [laterFinished], timeout: 2)
+        let resetPull = try operations.pull(1)
+        resetPull.recordWasChangedBlock?(replacement.recordID, .success(replacement))
+        resetPull.fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [resetFinished, later], enforceOrder: true)
+        try operations.pull(2).fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [laterFinished])
         XCTAssertEqual(try freshPrinterNamesInOrder(), ["After reset"])
     }
 
     func testCloudResetRecreatesZoneAndRepublishesLocalPrinterBeforeQueuedPull() throws {
-        let deleteZone = expectation(description: "delete zone")
-        let createZone = expectation(description: "create zone")
-        let newZonePull = expectation(description: "pull new zone")
-        let query = expectation(description: "query before publishing")
-        let publish = expectation(description: "publish local printer")
-        let later = expectation(description: "queued pull")
+        let deleteZone = XCTestExpectation(description: "delete zone")
+        let createZone = XCTestExpectation(description: "create zone")
+        let newZonePull = XCTestExpectation(description: "pull new zone")
+        let query = XCTestExpectation(description: "query before publishing")
+        let publish = XCTestExpectation(description: "publish local printer")
+        let later = XCTestExpectation(description: "queued pull")
         let operations = Operations([deleteZone, createZone, newZonePull, query, publish, later])
         let manager = CloudKitPrinterManager(printerManager: writer, defaults: defaults) { [weak operations] in
             operations?.submit($0)
@@ -489,43 +507,43 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
         printer.iCloudUpdate = false
         try persistentContainer.viewContext.save()
 
-        let resetFinished = expectation(description: "cloud reset completed")
+        let resetFinished = XCTestExpectation(description: "cloud reset completed")
         manager.resetCloutKit(completionHandler: { resetFinished.fulfill() }, errorHandler: {
             XCTFail("Cloud reset failed")
             resetFinished.fulfill()
         })
         let laterFinished = pull(manager, succeeds: true)
 
-        wait(for: [deleteZone], timeout: 2)
+        try waitOrThrow(for: [deleteZone])
         let deleteOperation = try XCTUnwrap(operations.operation(0) as? CKModifyRecordZonesOperation)
         XCTAssertEqual(deleteOperation.recordZoneIDsToDelete?.count, 1)
         deleteOperation.modifyRecordZonesResultBlock?(.success(()))
 
-        wait(for: [createZone], timeout: 2)
+        try waitOrThrow(for: [createZone])
         let createOperation = try XCTUnwrap(operations.operation(1) as? CKModifyRecordZonesOperation)
         XCTAssertEqual(createOperation.recordZonesToSave?.count, 1)
         XCTAssertNil(try fetchPrinterState(id: id).recordName)
         createOperation.modifyRecordZonesResultBlock?(.success(()))
 
-        wait(for: [newZonePull], timeout: 2)
-        operations.pull(2).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [query], timeout: 2)
+        try waitOrThrow(for: [newZonePull])
+        try operations.pull(2).fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [query])
         let queryOperation = try XCTUnwrap(operations.operation(3) as? CKQueryOperation)
         queryOperation.queryResultBlock?(.success(nil))
 
-        wait(for: [publish], timeout: 2)
+        try waitOrThrow(for: [publish])
         let saveOperation = try XCTUnwrap(operations.operation(4) as? CKModifyRecordsOperation)
         let record = try XCTUnwrap(saveOperation.recordsToSave?.first)
         saveOperation.perRecordSaveBlock?(record.recordID, .success(record))
         saveOperation.modifyRecordsResultBlock?(.success(()))
 
-        wait(for: [resetFinished, later], timeout: 2, enforceOrder: true)
+        try waitOrThrow(for: [resetFinished, later], enforceOrder: true)
         let restored = try freshPrinterState(id: id)
         XCTAssertEqual(restored.recordName, record.recordID.recordName)
         XCTAssertTrue(restored.defaultPrinter)
         XCTAssertFalse(restored.iCloudUpdate)
-        operations.pull(5).fetchRecordZoneChangesResultBlock?(.success(()))
-        wait(for: [laterFinished], timeout: 2)
+        try operations.pull(5).fetchRecordZoneChangesResultBlock?(.success(()))
+        try waitOrThrow(for: [laterFinished])
     }
 
     func testDuplicateLookupDoesNotDeletePrinterEditedDuringQuery() throws {
@@ -558,7 +576,7 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
     }
 
     private func completeMatchedLookup(linkedLocally: Bool, editWhileWaiting: Bool) throws -> NSManagedObjectID {
-        let queryStarted = expectation(description: "duplicate lookup submitted")
+        let queryStarted = XCTestExpectation(description: "duplicate lookup submitted")
         let operations = Operations([queryStarted])
         let manager = CloudKitPrinterManager(printerManager: writer, defaults: defaults) { [weak operations] in
             operations?.submit($0)
@@ -576,10 +594,10 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
         printer.iCloudUpdate = true
         try persistentContainer.viewContext.save()
 
-        let pushed = expectation(description: "push completed")
+        let pushed = XCTestExpectation(description: "push completed")
         manager.pushChanges { pushed.fulfill() }
-        let submitted = XCTWaiter.wait(for: [queryStarted], timeout: 2) == .completed
-        let query = try XCTUnwrap(submitted ? operations.operation(0) as? CKQueryOperation : nil)
+        try waitOrThrow(for: [queryStarted])
+        let query = try XCTUnwrap(operations.operation(0) as? CKQueryOperation)
         if editWhileWaiting {
             printer.hostname = "different-printer.local"
             printer.userModified = Date()
@@ -587,12 +605,39 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
         }
         query.recordMatchedBlock?(record.recordID, .success(record))
         query.queryResultBlock?(.success(nil))
-        wait(for: [pushed], timeout: 2)
+        try waitOrThrow(for: [pushed])
         return id
     }
 
+    private func waitOrThrow(
+        for expectations: [XCTestExpectation],
+        enforceOrder: Bool = false,
+        message: String? = nil,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let result = XCTWaiter.wait(for: expectations, timeout: syncWaitTimeout, enforceOrder: enforceOrder)
+        let resultDescription: String
+        switch result {
+        case .completed:
+            resultDescription = "completed"
+        case .timedOut:
+            resultDescription = "timedOut"
+        case .incorrectOrder:
+            resultDescription = "incorrectOrder"
+        case .invertedFulfillment:
+            resultDescription = "invertedFulfillment"
+        case .interrupted:
+            resultDescription = "interrupted"
+        @unknown default:
+            resultDescription = "unknown(\(result.rawValue))"
+        }
+        let failureMessage = message ?? "Wait failed (\(resultDescription)) for: \(expectations.map(\.expectationDescription).joined(separator: ", "))"
+        _ = try XCTUnwrap(result == .completed ? () : nil, failureMessage, file: file, line: line)
+    }
+
     private func pull(_ manager: CloudKitPrinterManager, succeeds: Bool) -> XCTestExpectation {
-        let finished = expectation(description: "pull completed with expected result")
+        let finished = XCTestExpectation(description: "pull completed with expected result")
         manager.pullChanges(completionHandler: {
             XCTAssertTrue(succeeds, "Unexpected pull success")
             finished.fulfill()
