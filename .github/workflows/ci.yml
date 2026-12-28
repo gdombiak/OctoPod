@@ -22,7 +22,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Select Xcode
         run: |
@@ -32,7 +32,7 @@ jobs:
           xcodebuild -version
 
       - name: Cache Swift packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.SPM_CACHE_PATH }}
           key: spm-ios-${{ runner.arch }}-${{ hashFiles('OctoPod.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
@@ -78,14 +78,16 @@ jobs:
             -scheme OctoPod \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -clonedSourcePackagesDirPath "${{ env.SPM_CACHE_PATH }}" \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM=
 
   watch-tests:
     name: Watch Tests
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Select Xcode
         run: |
@@ -95,7 +97,7 @@ jobs:
           xcodebuild -version
 
       - name: Cache Swift packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.SPM_CACHE_PATH }}
           key: spm-watch-${{ runner.arch }}-${{ hashFiles('OctoPod.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
@@ -140,14 +142,16 @@ jobs:
             -scheme "OctoPod Watch" \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -clonedSourcePackagesDirPath "${{ env.SPM_CACHE_PATH }}" \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM=
 
   tvos-build:
     name: tvOS Build
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Select Xcode
         run: |
@@ -157,7 +161,7 @@ jobs:
           xcodebuild -version
 
       - name: Cache Swift packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.SPM_CACHE_PATH }}
           key: spm-tvos-${{ runner.arch }}-${{ hashFiles('OctoPod.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
@@ -172,4 +176,6 @@ jobs:
             -scheme "OctoPod TV" \
             -destination "generic/platform=tvOS Simulator" \
             -clonedSourcePackagesDirPath "${{ env.SPM_CACHE_PATH }}" \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM=
