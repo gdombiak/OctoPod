@@ -468,6 +468,9 @@
 		B7E4A1D126A30F2E00913701 /* OctoLightHAContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D026A30F2E00913701 /* OctoLightHAContractTests.swift */; };
 		B7E4A1D326A30F2E00913702 /* OctoLightHAHTTPTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D226A30F2E00913702 /* OctoLightHAHTTPTests.swift */; };
 		B7E4A1D726A30F2E00913707 /* WatchJobCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D626A30F2E00913707 /* WatchJobCommandTests.swift */; };
+		6DB2017BC94D45B98BC71DF4 /* WatchPanelInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72590DAB6CFD49A980DB8D9B /* WatchPanelInfo.swift */; };
+		16C4A4DD1AC34935A8309CC3 /* WatchPanelInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72590DAB6CFD49A980DB8D9B /* WatchPanelInfo.swift */; };
+		41D26998B630426ABAB76E88 /* WatchPanelInfoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A63720D9F9F4F97A825DFC5 /* WatchPanelInfoTests.swift */; };
 		B8C4E1A226A40F2E00913801 /* WatchBackgroundRefreshRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8C4E1A026A40F2E00913801 /* WatchBackgroundRefreshRegressionTests.swift */; };
 		B7E4A1D526A30F2E00913703 /* OctoLightHAService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D426A30F2E00913703 /* OctoLightHAService.swift */; };
 		B7E4A1D626A30F2E00913703 /* OctoLightHAService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D426A30F2E00913703 /* OctoLightHAService.swift */; };
@@ -1149,6 +1152,8 @@
 		B7E4A1D026A30F2E00913701 /* OctoLightHAContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctoLightHAContractTests.swift; sourceTree = "<group>"; };
 		B7E4A1D226A30F2E00913702 /* OctoLightHAHTTPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctoLightHAHTTPTests.swift; sourceTree = "<group>"; };
 		B7E4A1D626A30F2E00913707 /* WatchJobCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchJobCommandTests.swift; sourceTree = "<group>"; };
+		72590DAB6CFD49A980DB8D9B /* WatchPanelInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPanelInfo.swift; sourceTree = "<group>"; };
+		9A63720D9F9F4F97A825DFC5 /* WatchPanelInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPanelInfoTests.swift; sourceTree = "<group>"; };
 		B7E4A1D426A30F2E00913703 /* OctoLightHAService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctoLightHAService.swift; sourceTree = "<group>"; };
 		B7E4A1E026A30F2E00913710 /* PlainBackButtonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlainBackButtonTests.swift; sourceTree = "<group>"; };
 		C4E1A10126A50F2E00913701 /* TimeToFilament.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeToFilament.swift; sourceTree = "<group>"; };
@@ -1395,6 +1400,7 @@
 				B7E4A1D226A30F2E00913702 /* OctoLightHAHTTPTests.swift */,
 				A7C3E1BC26A40F2E00913706 /* WatchInterfaceModelTests.swift */,
 				B7E4A1D626A30F2E00913707 /* WatchJobCommandTests.swift */,
+				9A63720D9F9F4F97A825DFC5 /* WatchPanelInfoTests.swift */,
 				3D1FDCC126A20F2E00913754 /* Info.plist */,
 			);
 			path = OctoPodTests;
@@ -1843,6 +1849,7 @@
 			isa = PBXGroup;
 			children = (
 				3DB5107B217C16EE006CF8C3 /* WatchSessionManager.swift */,
+				72590DAB6CFD49A980DB8D9B /* WatchPanelInfo.swift */,
 				3D5D614723D57C2000D988A2 /* ComplicationContentType.swift */,
 			);
 			path = "Apple Watch";
@@ -2559,6 +2566,7 @@
 				B7E4A1D326A30F2E00913702 /* OctoLightHAHTTPTests.swift in Sources */,
 				A7C3E1BD26A40F2E00913706 /* WatchInterfaceModelTests.swift in Sources */,
 				B7E4A1D726A30F2E00913707 /* WatchJobCommandTests.swift in Sources */,
+				41D26998B630426ABAB76E88 /* WatchPanelInfoTests.swift in Sources */,
 				A7C3E1C426A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift in Sources */,
 				A7C3E1CB26A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift in Sources */,
 				A7C3E1C726A40F2E00913709 /* WatchConnectivityTaskDrain.swift in Sources */,
@@ -2810,6 +2818,7 @@
 				084AC32B2B0D5BB000D99780 /* SpoolChangeSelectionViewController.swift in Sources */,
 				3D999B2124E9CDB4007AA99F /* MultiCamera.swift in Sources */,
 				3DB5107C217C16EE006CF8C3 /* WatchSessionManager.swift in Sources */,
+				6DB2017BC94D45B98BC71DF4 /* WatchPanelInfo.swift in Sources */,
 				3D1A935D2132709E0050ED9A /* Container.swift in Sources */,
 				3D0FA48321047AFA0084FF52 /* FilesTreeViewController.swift in Sources */,
 				3DE3FE6D2154B9CE000D7D2A /* Plugins.swift in Sources */,
@@ -2925,6 +2934,7 @@
 				3DB5107E217C4473006CF8C3 /* PrinterManagerDelegate.swift in Sources */,
 				3DC69BEE21804F2A00DBE0D5 /* HTTPClient.swift in Sources */,
 				3DB51072217C11B8006CF8C3 /* WatchSessionManager.swift in Sources */,
+				16C4A4DD1AC34935A8309CC3 /* WatchPanelInfo.swift in Sources */,
 				3DB51070217C1115006CF8C3 /* PrinterManager.swift in Sources */,
 				A7C3E1B726A40F2E00913703 /* PrintersWatchView.swift in Sources */,
 				3DAD2DE321817973004A4223 /* ControlInput.swift in Sources */,

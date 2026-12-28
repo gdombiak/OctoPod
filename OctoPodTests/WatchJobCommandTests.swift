@@ -675,7 +675,7 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
                 Thread.sleep(forTimeInterval: 2.4)
                 return LoopbackHTTPResponse(
                     status: 200,
-                    body: "{\"state\":\"Printing\",\"progress\":{\"completion\":88.0,\"printTimeLeft\":90}}"
+                    body: #"{"state":"Printing","job":{"file":{"name":"part.gcode","path":"models/part.gcode","origin":"local"}},"progress":{"completion":88.0,"printTime":600,"printTimeLeft":90}}"#
                 )
             }
             if target == "/api/printer" {
@@ -709,6 +709,10 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         XCTAssertFalse(palette2Requested)
         XCTAssertEqual(result["state"] as? String, "Printing")
         XCTAssertEqual(result["completion"] as? Double, 88.0)
+        XCTAssertEqual(result["jobFilePath"] as? String, "models/part.gcode")
+        XCTAssertEqual(result["jobFileOrigin"] as? String, "local")
+        XCTAssertEqual(result["printTime"] as? Int, 600)
+        XCTAssertEqual(result["printTimeLeft"] as? Int, 90)
         XCTAssertEqual(result["printer"] as? String, "printing")
         XCTAssertNil(result["palette2LastPing"])
     }

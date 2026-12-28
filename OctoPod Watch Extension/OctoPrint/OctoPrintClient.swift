@@ -41,24 +41,12 @@ class OctoPrintClient {
             if let error = error {
                 callback(["error": error.localizedDescription])
             } else if let result = result as? Dictionary<String, Any> {
-                var dict: [String : Any] = [:]
-                if let state = result["state"] as? String {
-                    dict["state"] = state
-                }
-                if let progress = result["progress"] as? Dictionary<String, Any> {
-                    if let completion = progress["completion"] as? Double {
-                        dict["completion"] = completion
-                    }
-                    if let printTimeLeft = progress["printTimeLeft"] as? Int {
-                        dict["printTimeLeft"] = printTimeLeft
-                    }
-                }
                 // Temperature and paused/printing/operation state info is not being fetched
                 // It takes a second or more to make each request and the UI would be too slow
                 // If app is not available and iOS app is using Wifi or LTE then buttons to pause,
                 // resume or cancel and temp information is not avaiable. Might reconsider
                 // this stratgy
-                callback(dict)
+                callback(WatchPanelInfo.jobFields(fromOctoPrint: result))
             } else {
                 callback(["error": "Unexpected job response data"])
             }
@@ -99,7 +87,7 @@ class OctoPrintClient {
                     guard shouldContinue() else {
                         return
                     }
-                    if WatchPanelInfoRequest.shouldFallbackToDirectHTTP(reply: reply) {
+                    if WatchPanelInfo.isPrinterNotFound(reply) {
                         NSLog("iOS did not find printer for 'panel_info'; falling back to direct HTTP")
                         runDirectHTTPFallback()
                         return

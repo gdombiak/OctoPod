@@ -431,21 +431,6 @@ final class WatchInterfaceModelTests: XCTestCase {
         wait(for: [asyncCompleted], timeout: 1)
         XCTAssertTrue(asyncOnMain)
         XCTAssertEqual(asyncOutcomes, [.refreshed])
-
-        let foregroundPayload = WatchPanelInfoRequest.payload(printerName: "MK4", isBackground: false)
-        XCTAssertEqual(foregroundPayload["panel_info"] as? String, "MK4")
-        XCTAssertNil(foregroundPayload["background"])
-
-        let backgroundPayload = WatchPanelInfoRequest.payload(printerName: "MK4", isBackground: true)
-        XCTAssertEqual(backgroundPayload["panel_info"] as? String, "MK4")
-        XCTAssertEqual(backgroundPayload["background"] as? Bool, true)
-
-        XCTAssertTrue(WatchPanelInfoRequest.shouldFallbackToDirectHTTP(reply: [
-            "error": "No printer",
-            WatchPanelInfoRequest.errorCodeKey: WatchPanelInfoRequest.printerNotFoundCode
-        ]))
-        XCTAssertFalse(WatchPanelInfoRequest.shouldFallbackToDirectHTTP(reply: ["error": "Incorrect API Key"]))
-        XCTAssertFalse(WatchPanelInfoRequest.shouldFallbackToDirectHTTP(reply: ["state": "Operational"]))
     }
 
     func testTimedOutOrOlderBackgroundReplyCannotOverwriteNewerForegroundResult() {
@@ -649,6 +634,23 @@ final class WatchInterfaceModelTests: XCTestCase {
             gate.action(generation: preSwitchBackground, isBackground: true, isError: false, isPartial: true, isActive: true),
             .ignore
         )
+    }
+
+    func testBackgroundReplyCanUpdateComplicationAfterNewerPanelError() {
+        for isPartial in [false, true] {
+            var gate = WatchPanelRefreshGate()
+            let background = gate.beginRefresh()
+            let foreground = gate.beginRefresh()
+            XCTAssertEqual(
+                gate.action(generation: foreground, isBackground: false, isError: true, isPartial: true, isActive: true),
+                .updatePanel
+            )
+            XCTAssertEqual(
+                gate.action(generation: background, isBackground: true, isError: false, isPartial: isPartial, isActive: true),
+                .updateComplicationsOnly
+            )
+            XCTAssertTrue(gate.didApplyComplications(generation: background))
+        }
     }
 
     func testBackgroundRefreshScheduleRearmsAfterFailedOrColdLaunchTasksWithoutDoubleScheduling() throws {

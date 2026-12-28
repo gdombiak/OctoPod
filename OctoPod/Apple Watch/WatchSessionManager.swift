@@ -213,9 +213,10 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
     public func session(_ session: WCSession, didReceiveMessage message: [String : Any], replyHandler: @escaping ([String : Any]) -> Void) {
         if message["printers"] != nil {
             replyHandler(encodePrinters())
-        } else if let printerName = message["panel_info"] as? String {
-            let isBackground = (message["background"] as? Bool)
-                ?? (message["background"] as? NSNumber)?.boolValue
+        } else if let printerName = message[WatchPanelInfoRequest.printerNameKey] as? String {
+            let background = message[WatchPanelInfoRequest.backgroundKey]
+            let isBackground = (background as? Bool)
+                ?? (background as? NSNumber)?.boolValue
                 ?? false
             panel_info(printerName: printerName, isBackground: isBackground, replyHandler: replyHandler)
         } else if let camera = message["camera_take"] as? Dictionary<String, Any> {
@@ -293,7 +294,7 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         guard let lookup = makeDedicatedRESTClient(printerName: printerName, isBackground: isBackground) else {
             replyHandler([
                 "error": NSLocalizedString("No printer", comment: ""),
-                "errorCode": "printer_not_found"
+                WatchPanelInfo.errorCodeKey: WatchPanelInfo.printerNotFoundCode
             ])
             return
         }
@@ -327,19 +328,9 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
             if let error = error {
                 replyHandler(["error": error.localizedDescription])
             } else if let result = result as? Dictionary<String, Any> {
-                var reply: [String : Any] = [:]
-                if let state = result["state"] as? String {
-                    reply["state"] = state
-                }
-                if let progress = result["progress"] as? Dictionary<String, Any> {
-                    if let completion = progress["completion"] as? Double {
-                        reply["completion"] = completion
-                    }
-                    if let printTimeLeft = progress["printTimeLeft"] as? Int {
-                        reply["printTimeLeft"] = printTimeLeft
-                    } else if let _ = progress["printTime"] as? Int {
-                        reply["printTimeLeft"] = NSLocalizedString("Still stabilizing", comment: "Print time is being calculated")
-                    }
+                var reply = WatchPanelInfo.jobFields(fromOctoPrint: result)
+                if reply["printTimeLeft"] == nil && reply["printTime"] != nil {
+                    reply["printTimeLeft"] = NSLocalizedString("Still stabilizing", comment: "Print time is being calculated")
                 }
 
                 guard applyRemainingBudget() else {

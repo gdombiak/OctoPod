@@ -4,5 +4,6 @@ xcuserdata
 */xcuserdata/*
 OctoPod.xcodeproj/xcshareddata/xcschemes/*
 !OctoPod.xcodeproj/xcshareddata/xcschemes/OctoPod.xcscheme
+!OctoPod.xcodeproj/xcshareddata/xcschemes/OctoPod Watch.xcscheme
 
 build/

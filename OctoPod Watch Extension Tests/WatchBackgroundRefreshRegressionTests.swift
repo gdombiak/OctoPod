@@ -9,8 +9,17 @@ import XCTest
 /// across background and job-only refreshes.
 final class WatchBackgroundRefreshRegressionTests: XCTestCase {
     private var servers: [WatchLoopbackHTTPServer] = []
+    private var originalSession: WCSession?
+
+    override func setUp() {
+        super.setUp()
+        originalSession = WatchSessionManager.instance.session
+        WatchSessionManager.instance.session = nil
+    }
 
     override func tearDown() {
+        WatchSessionManager.instance.session = originalSession
+        originalSession = nil
         servers.forEach { $0.stop() }
         servers.removeAll()
         super.tearDown()
@@ -126,6 +135,187 @@ final class WatchBackgroundRefreshRegressionTests: XCTestCase {
         XCTAssertEqual(snapshot.palette2LastPing, "99.0%", "A skipped Palette 2 fetch should keep the last known ping")
     }
 
+    func testBackgroundJobReplyUpdatesComplicationAfterForegroundConnectionError() throws {
+        let server = try makeJobServer(completion: 10)
+        let printerName = "Watch with intermittent phone connection"
+        installPrinters([printer(named: printerName, server: server)])
+        removeComplicationControllers()
+        let controller = ComplicationController()
+        defer { PanelManager.instance.remove(panelManagerDelegate: controller) }
+
+        let jobRequested = expectation(description: "Watch requests the job directly while the phone is unreachable")
+        let releaseJobReply = DispatchSemaphore(value: 0)
+        defer { releaseJobReply.signal() }
+        server.reply = { method, target, _ in
+            XCTAssertEqual(method, "GET")
+            XCTAssertEqual(target, "/api/job")
+            jobRequested.fulfill()
+            guard releaseJobReply.wait(timeout: .now() + 5) == .success else { return nil }
+            return WatchLoopbackHTTPResponse(
+                status: 200,
+                body: #"{"state":"Printing","progress":{"completion":70.0,"printTime":360,"printTimeLeft":120}}"#
+            )
+        }
+
+        let backgroundFinished = expectation(description: "Background reply updates the complication")
+        PanelManager.instance.refresh(forceRefresh: true, isBackground: true) { applied in
+            XCTAssertTrue(applied)
+            backgroundFinished.fulfill()
+        }
+        wait(for: [jobRequested], timeout: 3)
+
+        // The phone is reachable by the time the user opens Panel, but its request fails first.
+        let phoneError = "The request timed out."
+        let phone = try PanelInfoSessionStub { message, reply, _ in
+            XCTAssertEqual(message["panel_info"] as? String, printerName)
+            XCTAssertNil(message["background"])
+            reply?(["error": phoneError])
+        }
+        defer { phone.restore() }
+        refreshPanel(isBackground: false)
+        XCTAssertEqual(PanelManager.instance.panelInfo?["error"] as? String, phoneError)
+        let panelRefresh = PanelManager.instance.lastRefresh
+        XCTAssertEqual(complicationSnapshot(from: controller).completion, 10)
+
+        releaseJobReply.signal()
+        wait(for: [backgroundFinished], timeout: 5)
+        XCTAssertEqual(complicationSnapshot(from: controller).completion, 70)
+        XCTAssertEqual(PanelManager.instance.panelInfo?["error"] as? String, phoneError)
+        XCTAssertEqual(PanelManager.instance.lastRefresh, panelRefresh)
+    }
+
+    func testPhoneStatusPushStaysOnComplicationWhenEarlierPanelRequestCompletes() throws {
+        let server = try makeJobServer(completion: 10)
+        let printerName = "Watch receiving print completion"
+        installPrinters([printer(named: printerName, server: server)])
+        removeComplicationControllers()
+        let controller = ComplicationController()
+        defer { PanelManager.instance.remove(panelManagerDelegate: controller) }
+
+        let panelRequested = expectation(description: "Phone has started the foreground request")
+        var sendPanelReply: PanelInfoSessionStub.Reply?
+        let phone = try PanelInfoSessionStub { message, reply, _ in
+            XCTAssertEqual(message["panel_info"] as? String, printerName)
+            sendPanelReply = reply
+            panelRequested.fulfill()
+        }
+        defer { phone.restore() }
+        let finished = expectation(description: "The foreground reply fills the Panel")
+        PanelManager.instance.refresh(forceRefresh: true) { applied in
+            XCTAssertTrue(applied)
+            finished.fulfill()
+        }
+        wait(for: [panelRequested], timeout: 5)
+
+        WatchSessionManager.instance.session(WCSession.default, didReceiveUserInfo: [
+            "complications": ["printer": printerName, "state": "Operational", "completion": 100.0]
+        ])
+        XCTAssertEqual(complicationSnapshot(from: controller).state, "Operational")
+
+        try XCTUnwrap(sendPanelReply)(["state": "Printing", "printer": "printing", "completion": 85.0])
+        wait(for: [finished], timeout: 5)
+        XCTAssertEqual(PanelManager.instance.panelInfo?["completion"] as? Double, 85)
+        XCTAssertEqual(complicationSnapshot(from: controller).state, "Operational")
+        XCTAssertEqual(complicationSnapshot(from: controller).completion, 100)
+    }
+
+    func testPhonePanelAfterNewPrintDoesNotShowPreviousPrintsPalette2Stats() throws {
+        let server = try makeJobServer(completion: 20)
+        let printerName = "Watch with Palette 2"
+        installPrinters([printer(named: printerName, server: server)])
+        removeComplicationControllers()
+        let controller = ComplicationController()
+        defer { PanelManager.instance.remove(panelManagerDelegate: controller) }
+
+        // The printer finished the first job and started another between Watch refreshes.
+        // The phone returned the new job and temperatures but ran out of time to fetch pings.
+        let phone = try PanelInfoSessionStub { message, reply, _ in
+            XCTAssertEqual(message["panel_info"] as? String, printerName)
+            if message["background"] as? Bool == true {
+                reply?([
+                    "state": "Printing", "printer": "printing", "bedTemp": 63.0,
+                    "completion": 2.0, "printTime": 24, "jobFilePath": "prints/new-part.gcode", "jobFileOrigin": "local"
+                ])
+            } else {
+                reply?([
+                    "state": "Printing", "printer": "printing", "bedTemp": 60.0,
+                    "completion": 93.0, "printTime": 6_970, "jobFilePath": "prints/first-part.gcode", "jobFileOrigin": "local",
+                    "palette2LastPing": "99.0%", "palette2LastVariation": "1.2%", "palette2MaxVariation": "2.4%"
+                ])
+            }
+        }
+        defer { phone.restore() }
+        refreshPanel(isBackground: false)
+        XCTAssertEqual(complicationSnapshot(from: controller).palette2LastPing, "99.0%")
+
+        refreshPanel(isBackground: true)
+        XCTAssertEqual(complicationSnapshot(from: controller).completion, 2)
+        XCTAssertNil(complicationSnapshot(from: controller).palette2LastPing)
+        XCTAssertEqual(PanelManager.instance.panelInfo?["bedTemp"] as? Double, 63)
+        XCTAssertNil(PanelManager.instance.panelInfo?["palette2LastPing"])
+        XCTAssertNil(PanelManager.instance.panelInfo?["palette2LastVariation"])
+        XCTAssertNil(PanelManager.instance.panelInfo?["palette2MaxVariation"])
+    }
+
+    func testDirectJobRefreshClearsPalette2StatsWhenSameFileIsReprinted() throws {
+        let server = try makeJobServer(completion: 10)
+        let printerName = "Watch with repeated print"
+        installPrinters([printer(named: printerName, server: server)])
+        removeComplicationControllers()
+        let controller = ComplicationController()
+        defer { PanelManager.instance.remove(panelManagerDelegate: controller) }
+
+        do {
+            let phone = try PanelInfoSessionStub { _, reply, _ in
+                reply?([
+                    "state": "Printing", "printer": "printing", "completion": 80.0, "printTime": 1_200,
+                    "jobFilePath": "part.gcode", "jobFileOrigin": "local",
+                    "palette2LastPing": "99.0%", "palette2LastVariation": "1.2%", "palette2MaxVariation": "2.4%"
+                ])
+            }
+            defer { phone.restore() }
+            refreshPanel(isBackground: false)
+            XCTAssertEqual(complicationSnapshot(from: controller).palette2LastPing, "99.0%")
+        }
+
+        // With the phone disconnected, OctoPrint reports a fresh run of the same file.
+        server.reply = { _, target, _ in
+            guard target == "/api/job" else { return WatchLoopbackHTTPResponse(status: 404, body: "") }
+            return WatchLoopbackHTTPResponse(
+                status: 200,
+                body: #"{"state":"Printing","job":{"file":{"name":"part.gcode","path":"part.gcode","origin":"local"}},"progress":{"completion":84.0,"printTime":960,"printTimeLeft":30}}"#
+            )
+        }
+        refreshPanel(isBackground: true)
+        XCTAssertEqual(PanelManager.instance.latestCompletion, 84)
+        XCTAssertNil(complicationSnapshot(from: controller).palette2LastPing)
+        XCTAssertEqual(PanelManager.instance.panelInfo?["completion"] as? Double, 80)
+    }
+
+    func testBackgroundPanelFetchUsesDirectHTTPWhenPhoneReportsMissingPrinter() throws {
+        let server = try makeJobServer(completion: 10)
+        let printerName = "Printer not yet synced to iPhone"
+        installPrinters([printer(named: printerName, server: server)])
+
+        let phone = try PanelInfoSessionStub { message, reply, _ in
+            XCTAssertEqual(message["panel_info"] as? String, printerName)
+            XCTAssertEqual(message["background"] as? Bool, true)
+            reply?(["errorCode": "printer_not_found", "error": "No printer"])
+        }
+        defer { phone.restore() }
+        server.reply = { _, target, _ in
+            guard target == "/api/job" else { return WatchLoopbackHTTPResponse(status: 404, body: "") }
+            return WatchLoopbackHTTPResponse(
+                status: 200,
+                body: #"{"state":"Printing","progress":{"completion":62.5,"printTime":300}}"#
+            )
+        }
+
+        refreshPanel(isBackground: true)
+        XCTAssertEqual(PanelManager.instance.latestCompletion, 62.5)
+        XCTAssertEqual(PanelManager.instance.panelInfo?["completion"] as? Double, 10)
+    }
+
     private func refreshPanel(isBackground: Bool) {
         let refreshed = expectation(description: "Watch Panel receives the phone reply")
         PanelManager.instance.refresh(forceRefresh: true, isBackground: isBackground) { applied in
@@ -164,10 +354,12 @@ final class WatchBackgroundRefreshRegressionTests: XCTestCase {
     }
 
     private func installPrinters(_ printers: [[String: Any]]) {
+        // Register the Panel listener before publishing the fixture, even on a cold test host.
+        let panel = PanelManager.instance
         PrinterManager.instance.updatePrinters(printers: printers)
         OctoPrintClient.instance.configure()
         waitUntil(timeout: 8) {
-            PanelManager.instance.latestCompletion != nil || PanelManager.instance.panelInfo != nil
+            panel.panelInfo != nil
         }
         servers.forEach { $0.requests = [] }
     }

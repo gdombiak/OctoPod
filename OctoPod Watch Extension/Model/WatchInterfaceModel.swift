@@ -418,22 +418,6 @@ enum WatchBackgroundRefreshOutcome: Equatable {
     case timedOut
 }
 
-enum WatchPanelInfoRequest {
-    static let errorCodeKey = "errorCode"
-    static let printerNotFoundCode = "printer_not_found"
-
-    static func payload(printerName: String, isBackground: Bool) -> [String: Any] {
-        if isBackground {
-            return ["panel_info": printerName, "background": true]
-        }
-        return ["panel_info": printerName]
-    }
-
-    static func shouldFallbackToDirectHTTP(reply: [String: Any]) -> Bool {
-        (reply[errorCodeKey] as? String) == printerNotFoundCode
-    }
-}
-
 enum WatchPanelRefreshAction: Equatable {
     case ignore
     case updateComplicationsOnly
@@ -480,6 +464,11 @@ struct WatchPanelRefreshGate {
         latestAppliedComplicationGeneration = generation
     }
 
+    /// A status push for the selected printer supersedes complication replies already in flight.
+    mutating func recordComplicationPush() {
+        latestAppliedComplicationGeneration = beginRefresh()
+    }
+
     /// Returns true if `generation` is the latest reply that actually updated complications.
     func didApplyComplications(generation: UInt64) -> Bool {
         generation == latestAppliedComplicationGeneration
@@ -496,37 +485,28 @@ struct WatchPanelRefreshGate {
         guard isActive else {
             return .ignore
         }
+        let canUpdatePanel = generation >= latestAppliedPanelGeneration
+        let canUpdateComplication = !isError && hasComplicationState && generation >= latestAppliedComplicationGeneration
         if isBackground {
-            if isError {
+            guard !isError else {
                 return .ignore
             }
-            if isPartial {
-                guard hasComplicationState,
-                      generation >= latestAppliedComplicationGeneration,
-                      generation >= latestAppliedPanelGeneration else {
+            if isPartial || !canUpdatePanel {
+                // A newer Panel reply can lack usable complication data, for example on HTTP failure.
+                guard canUpdateComplication else {
                     return .ignore
                 }
                 latestAppliedComplicationGeneration = generation
                 return .updateComplicationsOnly
             }
-            guard generation >= latestAppliedPanelGeneration else {
-                return .ignore
-            }
-            latestAppliedPanelGeneration = generation
-            if hasComplicationState && generation >= latestAppliedComplicationGeneration {
-                latestAppliedComplicationGeneration = generation
-            }
-            return .updatePanel
-        } else {
-            guard generation >= latestAppliedPanelGeneration else {
-                return .ignore
-            }
-            latestAppliedPanelGeneration = generation
-            if !isError && hasComplicationState && generation >= latestAppliedComplicationGeneration {
-                latestAppliedComplicationGeneration = generation
-            }
-            return .updatePanel
+        } else if !canUpdatePanel {
+            return .ignore
         }
+        latestAppliedPanelGeneration = generation
+        if canUpdateComplication {
+            latestAppliedComplicationGeneration = generation
+        }
+        return .updatePanel
     }
 }
 
