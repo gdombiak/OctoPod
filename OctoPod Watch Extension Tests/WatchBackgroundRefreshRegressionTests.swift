@@ -184,7 +184,7 @@ final class WatchBackgroundRefreshRegressionTests: XCTestCase {
         XCTAssertEqual(PanelManager.instance.lastRefresh, panelRefresh)
     }
 
-    func testPhoneStatusPushStaysOnComplicationWhenEarlierPanelRequestCompletes() throws {
+    func testLiveWatchRefreshUpdatesComplicationAfterQueuedPhoneStatusPush() throws {
         let server = try makeJobServer(completion: 10)
         let printerName = "Watch receiving print completion"
         installPrinters([printer(named: printerName, server: server)])
@@ -200,21 +200,24 @@ final class WatchBackgroundRefreshRegressionTests: XCTestCase {
             panelRequested.fulfill()
         }
         defer { phone.restore() }
-        let finished = expectation(description: "The foreground reply fills the Panel")
+        let finished = expectation(description: "The foreground reply updates the Panel and complication")
         PanelManager.instance.refresh(forceRefresh: true) { applied in
             XCTAssertTrue(applied)
             finished.fulfill()
         }
         wait(for: [panelRequested], timeout: 5)
 
+        // WatchConnectivity delivers a queued update from before the print finished.
         WatchSessionManager.instance.session(WCSession.default, didReceiveUserInfo: [
-            "complications": ["printer": printerName, "state": "Operational", "completion": 100.0]
+            "complications": ["printer": printerName, "state": "Printing", "completion": 85.0]
         ])
-        XCTAssertEqual(complicationSnapshot(from: controller).state, "Operational")
+        XCTAssertEqual(complicationSnapshot(from: controller).state, "Printing")
+        XCTAssertEqual(complicationSnapshot(from: controller).completion, 85)
 
-        try XCTUnwrap(sendPanelReply)(["state": "Printing", "printer": "printing", "completion": 85.0])
+        try XCTUnwrap(sendPanelReply)(["state": "Operational", "printer": "operational", "completion": 100.0])
         wait(for: [finished], timeout: 5)
-        XCTAssertEqual(PanelManager.instance.panelInfo?["completion"] as? Double, 85)
+        XCTAssertEqual(PanelManager.instance.panelInfo?["state"] as? String, "Operational")
+        XCTAssertEqual(PanelManager.instance.panelInfo?["completion"] as? Double, 100)
         XCTAssertEqual(complicationSnapshot(from: controller).state, "Operational")
         XCTAssertEqual(complicationSnapshot(from: controller).completion, 100)
     }

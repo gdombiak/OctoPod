@@ -464,11 +464,6 @@ struct WatchPanelRefreshGate {
         latestAppliedComplicationGeneration = generation
     }
 
-    /// A status push for the selected printer supersedes complication replies already in flight.
-    mutating func recordComplicationPush() {
-        latestAppliedComplicationGeneration = beginRefresh()
-    }
-
     /// Returns true if `generation` is the latest reply that actually updated complications.
     func didApplyComplications(generation: UInt64) -> Bool {
         generation == latestAppliedComplicationGeneration

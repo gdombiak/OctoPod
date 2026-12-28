@@ -161,9 +161,8 @@ class PanelManager: PrinterManagerDelegate {
             let isSelectedPrinter = PrinterManager.instance.defaultPrinter().map {
                 PrinterManager.instance.name(printer: $0) == printerName
             } ?? false
-            if isSelectedPrinter && WatchComplicationState.normalizedState(from: state) != nil {
-                self.refreshGate.recordComplicationPush()
-            }
+            // WatchConnectivity can deliver queued status after a refresh starts. Keep its
+            // arrival separate from refresh ordering so the live reply can update the complication.
             self.publishComplication(printerName: printerName, state: state, info: info, remember: isSelectedPrinter)
         }
     }
