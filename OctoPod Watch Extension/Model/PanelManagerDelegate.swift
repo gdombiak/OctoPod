@@ -14,6 +14,9 @@ protocol PanelManagerDelegate: AnyObject {
 
 // Make everything optional so implementors of this protocol are not forced to implement everything
 extension PanelManagerDelegate {
+    func panelInfoUpdate(printerName: String, panelInfo: [String : Any]) {
+    }
+
     func updateComplicationsContentType(contentType: String) {
     }
 }

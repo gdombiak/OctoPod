@@ -556,12 +556,99 @@ final class WatchInterfaceModelTests: XCTestCase {
             .ignore
         )
 
+        // A newer complete background reply must win over an older in-flight foreground reply.
+        let staleForeground = gate.beginRefresh()
+        let newerBackground = gate.beginRefresh()
+        XCTAssertEqual(
+            gate.action(generation: newerBackground, isBackground: true, isError: false, isPartial: false, isActive: true),
+            .updatePanel
+        )
+        XCTAssertEqual(
+            gate.action(generation: staleForeground, isBackground: false, isError: false, isPartial: false, isActive: true),
+            .ignore
+        )
+
         // Complication state normalization matches ComplicationController.panelInfoUpdate
         XCTAssertEqual(WatchComplicationState.normalizedState(from: "Printing from SD"), "Printing")
         XCTAssertEqual(WatchComplicationState.normalizedState(from: "Offline (Error: timeout)"), "Offline")
         XCTAssertEqual(WatchComplicationState.normalizedState(from: "Operational"), "Operational")
         XCTAssertEqual(WatchComplicationState.normalizedState(from: "Paused"), "Paused")
         XCTAssertNil(WatchComplicationState.normalizedState(from: "Connecting"))
+    }
+
+    func testComplicationOrderingUsesLastReplyThatActuallyUpdatedComplications() {
+        // Case 1: Newer job-only background reply reports a non-complication state (e.g. "Pausing") ->
+        // must NOT block an in-flight foreground reply with a usable state from updating complications.
+        var gate = WatchPanelRefreshGate()
+        let foreground = gate.beginRefresh()
+        let pausingBackground = gate.beginRefresh()
+        XCTAssertNil(WatchComplicationState.normalizedState(from: "Pausing"))
+        XCTAssertEqual(
+            gate.action(
+                generation: pausingBackground,
+                isBackground: true,
+                isError: false,
+                isPartial: true,
+                isActive: true,
+                hasComplicationState: false
+            ),
+            .ignore
+        )
+        XCTAssertFalse(gate.didApplyComplications(generation: pausingBackground))
+        XCTAssertEqual(
+            gate.action(
+                generation: foreground,
+                isBackground: false,
+                isError: false,
+                isPartial: false,
+                isActive: true,
+                hasComplicationState: true
+            ),
+            .updatePanel
+        )
+        XCTAssertTrue(gate.didApplyComplications(generation: foreground))
+
+        // Case 2: Newer job-only background reply DOES update complications (42.5%) ->
+        // older in-flight foreground reply still fills the panel without rolling back complications.
+        let olderForeground = gate.beginRefresh()
+        let newerJobBackground = gate.beginRefresh()
+        XCTAssertEqual(
+            gate.action(
+                generation: newerJobBackground,
+                isBackground: true,
+                isError: false,
+                isPartial: true,
+                isActive: true,
+                hasComplicationState: true
+            ),
+            .updateComplicationsOnly
+        )
+        XCTAssertTrue(gate.didApplyComplications(generation: newerJobBackground))
+        XCTAssertEqual(
+            gate.action(
+                generation: olderForeground,
+                isBackground: false,
+                isError: false,
+                isPartial: false,
+                isActive: true,
+                hasComplicationState: true
+            ),
+            .updatePanel
+        )
+        XCTAssertFalse(gate.didApplyComplications(generation: olderForeground))
+
+        // Case 3: Printer switch invalidates all in-flight refreshes.
+        let preSwitchForeground = gate.beginRefresh()
+        let preSwitchBackground = gate.beginRefresh()
+        gate.invalidate()
+        XCTAssertEqual(
+            gate.action(generation: preSwitchForeground, isBackground: false, isError: false, isPartial: false, isActive: true),
+            .ignore
+        )
+        XCTAssertEqual(
+            gate.action(generation: preSwitchBackground, isBackground: true, isError: false, isPartial: true, isActive: true),
+            .ignore
+        )
     }
 
     func testBackgroundRefreshScheduleRearmsAfterFailedOrColdLaunchTasksWithoutDoubleScheduling() throws {

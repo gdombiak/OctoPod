@@ -11,6 +11,14 @@ class PanelManager: PrinterManagerDelegate {
     private(set) var panelInfo: [String : Any]? // Keep track of current (last known) panel information
     private(set) var lastRefresh: Date? // Date when panel information was last fetched
     private(set) var latestCompletion: Double? // Latest accepted job completion (including job-only background replies)
+    private(set) var latestComplication: (
+        printerName: String,
+        state: String,
+        completion: Double,
+        palette2LastPing: String?,
+        palette2LastVariation: String?,
+        palette2MaxVariation: String?
+    )?
     private var refreshGate = WatchPanelRefreshGate()
 
     init() {
@@ -44,28 +52,91 @@ class PanelManager: PrinterManagerDelegate {
                     // Serialize gate check, cache mutation, and delegate notification on main
                     // alongside WatchBackgroundRefreshCoordinator completion and complication pushes.
                     self.runOnMain {
+                        guard let currentPrinter = PrinterManager.instance.defaultPrinter(),
+                              currentPrinterName == PrinterManager.instance.name(printer: currentPrinter) else {
+                            done?(false)
+                            return
+                        }
                         let isError = reply["error"] != nil
                         let isPartial = reply["printer"] == nil
+                        let normalizedState = isError ? nil : (reply["state"] as? String).flatMap(WatchComplicationState.normalizedState(from:))
                         let action = self.refreshGate.action(
                             generation: generation,
                             isBackground: isBackground,
                             isError: isError,
                             isPartial: isPartial,
-                            isActive: shouldContinue()
+                            isActive: shouldContinue(),
+                            hasComplicationState: normalizedState != nil
                         )
                         switch action {
                         case .ignore:
                             done?(false)
                         case .updateComplicationsOnly:
-                            if let currentPrinter = PrinterManager.instance.defaultPrinter(),
-                               currentPrinterName == PrinterManager.instance.name(printer: currentPrinter),
-                               let rawState = reply["state"] as? String,
-                               let state = WatchComplicationState.normalizedState(from: rawState) {
-                                let completion = reply["completion"] as? Double ?? 0
+                            guard let state = normalizedState else {
+                                done?(false)
+                                return
+                            }
+                            let effectiveReply = self.mergingPreservedPalette2IfNeeded(
+                                reply: reply,
+                                printerName: currentPrinterName,
+                                preserveMissingPalette2: isBackground || isPartial
+                            )
+                            let completion = effectiveReply["completion"] as? Double ?? 0
+                            let palette2LastPing = effectiveReply["palette2LastPing"] as? String
+                            let palette2LastVariation = effectiveReply["palette2LastVariation"] as? String
+                            let palette2MaxVariation = effectiveReply["palette2MaxVariation"] as? String
+                            self.latestCompletion = completion
+                            self.latestComplication = (
+                                printerName: currentPrinterName,
+                                state: state,
+                                completion: completion,
+                                palette2LastPing: palette2LastPing,
+                                palette2LastVariation: palette2LastVariation,
+                                palette2MaxVariation: palette2MaxVariation
+                            )
+                            for delegate in self.delegates {
+                                delegate.updateComplications(
+                                    printerName: currentPrinterName,
+                                    printerState: state,
+                                    completion: completion,
+                                    palette2LastPing: palette2LastPing,
+                                    palette2LastVariation: palette2LastVariation,
+                                    palette2MaxVariation: palette2MaxVariation
+                                )
+                            }
+                            done?(true)
+                        case .updatePanel:
+                            let effectiveReply = self.mergingPreservedPalette2IfNeeded(
+                                reply: reply,
+                                printerName: currentPrinterName,
+                                preserveMissingPalette2: isBackground || isPartial
+                            )
+                            self.printerName = currentPrinterName
+                            self.panelInfo = effectiveReply
+                            self.lastRefresh = Date()
+
+                            // Notify panel listeners that we have new panel information
+                            for delegate in self.delegates {
+                                delegate.panelInfoUpdate(printerName: currentPrinterName, panelInfo: effectiveReply)
+                            }
+
+                            // Update complications only if this reply actually won the complication gate
+                            // (i.e. no newer reply/push with a usable complication state has applied).
+                            if self.refreshGate.didApplyComplications(generation: generation),
+                               let state = normalizedState {
+                                let completion = effectiveReply["completion"] as? Double ?? 0
+                                let palette2LastPing = effectiveReply["palette2LastPing"] as? String
+                                let palette2LastVariation = effectiveReply["palette2LastVariation"] as? String
+                                let palette2MaxVariation = effectiveReply["palette2MaxVariation"] as? String
                                 self.latestCompletion = completion
-                                let palette2LastPing = reply["palette2LastPing"] as? String
-                                let palette2LastVariation = reply["palette2LastVariation"] as? String
-                                let palette2MaxVariation = reply["palette2MaxVariation"] as? String
+                                self.latestComplication = (
+                                    printerName: currentPrinterName,
+                                    state: state,
+                                    completion: completion,
+                                    palette2LastPing: palette2LastPing,
+                                    palette2LastVariation: palette2LastVariation,
+                                    palette2MaxVariation: palette2MaxVariation
+                                )
                                 for delegate in self.delegates {
                                     delegate.updateComplications(
                                         printerName: currentPrinterName,
@@ -76,29 +147,8 @@ class PanelManager: PrinterManagerDelegate {
                                         palette2MaxVariation: palette2MaxVariation
                                     )
                                 }
-                                done?(true)
-                            } else {
-                                done?(false)
                             }
-                        case .updatePanel:
-                            // Check that current printer is still the same one we had before we made the request
-                            if let currentPrinter = PrinterManager.instance.defaultPrinter(),
-                               currentPrinterName == PrinterManager.instance.name(printer: currentPrinter) {
-                                self.printerName = currentPrinterName
-                                self.panelInfo = reply
-                                self.lastRefresh = Date()
-                                if reply["error"] == nil, let rawState = reply["state"] as? String, WatchComplicationState.normalizedState(from: rawState) != nil {
-                                    self.latestCompletion = reply["completion"] as? Double ?? 0
-                                }
-
-                                // Notify listeners that we have new panel information
-                                for delegate in self.delegates {
-                                    delegate.panelInfoUpdate(printerName: currentPrinterName, panelInfo: reply)
-                                }
-                                done?(true)
-                            } else {
-                                done?(false)
-                            }
+                            done?(true)
                         }
                     }
                 }
@@ -107,6 +157,8 @@ class PanelManager: PrinterManagerDelegate {
                 self.panelInfo = nil
                 self.lastRefresh = nil
                 self.latestCompletion = nil
+                self.latestComplication = nil
+                self.refreshGate.invalidate()
                 done?(false)
             }
         }
@@ -118,11 +170,22 @@ class PanelManager: PrinterManagerDelegate {
     func updateComplications(info: [String : Any]) {
         runOnMain {
             if let printerName = info["printer"] as? String, let state = info["state"] as? String, let completion = info["completion"] as? Double {
-                self.latestCompletion = completion
                 // Retrieve Palette 2 information if available
                 let palette2LastPing: String? = info["palette2LastPing"] as? String
                 let palette2LastVariation: String? = info["palette2LastVariation"] as? String
                 let palette2MaxVariation: String? = info["palette2MaxVariation"] as? String
+                if let defaultPrinter = PrinterManager.instance.defaultPrinter(),
+                   PrinterManager.instance.name(printer: defaultPrinter) == printerName {
+                    self.latestCompletion = completion
+                    self.latestComplication = (
+                        printerName: printerName,
+                        state: state,
+                        completion: completion,
+                        palette2LastPing: palette2LastPing,
+                        palette2LastVariation: palette2LastVariation,
+                        palette2MaxVariation: palette2MaxVariation
+                    )
+                }
                 for delegate in self.delegates {
                     delegate.updateComplications(printerName: printerName, printerState: state, completion: completion, palette2LastPing: palette2LastPing, palette2LastVariation: palette2LastVariation, palette2MaxVariation: palette2MaxVariation)
                 }
@@ -158,6 +221,8 @@ class PanelManager: PrinterManagerDelegate {
             self.panelInfo = nil
             self.lastRefresh = nil
             self.latestCompletion = nil
+            self.latestComplication = nil
+            self.refreshGate.invalidate()
 
             // Fetch state
             self.refresh(forceRefresh: true, done: nil)
@@ -174,6 +239,8 @@ class PanelManager: PrinterManagerDelegate {
             self.panelInfo = nil
             self.lastRefresh = nil
             self.latestCompletion = nil
+            self.latestComplication = nil
+            self.refreshGate.invalidate()
 
             // Fetch state
             self.refresh(forceRefresh: true, done: nil)
@@ -185,6 +252,34 @@ class PanelManager: PrinterManagerDelegate {
     // the file to get the image
     func imageReceived(image: UIImage?, cameraId: String) {
         // Do nothing
+    }
+
+    private func mergingPreservedPalette2IfNeeded(
+        reply: [String: Any],
+        printerName: String,
+        preserveMissingPalette2: Bool
+    ) -> [String: Any] {
+        guard preserveMissingPalette2,
+              reply["error"] == nil,
+              reply["palette2Cleared"] as? Bool != true,
+              reply["palette2LastPing"] == nil,
+              reply["palette2LastVariation"] == nil,
+              reply["palette2MaxVariation"] == nil,
+              let previous = latestComplication,
+              previous.printerName == printerName else {
+            return reply
+        }
+        var merged = reply
+        if let ping = previous.palette2LastPing {
+            merged["palette2LastPing"] = ping
+        }
+        if let variation = previous.palette2LastVariation {
+            merged["palette2LastVariation"] = variation
+        }
+        if let maxVariation = previous.palette2MaxVariation {
+            merged["palette2MaxVariation"] = maxVariation
+        }
+        return merged
     }
 
     private func runOnMain(_ work: @escaping () -> Void) {

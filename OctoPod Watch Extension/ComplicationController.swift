@@ -39,18 +39,26 @@ class ComplicationController: NSObject, CLKComplicationDataSource, PanelManagerD
         currentPrinterState = NSLocalizedString("Unknown", comment: "")
         completion = 0
         
-        // Listen to changes to panel information
-        PanelManager.instance.delegates.append(self)
-        
-        // Update complications with latest known information. This will also schedule next background refresh
-        if let printerName = PanelManager.instance.printerName, let panelInfo = PanelManager.instance.panelInfo {
-            panelInfoUpdate(printerName: printerName, panelInfo: panelInfo)
-        }
-        
-        // Save new value as a setting
+        // Restore saved complication content type before replaying latest complication state
         let savedContentType = UserDefaults.standard.integer(forKey: COMPLICATION_CONTENT_TYPE_KEY)
         if let restoredContentType = ContentType(rawValue: savedContentType) {
             complicationContentType = restoredContentType
+        }
+
+        // Listen to changes to panel information
+        PanelManager.instance.delegates.append(self)
+
+        // Update complications with latest known information (including job-only background
+        // refreshes that do not overwrite panelInfo). This will also schedule next background refresh.
+        if let latest = PanelManager.instance.latestComplication {
+            updateComplications(
+                printerName: latest.printerName,
+                printerState: latest.state,
+                completion: latest.completion,
+                palette2LastPing: latest.palette2LastPing,
+                palette2LastVariation: latest.palette2LastVariation,
+                palette2MaxVariation: latest.palette2MaxVariation
+            )
         }
     }
     
@@ -248,26 +256,6 @@ class ComplicationController: NSObject, CLKComplicationDataSource, PanelManagerD
     }
     
     // MARK: - PanelManagerDelegate
-    
-    func panelInfoUpdate(printerName: String, panelInfo: [String : Any]) {
-        if let error = panelInfo["error"] as? String {
-            NSLog("Not updating complication since there was an error. Error: \(error)")
-        } else if let state = panelInfo["state"] as? String {
-            var pushState = state
-            if state == "Printing from SD" {
-                pushState = "Printing"
-            } else if state.starts(with: "Offline (Error:") {
-                pushState = "Offline"
-            }
-            if pushState == "Offline" || pushState == "Operational" || pushState == "Printing" || pushState == "Paused" {
-                let completion = panelInfo["completion"] as? Double ?? 0
-                let palette2LastPing: String? = panelInfo["palette2LastPing"] as? String
-                let palette2LastVariation: String? = panelInfo["palette2LastVariation"] as? String
-                let palette2MaxVariation: String? = panelInfo["palette2MaxVariation"] as? String
-                pushUpdateToComplications(printerName: printerName, state: pushState, completion: completion, palette2LastPing: palette2LastPing, palette2LastVariation: palette2LastVariation, palette2MaxVariation: palette2MaxVariation)
-            }
-        }
-    }
     
     func updateComplications(printerName: String, printerState: String, completion: Double, palette2LastPing: String?, palette2LastVariation: String?, palette2MaxVariation: String?) {
         pushUpdateToComplications(printerName: printerName, state: printerState, completion: completion, palette2LastPing: palette2LastPing, palette2LastVariation: palette2LastVariation, palette2MaxVariation: palette2MaxVariation)

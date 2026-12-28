@@ -459,17 +459,30 @@ enum WatchComplicationState {
     }
 }
 
-/// Tracks panel refresh generations on the main queue so a timed-out or slower older refresh cannot
-/// overwrite a newer result, background errors cannot discard a foreground refresh, and job-only
-/// background replies update complications without overwriting or freshening a complete panel cache.
+/// Tracks panel and complication refresh generations on the main queue so a timed-out or slower
+/// older refresh cannot overwrite a newer result, background errors or unusable states cannot
+/// discard a foreground refresh or block its complication update, and job-only background replies
+/// update complications without overwriting or freshening a complete panel cache.
 struct WatchPanelRefreshGate {
     private var nextGeneration: UInt64 = 0
-    private var latestAppliedGeneration: UInt64 = 0
-    private var latestAppliedForegroundGeneration: UInt64 = 0
+    private var latestAppliedPanelGeneration: UInt64 = 0
+    private var latestAppliedComplicationGeneration: UInt64 = 0
 
     mutating func beginRefresh() -> UInt64 {
         nextGeneration += 1
         return nextGeneration
+    }
+
+    /// Advances both watermarks past any in-flight refresh started before a printer change.
+    mutating func invalidate() {
+        let generation = beginRefresh()
+        latestAppliedPanelGeneration = generation
+        latestAppliedComplicationGeneration = generation
+    }
+
+    /// Returns true if `generation` is the latest reply that actually updated complications.
+    func didApplyComplications(generation: UInt64) -> Bool {
+        generation == latestAppliedComplicationGeneration
     }
 
     mutating func action(
@@ -477,7 +490,8 @@ struct WatchPanelRefreshGate {
         isBackground: Bool,
         isError: Bool,
         isPartial: Bool,
-        isActive: Bool
+        isActive: Bool,
+        hasComplicationState: Bool = true
     ) -> WatchPanelRefreshAction {
         guard isActive else {
             return .ignore
@@ -486,17 +500,31 @@ struct WatchPanelRefreshGate {
             if isError {
                 return .ignore
             }
-            guard generation >= latestAppliedGeneration else {
+            if isPartial {
+                guard hasComplicationState,
+                      generation >= latestAppliedComplicationGeneration,
+                      generation >= latestAppliedPanelGeneration else {
+                    return .ignore
+                }
+                latestAppliedComplicationGeneration = generation
+                return .updateComplicationsOnly
+            }
+            guard generation >= latestAppliedPanelGeneration else {
                 return .ignore
             }
-            latestAppliedGeneration = generation
-            return isPartial ? .updateComplicationsOnly : .updatePanel
+            latestAppliedPanelGeneration = generation
+            if hasComplicationState && generation >= latestAppliedComplicationGeneration {
+                latestAppliedComplicationGeneration = generation
+            }
+            return .updatePanel
         } else {
-            guard generation >= latestAppliedForegroundGeneration else {
+            guard generation >= latestAppliedPanelGeneration else {
                 return .ignore
             }
-            latestAppliedForegroundGeneration = generation
-            latestAppliedGeneration = max(latestAppliedGeneration, generation)
+            latestAppliedPanelGeneration = generation
+            if !isError && hasComplicationState && generation >= latestAppliedComplicationGeneration {
+                latestAppliedComplicationGeneration = generation
+            }
             return .updatePanel
         }
     }

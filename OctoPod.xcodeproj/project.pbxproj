@@ -468,6 +468,7 @@
 		B7E4A1D126A30F2E00913701 /* OctoLightHAContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D026A30F2E00913701 /* OctoLightHAContractTests.swift */; };
 		B7E4A1D326A30F2E00913702 /* OctoLightHAHTTPTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D226A30F2E00913702 /* OctoLightHAHTTPTests.swift */; };
 		B7E4A1D726A30F2E00913707 /* WatchJobCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D626A30F2E00913707 /* WatchJobCommandTests.swift */; };
+		B8C4E1A226A40F2E00913801 /* WatchBackgroundRefreshRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8C4E1A026A40F2E00913801 /* WatchBackgroundRefreshRegressionTests.swift */; };
 		B7E4A1D526A30F2E00913703 /* OctoLightHAService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D426A30F2E00913703 /* OctoLightHAService.swift */; };
 		B7E4A1D626A30F2E00913703 /* OctoLightHAService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D426A30F2E00913703 /* OctoLightHAService.swift */; };
 		B7E4A1E126A30F2E00913710 /* PlainBackButtonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1E026A30F2E00913710 /* PlainBackButtonTests.swift */; };
@@ -541,6 +542,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 3DC290AD2688080C002E246F;
 			remoteInfo = "OctoPod Intent UI - Take Snapshot";
+		};
+		B8C4E1A726A40F2E00913801 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3D4527F620E15A370094CCB7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3D6EB0B3217B0D270093EC79;
+			remoteInfo = "OctoPod Watch Extension";
 		};
 		3DE5F54324FC600300BFDAD3 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -669,6 +677,8 @@
 		3D1AC8B225059AEB00529F24 /* ProgressBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressBarView.swift; sourceTree = "<group>"; };
 		3D1ECB0721ABB85700691DCB /* RemainingTimeIntentHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemainingTimeIntentHandler.swift; sourceTree = "<group>"; };
 		3D1FDCBD26A20F2E00913754 /* OctoPodTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OctoPodTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B8C4E1A026A40F2E00913801 /* WatchBackgroundRefreshRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBackgroundRefreshRegressionTests.swift; sourceTree = "<group>"; };
+		B8C4E1A126A40F2E00913801 /* OctoPod Watch Extension Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "OctoPod Watch Extension Tests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3D1FDCC126A20F2E00913754 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		3D21CE0C254A8E720051449A /* LargetDetailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargetDetailsView.swift; sourceTree = "<group>"; };
 		3D245ABA29C6C10F00B97339 /* LockedRectangularView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedRectangularView.swift; sourceTree = "<group>"; };
@@ -1158,6 +1168,13 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		B8C4E1A526A40F2E00913801 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		3D1FDCBA26A20F2E00913754 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -1383,6 +1400,14 @@
 			path = OctoPodTests;
 			sourceTree = "<group>";
 		};
+		B8C4E1AC26A40F2E00913801 /* OctoPod Watch Extension Tests */ = {
+			isa = PBXGroup;
+			children = (
+				B8C4E1A026A40F2E00913801 /* WatchBackgroundRefreshRegressionTests.swift */,
+			);
+			path = "OctoPod Watch Extension Tests";
+			sourceTree = "<group>";
+		};
 		3D34B9E127DE6A130079F39C /* Utils */ = {
 			isa = PBXGroup;
 			children = (
@@ -1476,6 +1501,7 @@
 				3D53713D240100FC00B28067 /* OctoPod TV */,
 				3D537155240100FD00B28067 /* OctoPod TVUITests */,
 				3D1FDCBE26A20F2E00913754 /* OctoPodTests */,
+				B8C4E1AC26A40F2E00913801 /* OctoPod Watch Extension Tests */,
 				3D4527FF20E15A370094CCB7 /* Products */,
 				2AF93107507B57283430D6F0 /* Frameworks */,
 			);
@@ -1495,6 +1521,7 @@
 				3DE5F53524FC600200BFDAD3 /* OctoPodWidget14Extension.appex */,
 				3DC290AE2688080C002E246F /* OctoPod Intent UI - Take Snapshot.appex */,
 				3D1FDCBD26A20F2E00913754 /* OctoPodTests.xctest */,
+				B8C4E1A126A40F2E00913801 /* OctoPod Watch Extension Tests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -2045,6 +2072,24 @@
 			productReference = 3D1FDCBD26A20F2E00913754 /* OctoPodTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		B8C4E1A326A40F2E00913801 /* OctoPod Watch Extension Tests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B8C4E1AB26A40F2E00913801 /* Build configuration list for PBXNativeTarget "OctoPod Watch Extension Tests" */;
+			buildPhases = (
+				B8C4E1A426A40F2E00913801 /* Sources */,
+				B8C4E1A526A40F2E00913801 /* Frameworks */,
+				B8C4E1A626A40F2E00913801 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B8C4E1A826A40F2E00913801 /* PBXTargetDependency */,
+			);
+			name = "OctoPod Watch Extension Tests";
+			productName = "OctoPod Watch Extension Tests";
+			productReference = B8C4E1A126A40F2E00913801 /* OctoPod Watch Extension Tests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		3D4497D921B2623400736F0F /* OctoPod Widget */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3D4497E721B2623400736F0F /* Build configuration list for PBXNativeTarget "OctoPod Widget" */;
@@ -2351,11 +2396,19 @@
 				3DE5F53424FC600200BFDAD3 /* OctoPodWidget14Extension */,
 				3DC290AD2688080C002E246F /* OctoPod Intent UI - Take Snapshot */,
 				3D1FDCBC26A20F2E00913754 /* OctoPodTests */,
+				B8C4E1A326A40F2E00913801 /* OctoPod Watch Extension Tests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		B8C4E1A626A40F2E00913801 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		3D1FDCBB26A20F2E00913754 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -2469,6 +2522,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		B8C4E1A426A40F2E00913801 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B8C4E1A226A40F2E00913801 /* WatchBackgroundRefreshRegressionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		3D1FDCB926A20F2E00913754 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -3013,6 +3074,11 @@
 			target = 3DE5F53424FC600200BFDAD3 /* OctoPodWidget14Extension */;
 			targetProxy = 3DE5F54324FC600300BFDAD3 /* PBXContainerItemProxy */;
 		};
+		B8C4E1A826A40F2E00913801 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3D6EB0B3217B0D270093EC79 /* OctoPod Watch Extension */;
+			targetProxy = B8C4E1A726A40F2E00913801 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
@@ -3390,6 +3456,48 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		B8C4E1A926A40F2E00913801 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "org.OctoPod.OctoPod.watchkitapp.watchkitextension.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OctoPod Watch Extension.appex/OctoPod Watch Extension";
+				WATCHOS_DEPLOYMENT_TARGET = 9.0;
+			};
+			name = Debug;
+		};
+		B8C4E1AA26A40F2E00913801 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "org.OctoPod.OctoPod.watchkitapp.watchkitextension.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OctoPod Watch Extension.appex/OctoPod Watch Extension";
+				WATCHOS_DEPLOYMENT_TARGET = 9.0;
+			};
+			name = Release;
+		};
 		3D1FDCC426A20F2E00913754 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -4155,6 +4263,15 @@
 			buildConfigurations = (
 				3DE5F54624FC600300BFDAD3 /* Debug */,
 				3DE5F54724FC600300BFDAD3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B8C4E1AB26A40F2E00913801 /* Build configuration list for PBXNativeTarget "OctoPod Watch Extension Tests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B8C4E1A926A40F2E00913801 /* Debug */,
+				B8C4E1AA26A40F2E00913801 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

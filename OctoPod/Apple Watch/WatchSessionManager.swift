@@ -343,6 +343,9 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
                 }
 
                 guard applyRemainingBudget() else {
+                    if !palette2PluginInstalled {
+                        reply["palette2Cleared"] = true
+                    }
                     replyHandler(reply)
                     return
                 }
@@ -396,12 +399,17 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
                                 reply["palette2LastPing"] = lastPing.percent
                                 reply["palette2LastVariation"] = lastPing.variance
                                 reply["palette2MaxVariation"] = pingStats.max
+                            } else if error == nil && response.statusCode == 200 {
+                                reply["palette2Cleared"] = true
                             }
                             // Send reply back to Apple Watch with results
                             replyHandler(reply)
                         }
                         
                     } else {
+                        if !palette2PluginInstalled {
+                            reply["palette2Cleared"] = true
+                        }
                         // Send reply back to Apple Watch with results
                         replyHandler(reply)
                     }
