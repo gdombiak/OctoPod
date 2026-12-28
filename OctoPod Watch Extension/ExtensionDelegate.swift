@@ -25,16 +25,12 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
             switch task {
             case let backgroundTask as WKApplicationRefreshBackgroundTask:
                 NSLog("Background task running. Refreshing current job info")
-                WatchBackgroundRefreshScheduler.shared.markTaskConsumed(userInfo: backgroundTask.userInfo)
-                // Pre-arm the next refresh before starting network work so WatchKit acceptance
-                // (and any rejection retry) finishes well inside the 8s coordinator deadline.
-                WatchBackgroundRefreshScheduler.shared.rearmIfNeeded(
-                    fallbackCompletion: PanelManager.instance.latestCompletion,
-                    hasDefaultPrinter: PrinterManager.instance.defaultPrinter() != nil
-                )
+                var cancelScheduleWait: (() -> Void)?
+                let refreshCycleID = WatchBackgroundRefreshScheduler.shared.beginBackgroundRefresh(userInfo: backgroundTask.userInfo)
                 // Make sure we have an OctoPrintClient
                 OctoPrintClient.instance.configure()
                 WatchBackgroundRefreshCoordinator.run(
+                    refreshDeadline: WatchBackgroundRefreshCoordinator.refreshDeadline,
                     installExpirationHandler: { handler in
                         backgroundTask.expirationHandler = handler
                     },
@@ -42,22 +38,34 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
                         backgroundTask.expirationHandler = nil
                     },
                     startRefresh: { isActive, done in
-                        // Refresh information
+                        // Refresh printer status first so cold wakes learn active print progress
+                        // before scheduling the next refresh (15m printing vs 60m idle).
                         PanelManager.instance.refresh(forceRefresh: false, isBackground: true, shouldContinue: isActive) { _ in
-                            guard isActive() else {
-                                return
-                            }
-                            // Wait for WatchKit acceptance (and retry once on rejection) inside the watchdog deadline
-                            WatchBackgroundRefreshScheduler.shared.ensureScheduled(
-                                fallbackCompletion: PanelManager.instance.latestCompletion,
-                                hasDefaultPrinter: PrinterManager.instance.defaultPrinter() != nil,
-                                completion: done
-                            )
+                            done()
                         }
                     },
+                    finalize: { done in
+                        // Wait for WatchKit acceptance (and retry once on rejection) inside the
+                        // remaining coordinator window before completing the background task.
+                        cancelScheduleWait = WatchBackgroundRefreshScheduler.shared.ensureScheduled(
+                            endingRefreshCycleID: refreshCycleID,
+                            fallbackCompletion: PanelManager.instance.latestCompletion,
+                            hasDefaultPrinter: PrinterManager.instance.defaultPrinter() != nil,
+                            completion: done
+                        )
+                    },
                     onComplete: { outcome in
+                        cancelScheduleWait?()
+                        cancelScheduleWait = nil
                         if outcome != .refreshed {
                             NSLog("Background refresh task completed early (\(outcome))")
+                            // Best-effort rearm if the task expired before `finalize` ran;
+                            // no-op when a schedule is already accepted, in flight, or capped.
+                            WatchBackgroundRefreshScheduler.shared.rearmIfNeeded(
+                                endingRefreshCycleID: refreshCycleID,
+                                fallbackCompletion: PanelManager.instance.latestCompletion,
+                                hasDefaultPrinter: PrinterManager.instance.defaultPrinter() != nil
+                            )
                         }
                         // Be sure to complete the background task once you're done.
                         backgroundTask.setTaskCompletedWithSnapshot(false)

@@ -725,6 +725,355 @@ final class WatchInterfaceModelTests: XCTestCase {
         XCTAssertEqual(freshReq.minutes, 60)
     }
 
+    func testColdWakeActivePrintSchedules15MinutesAndHungRefreshStillSchedulesBeforeHardDeadline() throws {
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+
+        // Regression (Refs #797): Cold Watch wake checks the printer BEFORE scheduling, so an
+        // active print (42.5%) books 15 minutes immediately instead of locking in a 60m pre-arm.
+        var coldSchedule = WatchBackgroundRefreshSchedule()
+        coldSchedule.markTaskConsumed(token: "prior-process-token")
+        var latestCompletion: Double?
+        let coldDone = expectation(description: "Cold wake schedules 15m after learning active print")
+        var coldOutcome: WatchBackgroundRefreshOutcome?
+        var submittedMinutes: [Int] = []
+
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 5.0,
+            refreshDeadline: 3.0,
+            installExpirationHandler: { _ in },
+            clearExpirationHandler: {},
+            startRefresh: { isActive, done in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+                    XCTAssertTrue(isActive())
+                    latestCompletion = 42.5
+                    done()
+                }
+            },
+            finalize: { done in
+                guard let req = coldSchedule.beginRearmIfNeeded(fallbackCompletion: latestCompletion, hasDefaultPrinter: true, now: t0) else {
+                    XCTFail("Expected 15m schedule request after cold-wake active print")
+                    done()
+                    return
+                }
+                submittedMinutes.append(req.minutes)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) {
+                    XCTAssertNil(coldSchedule.finishSchedule(id: req.id, succeeded: true, now: t0).nextRequest)
+                    done()
+                }
+            },
+            onComplete: { outcome in
+                XCTAssertTrue(Thread.isMainThread)
+                coldOutcome = outcome
+                coldDone.fulfill()
+            }
+        )
+        wait(for: [coldDone], timeout: 1.0)
+        XCTAssertEqual(coldOutcome, .refreshed)
+        XCTAssertEqual(submittedMinutes, [15])
+        XCTAssertTrue(coldSchedule.hasAcceptedSchedule(forMinutes: 15, at: t0))
+
+        // Hung refresh hits refreshDeadline -> flips isActive to false, runs finalize (including
+        // WatchKit rejection + retry), and completes with .timedOut well before the hard deadline.
+        var hungSchedule = WatchBackgroundRefreshSchedule()
+        hungSchedule.markTaskConsumed()
+        let hungDone = expectation(description: "Hung refresh cuts off at refreshDeadline and schedules before hard deadline")
+        var hungIsActive: (() -> Bool)?
+        var lateRefreshDone: (() -> Void)?
+        var finalizeCalls = 0
+        var hungOutcomes: [WatchBackgroundRefreshOutcome] = []
+        var retryAttempted = false
+
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 2.0,
+            refreshDeadline: 0.05,
+            installExpirationHandler: { _ in },
+            clearExpirationHandler: {},
+            startRefresh: { isActive, done in
+                hungIsActive = isActive
+                lateRefreshDone = done
+                // Intentionally never calls `done` (simulating a hung WCSession.sendMessage)
+            },
+            finalize: { done in
+                finalizeCalls += 1
+                XCTAssertEqual(hungIsActive?(), false)
+                guard let req1 = hungSchedule.beginRearmIfNeeded(fallbackCompletion: nil, hasDefaultPrinter: true, now: t0) else {
+                    XCTFail("Expected initial schedule request after refresh timeout")
+                    done()
+                    return
+                }
+                XCTAssertEqual(req1.minutes, 60)
+                // Simulate WatchKit rejecting first submission, then accepting the single retry
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+                    let retry = hungSchedule.finishSchedule(id: req1.id, succeeded: false, now: t0.addingTimeInterval(0.02)).nextRequest
+                    XCTAssertNotNil(retry)
+                    retryAttempted = true
+                    if let retry {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+                            XCTAssertNil(hungSchedule.finishSchedule(id: retry.id, succeeded: true, now: t0.addingTimeInterval(0.04)).nextRequest)
+                            done()
+                        }
+                    } else {
+                        done()
+                    }
+                }
+            },
+            onComplete: { outcome in
+                XCTAssertTrue(Thread.isMainThread)
+                hungOutcomes.append(outcome)
+                hungDone.fulfill()
+            }
+        )
+        wait(for: [hungDone], timeout: 1.0)
+        XCTAssertEqual(finalizeCalls, 1)
+        XCTAssertTrue(retryAttempted)
+        XCTAssertEqual(hungOutcomes, [.timedOut])
+        XCTAssertTrue(hungSchedule.hasAcceptedSchedule(forMinutes: 60, at: t0.addingTimeInterval(0.04)))
+        // Late refresh completion after refreshDeadline must not re-run finalize or double-complete
+        lateRefreshDone?()
+        XCTAssertEqual(finalizeCalls, 1)
+        XCTAssertEqual(hungOutcomes, [.timedOut])
+
+        // Hung finalize (WatchKit callback never returns) is still bounded by the hard deadline.
+        let hungFinalizeDone = expectation(description: "Hung finalize still completes at hard deadline")
+        var hungFinalizeOutcomes: [WatchBackgroundRefreshOutcome] = []
+        var lateFinalizeDone: (() -> Void)?
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 0.12,
+            refreshDeadline: 0.04,
+            installExpirationHandler: { _ in },
+            clearExpirationHandler: {},
+            startRefresh: { _, done in
+                done()
+            },
+            finalize: { done in
+                lateFinalizeDone = done
+            },
+            onComplete: { outcome in
+                XCTAssertTrue(Thread.isMainThread)
+                hungFinalizeOutcomes.append(outcome)
+                hungFinalizeDone.fulfill()
+            }
+        )
+        wait(for: [hungFinalizeDone], timeout: 1.0)
+        lateFinalizeDone?()
+        XCTAssertEqual(hungFinalizeOutcomes, [.timedOut])
+
+        // Early watchOS expiration during refresh skips finalize, flips isActive to false, and completes once.
+        let earlyExpireDone = expectation(description: "Early expiration completes without running finalize")
+        var expireHandler: (() -> Void)?
+        var expireIsActive: (() -> Bool)?
+        var expiredFinalizeCalled = false
+        var expiredOutcomes: [WatchBackgroundRefreshOutcome] = []
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 5.0,
+            refreshDeadline: 3.0,
+            installExpirationHandler: { expireHandler = $0 },
+            clearExpirationHandler: { expireHandler = nil },
+            startRefresh: { isActive, _ in
+                expireIsActive = isActive
+            },
+            finalize: { done in
+                expiredFinalizeCalled = true
+                done()
+            },
+            onComplete: { outcome in
+                XCTAssertTrue(Thread.isMainThread)
+                expiredOutcomes.append(outcome)
+                earlyExpireDone.fulfill()
+            }
+        )
+        expireHandler?()
+        wait(for: [earlyExpireDone], timeout: 1.0)
+        XCTAssertEqual(expireIsActive?(), false)
+        XCTAssertFalse(expiredFinalizeCalled)
+        XCTAssertEqual(expiredOutcomes, [.expired])
+        XCTAssertNil(expireHandler)
+
+        // Duplicate synchronous refresh & finalize completions run finalize once and onComplete once.
+        var syncFinalizeCount = 0
+        var syncCompleteOutcomes: [WatchBackgroundRefreshOutcome] = []
+        WatchBackgroundRefreshCoordinator.run(
+            deadline: 5.0,
+            refreshDeadline: 3.0,
+            installExpirationHandler: { _ in },
+            clearExpirationHandler: {},
+            startRefresh: { _, done in
+                done()
+                done()
+            },
+            finalize: { done in
+                syncFinalizeCount += 1
+                done()
+                done()
+            },
+            onComplete: { outcome in
+                syncCompleteOutcomes.append(outcome)
+            }
+        )
+        XCTAssertEqual(syncFinalizeCount, 1)
+        XCTAssertEqual(syncCompleteOutcomes, [.refreshed])
+    }
+
+    func testBackgroundRefreshSchedulerDefersOverlappingPushesHandlesOverlappingWakesAndCancelsWaiters() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+        struct PendingSubmission {
+            let date: Date
+            let token: String
+            let complete: (Error?) -> Void
+        }
+
+        // Case 1: Overlapping idle push during a cold wake must NOT lock in 60 minutes before
+        // the printer replies with an active print (42.5%).
+        var submissions: [PendingSubmission] = []
+        let scheduler = WatchBackgroundRefreshScheduler(
+            submitRefresh: { date, userInfo, completion in
+                submissions.append(PendingSubmission(date: date, token: userInfo as String, complete: completion))
+            },
+            nowProvider: { now }
+        )
+
+        let cycle1 = scheduler.beginBackgroundRefresh(userInfo: "previous-process-token")
+        XCTAssertTrue(scheduler.schedule.hasActiveRefreshCycle)
+
+        // Overlapping idle complication push arrives during Stage 1 -> updates cadence memory but defers submission
+        scheduler.schedule(completion: 0)
+        XCTAssertTrue(submissions.isEmpty)
+        XCTAssertEqual(scheduler.schedule.lastKnownCompletion, 0)
+
+        // Printer replies with active print (42.5%) -> ComplicationController notifies schedule(42.5),
+        // then finalize ends cycle1 and submits 15m once
+        scheduler.schedule(completion: 42.5)
+        XCTAssertTrue(submissions.isEmpty)
+
+        let coldSettled = expectation(description: "Cold wake schedules 15m after deferred idle push")
+        let cancelCold = scheduler.ensureScheduled(
+            endingRefreshCycleID: cycle1,
+            fallbackCompletion: 42.5,
+            hasDefaultPrinter: true
+        ) {
+            coldSettled.fulfill()
+        }
+        XCTAssertFalse(scheduler.schedule.hasActiveRefreshCycle)
+        XCTAssertEqual(submissions.count, 1)
+        XCTAssertEqual(submissions[0].date, now.addingTimeInterval(15 * 60))
+        XCTAssertEqual(scheduler.pendingWaiterCount, 1)
+
+        submissions[0].complete(nil)
+        wait(for: [coldSettled], timeout: 1.0)
+        cancelCold() // Idempotent after drain
+        XCTAssertEqual(scheduler.pendingWaiterCount, 0)
+        XCTAssertTrue(scheduler.schedule.hasAcceptedSchedule(forMinutes: 15, at: now))
+
+        // Older wake arriving while a valid 15m successor is already accepted preserves the 15m successor
+        // and completes ensureScheduled synchronously leaving zero waiters behind.
+        let olderCycle = scheduler.beginBackgroundRefresh(userInfo: "stale-earlier-token")
+        var syncCompleted = false
+        let cancelSync = scheduler.ensureScheduled(
+            endingRefreshCycleID: olderCycle,
+            fallbackCompletion: 0,
+            hasDefaultPrinter: true
+        ) {
+            syncCompleted = true
+        }
+        XCTAssertTrue(syncCompleted)
+        XCTAssertEqual(scheduler.pendingWaiterCount, 0)
+        XCTAssertEqual(submissions.count, 1)
+        XCTAssertTrue(scheduler.schedule.hasAcceptedSchedule(forMinutes: 15, at: now))
+        cancelSync()
+
+        // Case 2: Two overlapping wakes where wake A expires early while wake B is still refreshing.
+        // Wake A expiring releases only wake A's cycle ID without locking in 60m; wake B then books 15m.
+        var overlapSubmissions: [PendingSubmission] = []
+        let overlapScheduler = WatchBackgroundRefreshScheduler(
+            submitRefresh: { date, userInfo, completion in
+                overlapSubmissions.append(PendingSubmission(date: date, token: userInfo as String, complete: completion))
+            },
+            nowProvider: { now }
+        )
+
+        let wakeA = overlapScheduler.beginBackgroundRefresh(userInfo: nil)
+        let wakeB = overlapScheduler.beginBackgroundRefresh(userInfo: nil)
+        // Wake A expires early -> removes only wakeA; wakeB still owns the scheduling decision
+        overlapScheduler.rearmIfNeeded(endingRefreshCycleID: wakeA, fallbackCompletion: nil, hasDefaultPrinter: true)
+        XCTAssertTrue(overlapScheduler.schedule.hasActiveRefreshCycle)
+        XCTAssertTrue(overlapSubmissions.isEmpty)
+
+        // Wake B finishes with active print (42.5%) -> ends wakeB and schedules 15m
+        let wakeBSettled = expectation(description: "Wake B schedules 15m after wake A expired")
+        overlapScheduler.ensureScheduled(
+            endingRefreshCycleID: wakeB,
+            fallbackCompletion: 42.5,
+            hasDefaultPrinter: true
+        ) {
+            wakeBSettled.fulfill()
+        }
+        XCTAssertEqual(overlapSubmissions.count, 1)
+        XCTAssertEqual(overlapSubmissions[0].date, now.addingTimeInterval(15 * 60))
+        overlapSubmissions[0].complete(nil)
+        wait(for: [wakeBSettled], timeout: 1.0)
+        XCTAssertTrue(overlapScheduler.schedule.hasAcceptedSchedule(forMinutes: 15, at: now))
+
+        // Case 3: Waiter cancellation on timeout/expiration releases only the cancelled waiter (and any
+        // captured task object), preserves the single in-flight submission and other waiters, and lets
+        // a late WatchKit callback settle cleanly without firing the cancelled waiter.
+        var cancelSubmissions: [PendingSubmission] = []
+        let cancelScheduler = WatchBackgroundRefreshScheduler(
+            submitRefresh: { date, userInfo, completion in
+                cancelSubmissions.append(PendingSubmission(date: date, token: userInfo as String, complete: completion))
+            },
+            nowProvider: { now }
+        )
+
+        final class MockBackgroundTask {}
+        weak var weakTask: MockBackgroundTask?
+        var cancelledWaiterFired = false
+        var cancelFirstWaiter: (() -> Void)?
+
+        let waiterCycle = cancelScheduler.beginBackgroundRefresh(userInfo: nil)
+        autoreleasepool {
+            let task = MockBackgroundTask()
+            weakTask = task
+            cancelFirstWaiter = cancelScheduler.ensureScheduled(
+                endingRefreshCycleID: waiterCycle,
+                fallbackCompletion: 42.5,
+                hasDefaultPrinter: true
+            ) {
+                _ = task
+                cancelledWaiterFired = true
+            }
+        }
+        XCTAssertNotNil(weakTask)
+        XCTAssertEqual(cancelSubmissions.count, 1)
+        XCTAssertEqual(cancelScheduler.pendingWaiterCount, 1)
+
+        // A second waiter joins the same in-flight submission
+        let secondWaiterDone = expectation(description: "Non-cancelled waiter still receives settlement")
+        cancelScheduler.ensureScheduled(
+            fallbackCompletion: 42.5,
+            hasDefaultPrinter: true
+        ) {
+            secondWaiterDone.fulfill()
+        }
+        XCTAssertEqual(cancelScheduler.pendingWaiterCount, 2)
+        XCTAssertEqual(cancelSubmissions.count, 1)
+
+        // First task hits hard deadline -> cancels its waiter (idempotently), releasing task immediately
+        cancelFirstWaiter?()
+        cancelFirstWaiter?()
+        cancelFirstWaiter = nil
+        XCTAssertNil(weakTask)
+        XCTAssertEqual(cancelScheduler.pendingWaiterCount, 1)
+        XCTAssertTrue(cancelScheduler.schedule.hasInFlightRequest)
+
+        // Late WatchKit callback arrives after first task completed -> accepts 15m and wakes only second waiter
+        cancelSubmissions[0].complete(nil)
+        wait(for: [secondWaiterDone], timeout: 1.0)
+        XCTAssertFalse(cancelledWaiterFired)
+        XCTAssertEqual(cancelScheduler.pendingWaiterCount, 0)
+        XCTAssertTrue(cancelScheduler.schedule.hasAcceptedSchedule(forMinutes: 15, at: now))
+    }
+
     func testConnectivityTaskDrainWaitsForActivationAndPendingContentThenDrainsAllWaiters() {
         var drain = WatchConnectivityTaskDrain()
         var completedTasks: [String] = []

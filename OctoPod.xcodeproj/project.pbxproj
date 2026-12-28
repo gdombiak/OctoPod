@@ -458,6 +458,7 @@
 		A7C3E1BB26A40F2E00913705 /* CamerasWatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1BA26A40F2E00913705 /* CamerasWatchView.swift */; };
 		A7C3E1BD26A40F2E00913706 /* WatchInterfaceModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1BC26A40F2E00913706 /* WatchInterfaceModelTests.swift */; };
 		A7C3E1C126A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1C026A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift */; };
+		A7C3E1CB26A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1C026A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift */; };
 		A7C3E1C326A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1C226A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift */; };
 		A7C3E1C426A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1C226A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift */; };
 		A7C3E1C626A40F2E00913709 /* WatchConnectivityTaskDrain.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1C526A40F2E00913709 /* WatchConnectivityTaskDrain.swift */; };
@@ -2498,6 +2499,7 @@
 				A7C3E1BD26A40F2E00913706 /* WatchInterfaceModelTests.swift in Sources */,
 				B7E4A1D726A30F2E00913707 /* WatchJobCommandTests.swift in Sources */,
 				A7C3E1C426A40F2E00913708 /* WatchBackgroundRefreshSchedule.swift in Sources */,
+				A7C3E1CB26A40F2E00913707 /* WatchBackgroundRefreshScheduler.swift in Sources */,
 				A7C3E1C726A40F2E00913709 /* WatchConnectivityTaskDrain.swift in Sources */,
 				A7C3E1CA26A40F2E0091370A /* WatchJobCommandDispatcher.swift in Sources */,
 				A7C3E1B326A40F2E00913701 /* WatchInterfaceModel.swift in Sources */,

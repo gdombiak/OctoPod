@@ -25,6 +25,8 @@ struct WatchBackgroundRefreshSchedule {
     private(set) var lastKnownCompletion: Double?
 
     private var latestRequestID: UInt64 = 0
+    private var latestRefreshCycleID: UInt64 = 0
+    private var activeRefreshCycleIDs: Set<UInt64> = []
     private var consumedInFlightTokens: Set<String> = []
     private var failureCount = 0
     private var lastFailureDate: Date?
@@ -54,6 +56,24 @@ struct WatchBackgroundRefreshSchedule {
         inFlightRequest != nil
     }
 
+    var hasActiveRefreshCycle: Bool {
+        !activeRefreshCycleIDs.isEmpty
+    }
+
+    /// Registers an active background refresh cycle and marks the delivered task token consumed.
+    /// While any refresh cycle is active, complication pushes and retries still record cadence
+    /// updates but defer WatchKit submission until the cycle ends.
+    mutating func beginBackgroundRefresh(token: String? = nil) -> UInt64 {
+        markTaskConsumed(token: token)
+        latestRefreshCycleID += 1
+        activeRefreshCycleIDs.insert(latestRefreshCycleID)
+        return latestRefreshCycleID
+    }
+
+    mutating func endBackgroundRefresh(id: UInt64) {
+        activeRefreshCycleIDs.remove(id)
+    }
+
     /// Marks the delivered background refresh task as consumed using its `userInfo` token.
     /// Invalidates only the request that actually fired so delivering an older or untagged task
     /// cannot discard a newer identified future or in-flight schedule.
@@ -78,20 +98,26 @@ struct WatchBackgroundRefreshSchedule {
     }
 
     /// Records the latest cadence from a complication update and returns a request to submit now
-    /// only if no future schedule is already accepted and no submission is in flight.
+    /// only if no refresh cycle is active, no future schedule is already accepted, and no
+    /// submission is in flight.
     mutating func beginSchedule(completion: Double, now: Date = Date()) -> Request? {
         lastKnownCompletion = completion
         return nextRequestIfNeeded(minutes: Self.intervalMinutes(completion: completion), now: now)
     }
 
-    /// Records the latest known cadence for a background task (pre-arm or post-refresh) and
-    /// returns a request to submit now only if no future schedule is already accepted and no
-    /// submission is in flight.
+    /// Atomically ends `endingRefreshCycleID` (if provided), records the latest known cadence for
+    /// a background task (post-refresh or expiration fallback), and returns a request to submit
+    /// now only if no refresh cycle remains active, no future schedule is already accepted, and
+    /// no submission is in flight.
     mutating func beginRearmIfNeeded(
+        endingRefreshCycleID: UInt64? = nil,
         fallbackCompletion: Double? = nil,
         hasDefaultPrinter: Bool = true,
         now: Date = Date()
     ) -> Request? {
+        if let endingRefreshCycleID {
+            activeRefreshCycleIDs.remove(endingRefreshCycleID)
+        }
         if !hasDefaultPrinter {
             clearKnownCompletion()
         } else if let fallbackCompletion {
@@ -128,7 +154,7 @@ struct WatchBackgroundRefreshSchedule {
     }
 
     private mutating func nextRequestIfNeeded(minutes: Int, now: Date) -> Request? {
-        guard inFlightRequest == nil, !hasAcceptedSchedule(at: now) else {
+        guard activeRefreshCycleIDs.isEmpty, inFlightRequest == nil, !hasAcceptedSchedule(at: now) else {
             return nil
         }
         if let lastFailureDate {

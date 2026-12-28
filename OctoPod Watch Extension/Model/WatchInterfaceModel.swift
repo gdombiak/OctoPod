@@ -504,51 +504,69 @@ struct WatchPanelRefreshGate {
 
 /// Guards a watchOS background refresh task against the 15-second wall-clock watchdog (0xc51bad02).
 /// Guarantees `onComplete` runs exactly once on `queue` (default `.main`) — on refresh completion,
-/// watchOS expiration, or the safety deadline. The coordinator keeps itself alive via its active
-/// timer/callbacks until `finish` runs, then releases them.
+/// watchOS expiration, or the safety deadline. When `finalize` is provided, an optional
+/// `refreshDeadline` bounds stage 1 (`startRefresh`) so stage 2 (`finalize`, e.g. WatchKit
+/// next-refresh scheduling and retry) still has dedicated time before the hard `deadline`.
+/// The coordinator keeps itself alive via its active timer/callbacks until `finish` runs, then
+/// releases them.
 final class WatchBackgroundRefreshCoordinator {
     static let backgroundRequestTimeout: TimeInterval = 3
     static let backgroundResourceTimeout: TimeInterval = 5
+    static let refreshDeadline: TimeInterval = 6.5
     static let safetyDeadline: TimeInterval = 8
 
     private let lock = NSLock()
     private var completed = false
-    private var timer: DispatchSourceTimer?
+    private var refreshEnded = false
+    private var deadlineTimer: DispatchSourceTimer?
+    private var refreshTimer: DispatchSourceTimer?
 
     static func run(
         deadline: TimeInterval = safetyDeadline,
+        refreshDeadline: TimeInterval? = nil,
         queue: DispatchQueue = .main,
         installExpirationHandler: (@escaping () -> Void) -> Void,
         clearExpirationHandler: @escaping () -> Void,
         startRefresh: (_ isActive: @escaping () -> Bool, _ done: @escaping () -> Void) -> Void,
+        finalize: ((_ done: @escaping () -> Void) -> Void)? = nil,
         onComplete: @escaping (WatchBackgroundRefreshOutcome) -> Void
     ) {
         let coordinator = WatchBackgroundRefreshCoordinator()
         coordinator.start(
             deadline: deadline,
+            refreshDeadline: refreshDeadline,
             queue: queue,
             installExpirationHandler: installExpirationHandler,
             clearExpirationHandler: clearExpirationHandler,
             startRefresh: startRefresh,
+            finalize: finalize,
             onComplete: onComplete
         )
     }
 
     private func start(
         deadline: TimeInterval,
+        refreshDeadline: TimeInterval?,
         queue: DispatchQueue,
         installExpirationHandler: (@escaping () -> Void) -> Void,
         clearExpirationHandler: @escaping () -> Void,
         startRefresh: (_ isActive: @escaping () -> Bool, _ done: @escaping () -> Void) -> Void,
+        finalize: ((_ done: @escaping () -> Void) -> Void)?,
         onComplete: @escaping (WatchBackgroundRefreshOutcome) -> Void
     ) {
+        let isCompleted: () -> Bool = {
+            self.lock.lock()
+            defer { self.lock.unlock() }
+            return self.completed
+        }
+
         let isActive: () -> Bool = {
             self.lock.lock()
             defer { self.lock.unlock() }
-            return !self.completed
+            return !self.completed && !self.refreshEnded
         }
 
-        // Strong `self` capture keeps the coordinator alive until completion cancels the timer
+        // Strong `self` capture keeps the coordinator alive until completion cancels the timers
         // and clears `expirationHandler`.
         let finish: (WatchBackgroundRefreshOutcome) -> Void = { outcome in
             self.lock.lock()
@@ -557,12 +575,17 @@ final class WatchBackgroundRefreshCoordinator {
                 return
             }
             self.completed = true
-            let activeTimer = self.timer
-            self.timer = nil
+            self.refreshEnded = true
+            let activeDeadlineTimer = self.deadlineTimer
+            self.deadlineTimer = nil
+            let activeRefreshTimer = self.refreshTimer
+            self.refreshTimer = nil
             self.lock.unlock()
 
-            activeTimer?.setEventHandler {}
-            activeTimer?.cancel()
+            activeRefreshTimer?.setEventHandler {}
+            activeRefreshTimer?.cancel()
+            activeDeadlineTimer?.setEventHandler {}
+            activeDeadlineTimer?.cancel()
 
             let complete = {
                 clearExpirationHandler()
@@ -575,24 +598,73 @@ final class WatchBackgroundRefreshCoordinator {
             }
         }
 
+        let endRefresh: (Bool) -> Void = { timedOut in
+            self.lock.lock()
+            if self.completed || self.refreshEnded {
+                self.lock.unlock()
+                return
+            }
+            self.refreshEnded = true
+            let activeRefreshTimer = self.refreshTimer
+            self.refreshTimer = nil
+            self.lock.unlock()
+
+            activeRefreshTimer?.setEventHandler {}
+            activeRefreshTimer?.cancel()
+
+            let outcome: WatchBackgroundRefreshOutcome = timedOut ? .timedOut : .refreshed
+            guard let finalize else {
+                finish(outcome)
+                return
+            }
+
+            let runFinalize = {
+                guard !isCompleted() else {
+                    return
+                }
+                finalize {
+                    finish(outcome)
+                }
+            }
+            if queue === DispatchQueue.main && Thread.isMainThread {
+                runFinalize()
+            } else {
+                queue.async(execute: runFinalize)
+            }
+        }
+
         installExpirationHandler {
             finish(.expired)
         }
 
         lock.lock()
         if !completed {
-            let timer = DispatchSource.makeTimerSource(queue: queue)
-            timer.schedule(deadline: .now() + deadline)
-            timer.setEventHandler {
+            let deadlineTimer = DispatchSource.makeTimerSource(queue: queue)
+            deadlineTimer.schedule(deadline: .now() + deadline)
+            deadlineTimer.setEventHandler {
                 finish(.timedOut)
             }
-            self.timer = timer
-            timer.resume()
+            self.deadlineTimer = deadlineTimer
+            deadlineTimer.resume()
+
+            if let refreshDeadline, refreshDeadline < deadline {
+                let refreshTimer = DispatchSource.makeTimerSource(queue: queue)
+                refreshTimer.schedule(deadline: .now() + refreshDeadline)
+                refreshTimer.setEventHandler {
+                    endRefresh(true)
+                }
+                self.refreshTimer = refreshTimer
+                refreshTimer.resume()
+            }
         }
         lock.unlock()
 
+        guard !isCompleted() else {
+            return
+        }
+
         startRefresh(isActive) {
-            finish(.refreshed)
+            endRefresh(false)
         }
     }
 }
