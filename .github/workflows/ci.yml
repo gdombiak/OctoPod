@@ -1,0 +1,175 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  SPM_CACHE_PATH: .build/SourcePackages
+
+jobs:
+  ios-tests:
+    name: iOS Tests
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          if [ -d "/Applications/Xcode_27.2.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_27.2.app/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.SPM_CACHE_PATH }}
+          key: spm-ios-${{ runner.arch }}-${{ hashFiles('OctoPod.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            spm-ios-${{ runner.arch }}-
+
+      - name: Resolve iOS simulator
+        id: sim
+        run: |
+          UDID=$(python3 - <<'PY'
+          import json, re, subprocess, sys
+
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "SimRuntime.iOS-" not in runtime:
+                  continue
+              version = tuple(int(part) for part in re.findall(r"\d+", runtime))
+              for d in devices:
+                  if not d.get("isAvailable", False):
+                      continue
+                  name = d.get("name", "")
+                  if not name.startswith("iPhone"):
+                      continue
+                  # Prefer newest iOS runtime, then Pro (non-Max) model, then newest model name.
+                  score = (version, "Pro" in name and "Max" not in name, name)
+                  candidates.append((score, d["udid"], name, runtime))
+          if not candidates:
+              sys.exit("No available iPhone simulator found")
+          candidates.sort(key=lambda item: item[0], reverse=True)
+          _, udid, name, runtime = candidates[0]
+          print(f"Selected simulator: {name} ({runtime}) [{udid}]", file=sys.stderr)
+          print(udid)
+          PY
+          )
+          echo "udid=${UDID}" >> "$GITHUB_OUTPUT"
+
+      - name: Run OctoPodTests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project OctoPod.xcodeproj \
+            -scheme OctoPod \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -clonedSourcePackagesDirPath "${{ env.SPM_CACHE_PATH }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+  watch-tests:
+    name: Watch Tests
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          if [ -d "/Applications/Xcode_27.2.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_27.2.app/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.SPM_CACHE_PATH }}
+          key: spm-watch-${{ runner.arch }}-${{ hashFiles('OctoPod.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            spm-watch-${{ runner.arch }}-
+
+      - name: Resolve watchOS simulator
+        id: sim
+        run: |
+          UDID=$(python3 - <<'PY'
+          import json, re, subprocess, sys
+
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "SimRuntime.watchOS-" not in runtime:
+                  continue
+              version = tuple(int(part) for part in re.findall(r"\d+", runtime))
+              for d in devices:
+                  if not d.get("isAvailable", False):
+                      continue
+                  name = d.get("name", "")
+                  if not name.startswith("Apple Watch"):
+                      continue
+                  score = (version, "Series" in name, name)
+                  candidates.append((score, d["udid"], name, runtime))
+          if not candidates:
+              sys.exit("No available Apple Watch simulator found")
+          candidates.sort(key=lambda item: item[0], reverse=True)
+          _, udid, name, runtime = candidates[0]
+          print(f"Selected simulator: {name} ({runtime}) [{udid}]", file=sys.stderr)
+          print(udid)
+          PY
+          )
+          echo "udid=${UDID}" >> "$GITHUB_OUTPUT"
+
+      - name: Run OctoPod Watch Extension Tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project OctoPod.xcodeproj \
+            -scheme "OctoPod Watch" \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -clonedSourcePackagesDirPath "${{ env.SPM_CACHE_PATH }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+  tvos-build:
+    name: tvOS Build
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          if [ -d "/Applications/Xcode_27.2.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_27.2.app/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.SPM_CACHE_PATH }}
+          key: spm-tvos-${{ runner.arch }}-${{ hashFiles('OctoPod.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            spm-tvos-${{ runner.arch }}-
+
+      - name: Build OctoPod TV
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project OctoPod.xcodeproj \
+            -scheme "OctoPod TV" \
+            -destination "generic/platform=tvOS Simulator" \
+            -clonedSourcePackagesDirPath "${{ env.SPM_CACHE_PATH }}" \
+            CODE_SIGNING_ALLOWED=NO
