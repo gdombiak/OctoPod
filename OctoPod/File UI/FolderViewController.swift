@@ -341,7 +341,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
             files.remove(at: indexPath.row)
         }
         // Remove from model in memory
-        folder.children!.remove(at: indexPath.row)
+        folder.children!.removeAll { $0 == printFile }
         // Refresh UI
         self.tableView.reloadData()
         // Delete from server (if failed then show error message and reload)
