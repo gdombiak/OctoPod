@@ -5,6 +5,7 @@ on:
     branches: [master]
   push:
     branches: [master]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -17,8 +18,38 @@ env:
   SPM_CACHE_PATH: .build/SourcePackages
 
 jobs:
+  changes:
+    name: Detect Affected Targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.detect.outputs.ios }}
+      watch: ${{ steps.detect.outputs.watch }}
+      tvos: ${{ steps.detect.outputs.tvos }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect affected targets
+        id: detect
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python3 .github/scripts/detect_targets.py --all
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 .github/scripts/detect_targets.py \
+              --base "${{ github.event.pull_request.base.sha }}" \
+              --head "${{ github.event.pull_request.head.sha }}"
+          else
+            python3 .github/scripts/detect_targets.py \
+              --base "${{ github.event.before }}" \
+              --head "${{ github.sha }}"
+          fi
+
   ios-tests:
     name: iOS Tests
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -74,17 +105,28 @@ jobs:
       - name: Run OctoPodTests
         run: |
           set -o pipefail
+          rm -rf "${{ runner.temp }}/ios.xcresult"
           xcodebuild test \
             -project OctoPod.xcodeproj \
             -scheme OctoPod \
             -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath "${{ runner.temp }}/ios.xcresult" \
             -clonedSourcePackagesDirPath "${{ env.SPM_CACHE_PATH }}" \
             CODE_SIGN_IDENTITY=- \
             CODE_SIGNING_REQUIRED=NO \
             DEVELOPMENT_TEAM=
 
+      - name: Publish iOS test summary
+        if: always()
+        run: |
+          python3 .github/scripts/summarize_xcresult.py \
+            --title "iOS Tests (OctoPodTests)" \
+            --xcresult "${{ runner.temp }}/ios.xcresult"
+
   watch-tests:
     name: Watch Tests
+    needs: changes
+    if: needs.changes.outputs.watch == 'true'
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -139,17 +181,28 @@ jobs:
       - name: Run OctoPod Watch Extension Tests
         run: |
           set -o pipefail
+          rm -rf "${{ runner.temp }}/watch.xcresult"
           xcodebuild test \
             -project OctoPod.xcodeproj \
             -scheme "OctoPod Watch" \
             -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath "${{ runner.temp }}/watch.xcresult" \
             -clonedSourcePackagesDirPath "${{ env.SPM_CACHE_PATH }}" \
             CODE_SIGN_IDENTITY=- \
             CODE_SIGNING_REQUIRED=NO \
             DEVELOPMENT_TEAM=
 
+      - name: Publish Watch test summary
+        if: always()
+        run: |
+          python3 .github/scripts/summarize_xcresult.py \
+            --title "Watch Tests (OctoPod Watch Extension Tests)" \
+            --xcresult "${{ runner.temp }}/watch.xcresult"
+
   tvos-build:
     name: tvOS Build
+    needs: changes
+    if: needs.changes.outputs.tvos == 'true'
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -181,3 +234,24 @@ jobs:
             CODE_SIGN_IDENTITY=- \
             CODE_SIGNING_REQUIRED=NO \
             DEVELOPMENT_TEAM=
+
+  ci-gate:
+    name: CI
+    needs: [changes, ios-tests, watch-tests, tvos-build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify required CI results
+        run: |
+          for result in \
+            "${{ needs.changes.result }}" \
+            "${{ needs.ios-tests.result }}" \
+            "${{ needs.watch-tests.result }}" \
+            "${{ needs.tvos-build.result }}"; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "A CI job did not succeed (result=$result)"
+              exit 1
+            fi
+          done
+          echo "All scheduled CI jobs passed."
