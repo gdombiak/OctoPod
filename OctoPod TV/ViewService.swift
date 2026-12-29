@@ -48,13 +48,13 @@ class ViewService: ObservableObject, OctoPrintClientDelegate, OctoPrintPluginsDe
         self.clearValues()
 
         // Listen to events coming from OctoPrintClient
-        octoPrintClient.delegates.append(self)
+        octoPrintClient.add(octoPrintClientDelegate: self)
 
         // Listen to changes to OctoPrint Plugin messages
-        octoPrintClient.octoPrintPluginsDelegates.append(self)
+        octoPrintClient.add(octoPrintPluginsDelegate: self)
 
         // Listen to changes to OctoPrint Settings (for camera events)
-        octoPrintClient.octoPrintSettingsDelegates.append(self)
+        octoPrintClient.add(octoPrintSettingsDelegate: self)
     }
     
     func clearValues() {

@@ -104,7 +104,7 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
         sortAndRender()
         
         // Listen to changes to OctoPrint Settings
-        octoprintClient.octoPrintSettingsDelegates.append(self)
+        octoprintClient.add(octoPrintSettingsDelegate: self)
 
         // A tap on a dot changes the control only. The page controller does not follow it.
         pageControl.addTarget(self, action: #selector(pageControlChanged(_:)), for: .valueChanged)

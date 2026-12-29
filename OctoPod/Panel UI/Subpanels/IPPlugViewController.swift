@@ -30,9 +30,9 @@ class IPPlugViewController: SubpanelTableViewController, SubpanelViewController,
         // Refresh table
         self.tableView.reloadData()
         // Listen to changes to OctoPrint Plugin messages
-        octoprintClient.octoPrintPluginsDelegates.append(self)
+        octoprintClient.add(octoPrintPluginsDelegate: self)
         // Listen to changes to OctoPrint Settings
-        octoprintClient.octoPrintSettingsDelegates.append(self)
+        octoprintClient.add(octoPrintSettingsDelegate: self)
         // For each plug we need to check its state (answer will be reported via websockets)
         checkPlugsState()
     }

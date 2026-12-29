@@ -35,7 +35,7 @@ class PSUControlViewController: ThemedStaticUITableViewController, SubpanelViewC
         controlPowerLabel.textColor = labelColor
         
         // Listen to changes to OctoPrint Plugin messages
-        octoprintClient.octoPrintPluginsDelegates.append(self)
+        octoprintClient.add(octoPrintPluginsDelegate: self)
         
         // Enable power button only if app is not locked
         powerButton.isEnabled = !appConfiguration.appLocked()

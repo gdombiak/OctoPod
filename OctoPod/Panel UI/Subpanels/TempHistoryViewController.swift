@@ -78,7 +78,7 @@ class TempHistoryViewController: UIViewController, SubpanelViewController, OctoP
         paintChart()
 
         // Listen to changes to OctoPrint Plugin messages
-        octoprintClient.octoPrintPluginsDelegates.append(self)
+        octoprintClient.add(octoPrintPluginsDelegate: self)
     }
 
     override func viewWillDisappear(_ animated: Bool) {

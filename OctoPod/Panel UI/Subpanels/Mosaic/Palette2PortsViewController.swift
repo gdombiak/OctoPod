@@ -14,7 +14,7 @@ class Palette2PortsViewController: ThemedDynamicUITableViewController, OctoPrint
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         // Listen to changes to OctoPrint Plugin messages
-        octoprintClient.octoPrintPluginsDelegates.append(self)
+        octoprintClient.add(octoPrintPluginsDelegate: self)
 
         // Fetch and render available ports
         refreshPorts(done: nil)

@@ -148,11 +148,11 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     private func configureForCoreDataReadyAppearance() {
         if !coreDataAppearanceSetupActive {
             if !listeningToOctoPrintEvents {
-                octoprintClient.delegates.append(self)
+                octoprintClient.add(octoPrintClientDelegate: self)
                 listeningToOctoPrintEvents = true
             }
             // Listen to changes to OctoPrint Settings in case the camera orientation has changed
-            octoprintClient.octoPrintSettingsDelegates.append(self)
+            octoprintClient.add(octoPrintSettingsDelegate: self)
             // Listen to changes when app is locked or unlocked
             appConfiguration.delegates.append(self)
             // Listen to changes to default printer

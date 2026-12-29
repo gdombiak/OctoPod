@@ -11,7 +11,7 @@ class LiveActivitiesManager: OctoPrintClientDelegate {
         self.octoprintClient = octoprintClient
         
         // Listen to events coming from OctoPrintClient
-        octoprintClient.delegates.append(self)
+        octoprintClient.add(octoPrintClientDelegate: self)
     }
     
     func start() {

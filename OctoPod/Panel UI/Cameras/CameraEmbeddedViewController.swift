@@ -96,10 +96,10 @@ class CameraEmbeddedViewController: UIViewController, OctoPrintSettingsDelegate,
         renderPrinter(appActive: UIApplication.shared.applicationState != .background)
         
         // Listen to changes to OctoPrint Plugin messages
-        octoprintClient.octoPrintPluginsDelegates.append(self)
+        octoprintClient.add(octoPrintPluginsDelegate: self)
 
         // Listen to changes to OctoPrint Settings in case the camera orientation has changed
-        octoprintClient.octoPrintSettingsDelegates.append(self)
+        octoprintClient.add(octoPrintSettingsDelegate: self)
     }
 
     override func viewWillDisappear(_ animated: Bool) {

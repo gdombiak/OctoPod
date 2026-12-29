@@ -18,7 +18,7 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         super.init()
         
         // Listen to changes to OctoPrint Settings
-        octoprintClient.octoPrintSettingsDelegates.append(self)
+        octoprintClient.add(octoPrintSettingsDelegate: self)
 
         // Listen to iCloud changes. Printers may be modified from iPad and
         // when iPhone gets notified then we will reach and push to Apple Watch

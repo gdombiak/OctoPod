@@ -133,9 +133,9 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
         super.viewWillAppear(animated)
         
         // Listen to PrintProfile events
-        octoprintClient.printerProfilesDelegates.append(self)
+        octoprintClient.add(printerProfilesDelegate: self)
         // Listen to events coming from OctoPrintClient
-        octoprintClient.delegates.append(self)
+        octoprintClient.add(octoPrintClientDelegate: self)
         // Listen to changes when app is locked or unlocked
         appConfiguration.delegates.append(self)
         // Listen to changes to default printer

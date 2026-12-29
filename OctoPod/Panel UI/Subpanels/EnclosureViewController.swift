@@ -20,9 +20,9 @@ class EnclosureViewController: SubpanelTableViewController, SubpanelViewControll
         refreshOutputs(done: nil)
 
         // Listen to changes to OctoPrint Plugin messages
-        octoprintClient.octoPrintPluginsDelegates.append(self)
+        octoprintClient.add(octoPrintPluginsDelegate: self)
         // Listen to changes to OctoPrint Settings
-        octoprintClient.octoPrintSettingsDelegates.append(self)
+        octoprintClient.add(octoPrintSettingsDelegate: self)
     }
 
     override func viewWillDisappear(_ animated: Bool) {

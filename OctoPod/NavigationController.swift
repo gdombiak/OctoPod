@@ -345,7 +345,7 @@ class NavigationController: UINavigationController, UINavigationControllerDelega
     private func configureForCoreDataReadyAppearance() {
         if !coreDataAppearanceSetupActive {
             // Listen to changes to OctoPrint Settings in case the camera orientation has changed
-            octoprintClient.octoPrintSettingsDelegates.append(self)
+            octoprintClient.add(octoPrintSettingsDelegate: self)
             // Listen to changes to default printer
             defaultPrinterManager.delegates.append(self)
             coreDataAppearanceSetupActive = true

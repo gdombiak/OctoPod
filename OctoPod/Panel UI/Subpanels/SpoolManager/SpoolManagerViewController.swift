@@ -22,7 +22,7 @@ class SpoolManagerViewController: SubpanelTableViewController, SubpanelViewContr
         refreshSelections(done: nil)
 
         // Listen to changes to OctoPrint Plugin messages
-        octoprintClient.octoPrintPluginsDelegates.append(self)
+        octoprintClient.add(octoPrintPluginsDelegate: self)
         
         isPrinting = PrinterUtils.isPrinting(event: octoprintClient.lastKnownState)
     }

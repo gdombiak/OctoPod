@@ -73,7 +73,7 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         printerManager = addResultPrinterManager
         client = OctoPrintClient(printerManager: addResultPrinterManager, appConfiguration: AppConfiguration())
         settingsDelegate = SettingsDelegate()
-        client.octoPrintSettingsDelegates.append(settingsDelegate)
+        client.add(octoPrintSettingsDelegate: settingsDelegate)
     }
 
     override func tearDownWithError() throws {
@@ -316,7 +316,7 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
             }
         }
         let delegate = SettingsDelegate()
-        clients[0].octoPrintSettingsDelegates.append(delegate)
+        clients[0].add(octoPrintSettingsDelegate: delegate)
         let plugins = blTouchPlugins(probeUp: "M280 P0 S90")
 
         runConcurrently(workers: 8) { index in
@@ -369,7 +369,7 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         let sqliteClient = OctoPrintClient(printerManager: sqliteManager, appConfiguration: appConfig)
         defer { appConfig.remove(appConfigurationDelegate: sqliteClient) }
         let delegate = SettingsDelegate()
-        sqliteClient.octoPrintSettingsDelegates.append(delegate)
+        sqliteClient.add(octoPrintSettingsDelegate: delegate)
 
         // Seed two BLTouch rows linked to the same printer via sibling contexts (reproducing the historical race).
         func seedDuplicateBLTouch(for printerID: NSManagedObjectID) {

@@ -278,7 +278,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let withoutPlugin = try insertPrinter(defaultPrinter: false, hostname: "without-plugin")
         let client = OctoPrintClient(printerManager: printerManager, appConfiguration: AppConfiguration())
         let delegate = LinesDelegate()
-        client.octoPrintSettingsDelegates.append(delegate)
+        client.add(octoPrintSettingsDelegate: delegate)
 
         client.updatePrinterFromTimeToFilamentPlugin(printerID: withPlugin, plugins: try jsonObject(
             #"{"TimeToFilament":{"displayLines":[{"description":"Time to Next Filament Change","regex":"^M600","enabled":true,"enabledExternal":false}]}}"#
@@ -686,7 +686,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         client.connectToServer(printer: printer)
 
         let printerURL = printer.objectID.uriRepresentation().absoluteString
@@ -738,7 +738,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         client.connectToServer(printer: printer)
         let printerURL = printer.objectID.uriRepresentation().absoluteString
 
@@ -794,7 +794,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         client.connectToServer(printer: printer)
         let printerURL = printer.objectID.uriRepresentation().absoluteString
         waitUntil { oldServer.settingsRequests == 1 }
@@ -834,7 +834,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         client.connectToServer(printer: printerA)
         let urlA = printerA.objectID.uriRepresentation().absoluteString
         let urlB = printerB.objectID.uriRepresentation().absoluteString
@@ -874,7 +874,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         let gate = ApplyGate()
         defer { gate.resume() }
         client.timeToFilamentService.beforeApply = { _ in gate.parkFirstApply() }
@@ -909,7 +909,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         client.connectToServer(printer: printer)
         let printerURL = printer.objectID.uriRepresentation().absoluteString
         waitForSettings(collector) { lines, url in
@@ -948,7 +948,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         client.connectToServer(printer: printerA)
         let urlA = printerA.objectID.uriRepresentation().absoluteString
         let urlB = printerB.objectID.uriRepresentation().absoluteString
@@ -993,7 +993,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         client.connectToServer(printer: printerA)
         let urlA = printerA.objectID.uriRepresentation().absoluteString
         let urlB = printerB.objectID.uriRepresentation().absoluteString
@@ -1034,7 +1034,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         client.connectToServer(printer: printer)
         let printerURL = printer.objectID.uriRepresentation().absoluteString
         waitForSettings(collector) { lines, url in
@@ -1067,7 +1067,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         client.beforeDeliveringTimeToFilament = {
             client.beforeDeliveringTimeToFilament = nil
             client.disconnectFromServer()
@@ -1095,7 +1095,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         let client = filamentClient()
         defer { client.disconnectFromServer() }
         let collector = SettingsCollector()
-        client.octoPrintSettingsDelegates.append(collector)
+        client.add(octoPrintSettingsDelegate: collector)
         let urlA = printerA.objectID.uriRepresentation().absoluteString
         let urlB = printerB.objectID.uriRepresentation().absoluteString
         let disconnected = expectation(description: "Printer A disconnects before its queued settings delivery")

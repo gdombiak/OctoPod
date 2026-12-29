@@ -179,7 +179,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
 
         if !coreDataAppearanceSetupActive {
             // Listen to events coming from OctoPrintClient
-            octoprintClient.delegates.append(self)
+            octoprintClient.add(octoPrintClientDelegate: self)
             // Listen to changes when app is locked or unlocked
             appConfiguration.delegates.append(self)
             // Listen to changes to default printer

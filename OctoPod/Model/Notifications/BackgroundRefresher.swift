@@ -24,7 +24,7 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
         // Make sure we were not already listening
         octoprintClient.remove(octoPrintClientDelegate: self)
         // Listen to events coming from OctoPrintClient
-        octoprintClient.delegates.append(self)
+        octoprintClient.add(octoPrintClientDelegate: self)
     }
 
     /// Only `.background` runs under iOS background suspension limits; `.active` and `.inactive`

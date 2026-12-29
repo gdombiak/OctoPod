@@ -50,9 +50,9 @@ class PrinterObserver: OctoPrintClientDelegate, OctoPrintPluginsDelegate {
             self.octoPrintClient = OctoPrintClient(printerManager: printerManager, appConfiguration: appConfiguration)
         }
         // Listen to events coming from OctoPrintClient
-        octoPrintClient?.delegates.append(self)
+        octoPrintClient?.add(octoPrintClientDelegate: self)
         // Listen to changes to OctoPrint Plugin messages
-        octoPrintClient?.octoPrintPluginsDelegates.append(self)
+        octoPrintClient?.add(octoPrintPluginsDelegate: self)
 
         
         if !isDefaultPrinter {

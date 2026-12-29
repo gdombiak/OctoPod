@@ -27,7 +27,7 @@ class NotificationsManager: NSObject, OctoPrintSettingsDelegate, UNUserNotificat
         super.init()
 
         // Listen to changes to OctoPrint Settings in case the camera orientation has changed
-        octoprintClient.octoPrintSettingsDelegates.append(self)
+        octoprintClient.add(octoPrintSettingsDelegate: self)
         
         UNUserNotificationCenter.current().delegate = self
         

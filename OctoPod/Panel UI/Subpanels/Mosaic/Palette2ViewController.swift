@@ -63,7 +63,7 @@ class Palette2ViewController: ThemedStaticUITableViewController, SubpanelViewCon
         configureBasedOnAppLockedState()
 
         // Listen to changes to OctoPrint Plugin messages
-        octoprintClient.octoPrintPluginsDelegates.append(self)
+        octoprintClient.add(octoPrintPluginsDelegate: self)
 
         // Fetch and render palette status
         refreshStatus(refreshUI: false, done: nil)

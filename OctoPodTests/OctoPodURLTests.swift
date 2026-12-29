@@ -640,7 +640,8 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
             appConfiguration.remove(appConfigurationDelegate: client)
         }
         let spy = ConnectionErrorSpy()
-        client.delegates = [spy]
+        client.remove(octoPrintClientDelegate: appConfiguration)
+        client.add(octoPrintClientDelegate: spy)
 
         let printerID = try insertPrinter(defaultPrinter: true, hostname: "http://octopi.local:abc")
         let printer = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: printerID) as? Printer)
@@ -703,7 +704,8 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
             spy.connectedHandler = nil
             firstConnected.fulfill()
         }
-        client.delegates = [spy]
+        client.remove(octoPrintClientDelegate: appConfiguration)
+        client.add(octoPrintClientDelegate: spy)
 
         // Legacy trailing-slash printer address with custom header.
         let firstID = try insertPrinter(defaultPrinter: true, hostname: "http://127.0.0.1:\(server.port)/octoprint/")

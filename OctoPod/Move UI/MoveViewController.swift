@@ -78,9 +78,9 @@ class MoveViewController: UIViewController, OctoPrintClientDelegate, OctoPrintSe
     private func configureForCoreDataReadyAppearance() {
         if !coreDataAppearanceSetupActive {
             // Listen to events coming from OctoPrintClient
-            octoprintClient.delegates.append(self)
+            octoprintClient.add(octoPrintClientDelegate: self)
             // Listen to changes to OctoPrint Settings in case the camera orientation has changed
-            octoprintClient.octoPrintSettingsDelegates.append(self)
+            octoprintClient.add(octoPrintSettingsDelegate: self)
             // Listen to changes to default printer
             defaultPrinterManager.delegates.append(self)
             // Add gestures to capture swipes and taps on navigation bar

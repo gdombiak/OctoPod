@@ -19,10 +19,26 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     let tempHistory = TempHistory()
     let socTempHistory = SoCTempHistory()
 
-    var delegates: Array<OctoPrintClientDelegate> = Array()
-    var octoPrintSettingsDelegates: Array<OctoPrintSettingsDelegate> = Array()
-    var printerProfilesDelegates: Array<PrinterProfilesDelegate> = Array()
-    var octoPrintPluginsDelegates: Array<OctoPrintPluginsDelegate> = Array()
+    /// HTTP and WebSocket callbacks notify these lists from background queues while UI code
+    /// appends and removes listeners on the main thread.
+    private let delegatesLock = NSLock()
+    private var clientDelegates: Array<OctoPrintClientDelegate> = Array()
+    private var settingsDelegates: Array<OctoPrintSettingsDelegate> = Array()
+    private var profileDelegates: Array<PrinterProfilesDelegate> = Array()
+    private var pluginDelegates: Array<OctoPrintPluginsDelegate> = Array()
+
+    var delegates: Array<OctoPrintClientDelegate> {
+        delegatesLock.withLock { clientDelegates }
+    }
+    var octoPrintSettingsDelegates: Array<OctoPrintSettingsDelegate> {
+        delegatesLock.withLock { settingsDelegates }
+    }
+    var printerProfilesDelegates: Array<PrinterProfilesDelegate> {
+        delegatesLock.withLock { profileDelegates }
+    }
+    var octoPrintPluginsDelegates: Array<OctoPrintPluginsDelegate> {
+        delegatesLock.withLock { pluginDelegates }
+    }
     
     var appConfiguration: AppConfiguration?
 
@@ -56,7 +72,7 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
         // Listen to configuration changes
         self.appConfiguration?.delegates.append(self)
         // Add AppConfiguration as a listener of this OctoPrintClient
-        delegates.append(appConfiguration)
+        add(octoPrintClientDelegate: appConfiguration)
     }
     
     // MARK: - OctoPrint server connection
@@ -923,28 +939,52 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     
     // MARK: - Delegates operations
     
+    func add(octoPrintClientDelegate delegate: OctoPrintClientDelegate) {
+        delegatesLock.withLock { clientDelegates.append(delegate) }
+    }
+
+    func add(octoPrintSettingsDelegate delegate: OctoPrintSettingsDelegate) {
+        delegatesLock.withLock { settingsDelegates.append(delegate) }
+    }
+
+    func add(printerProfilesDelegate delegate: PrinterProfilesDelegate) {
+        delegatesLock.withLock { profileDelegates.append(delegate) }
+    }
+
+    func add(octoPrintPluginsDelegate delegate: OctoPrintPluginsDelegate) {
+        delegatesLock.withLock { pluginDelegates.append(delegate) }
+    }
+
     func remove(octoPrintClientDelegate toRemove: OctoPrintClientDelegate) {
-        delegates = delegates.filter({ (delegate) -> Bool in
-            return delegate !== toRemove
-        })
+        delegatesLock.lock()
+        let previous = clientDelegates
+        clientDelegates = clientDelegates.filter { $0 !== toRemove }
+        delegatesLock.unlock()
+        withExtendedLifetime(previous) {}
     }
     
     func remove(octoPrintSettingsDelegate toRemove: OctoPrintSettingsDelegate) {
-        octoPrintSettingsDelegates = octoPrintSettingsDelegates.filter({ (delegate) -> Bool in
-            return delegate !== toRemove
-        })
+        delegatesLock.lock()
+        let previous = settingsDelegates
+        settingsDelegates = settingsDelegates.filter { $0 !== toRemove }
+        delegatesLock.unlock()
+        withExtendedLifetime(previous) {}
     }
     
     func remove(printerProfilesDelegate toRemove: PrinterProfilesDelegate) {
-        printerProfilesDelegates = printerProfilesDelegates.filter({ (delegate) -> Bool in
-            return delegate !== toRemove
-        })
+        delegatesLock.lock()
+        let previous = profileDelegates
+        profileDelegates = profileDelegates.filter { $0 !== toRemove }
+        delegatesLock.unlock()
+        withExtendedLifetime(previous) {}
     }
     
     func remove(octoPrintPluginsDelegate toRemove: OctoPrintPluginsDelegate) {
-        octoPrintPluginsDelegates = octoPrintPluginsDelegates.filter({ (delegate) -> Bool in
-            return delegate !== toRemove
-        })
+        delegatesLock.lock()
+        let previous = pluginDelegates
+        pluginDelegates = pluginDelegates.filter { $0 !== toRemove }
+        delegatesLock.unlock()
+        withExtendedLifetime(previous) {}
     }
 
     
