@@ -263,7 +263,9 @@ class CameraEmbeddedViewController: UIViewController, OctoPrintSettingsDelegate,
     }
     
     func cameraOrientationChanged(newOrientation: UIImage.Orientation) {
-        setCameraOrientation(newOrientation: newOrientation)
+        UIUtils.runOnMain {
+            self.setCameraOrientation(newOrientation: newOrientation)
+        }
     }
     
     func camerasChanged(camerasURLs: Array<String>) {

@@ -104,22 +104,21 @@ class TempHistoryViewController: UIViewController, SubpanelViewController, OctoP
     // MARK: - SubpanelViewController
     
     func printerSelectedChanged() {
-        if lineChartView == nil {
-            // UI is still not ready so do not refresh yet
-            return
-        }
-        // Refresh UI
-        DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            if self.lineChartView == nil {
+                // UI is still not ready so do not refresh yet
+                return
+            }
             self.paintChart()
         }
     }
     
     func currentStateUpdated(event: CurrentStateEvent) {
-        if lineChartView == nil {
-            // UI is still not ready so do not refresh yet
-            return
-        }
-        DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            if self.lineChartView == nil {
+                // UI is still not ready so do not refresh yet
+                return
+            }
             self.paintChart()
         }
     }
@@ -140,10 +139,9 @@ class TempHistoryViewController: UIViewController, SubpanelViewController, OctoP
     // MARK: - OctoPrintPluginsDelegate
     
     func pluginMessage(plugin: String, data: NSDictionary) {
-        if plugin == Plugins.OCTOPOD {
-            if chartTemp == ChartTemps.soc {
-                // Refresh UI
-                DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            if plugin == Plugins.OCTOPOD {
+                if self.chartTemp == ChartTemps.soc {
                     if self.lineChartView != nil {
                         self.paintChart()
                     }

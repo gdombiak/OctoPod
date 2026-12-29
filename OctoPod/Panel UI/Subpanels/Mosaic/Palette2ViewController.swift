@@ -209,6 +209,12 @@ class Palette2ViewController: ThemedStaticUITableViewController, SubpanelViewCon
     // MARK: - OctoPrintPluginsDelegate
     
     func pluginMessage(plugin: String, data: NSDictionary) {
+        UIUtils.runOnMain {
+            self.applyPalette2PluginMessage(plugin: plugin, data: data)
+        }
+    }
+
+    private func applyPalette2PluginMessage(plugin: String, data: NSDictionary) {
         if plugin == Plugins.PALETTE_2 {
             if let command = data["command"] as? String {
                 if command == "p2Connection", let connected = data["data"] as? Bool {
@@ -224,43 +230,33 @@ class Palette2ViewController: ThemedStaticUITableViewController, SubpanelViewCon
                     // Update cached value
                     self.connected = connected
                     // Refresh UI
-                    DispatchQueue.main.async {
-                        self.connectionStatusValueLabel.text = status
-                        self.connectButton.isEnabled = !self.appConfiguration.appLocked()  // Enable connect/disconnect button only if app is not locked
-                        self.connectButton.setTitle(button, for: .normal)
-                        // Enable/Disable buttons based on connection status
-                        self.selectPortButton.isEnabled = !connected && !self.appConfiguration.appLocked()
-                        self.cutButton.isEnabled = connected && !self.appConfiguration.appLocked()
-                        self.clearPaletteButton.isEnabled = connected && !self.appConfiguration.appLocked()
-                    }
+                    self.connectionStatusValueLabel.text = status
+                    self.connectButton.isEnabled = !self.appConfiguration.appLocked()  // Enable connect/disconnect button only if app is not locked
+                    self.connectButton.setTitle(button, for: .normal)
+                    // Enable/Disable buttons based on connection status
+                    self.selectPortButton.isEnabled = !connected && !self.appConfiguration.appLocked()
+                    self.cutButton.isEnabled = connected && !self.appConfiguration.appLocked()
+                    self.clearPaletteButton.isEnabled = connected && !self.appConfiguration.appLocked()
                 } else if command == "filamentLength", let length = data["data"] as? Int {
                     // Length of filament used so far
                     let numberFormatter = NumberFormatter()
                     numberFormatter.numberStyle = NumberFormatter.Style.decimal
                     numberFormatter.maximumFractionDigits = 2
                     let value = Float(length) / 1000
-                    DispatchQueue.main.async {
-                        self.filamentUsedValueLabel.text = numberFormatter.string(from: (NSNumber(value: value)))
-                    }
+                    self.filamentUsedValueLabel.text = numberFormatter.string(from: (NSNumber(value: value)))
                 } else if command == "totalSplices", let total = data["data"] as? Int {
                     // Total number of splices
-                    DispatchQueue.main.async {
-                        self.spliceTotalLabel.text = "\(total)"
-                    }
+                    self.spliceTotalLabel.text = "\(total)"
                 } else if command == "currentSplice", let currentSplice = data["data"] as? Int {
                     // Current splice
-                    DispatchQueue.main.async {
-                        self.spliceCurrentLabel.text = "\(currentSplice)"
-                    }
+                    self.spliceCurrentLabel.text = "\(currentSplice)"
                 } else if command == "currentStatus" {
                     // Palette 2 Status
                     var status = data["data"] as? String
                     if status == nil || status!.isEmpty {
                         status = NSLocalizedString("Idle", comment: "Idle")
                     }
-                    DispatchQueue.main.async {
-                        self.paletteStatusValueLabel.text = status
-                    }
+                    self.paletteStatusValueLabel.text = status
                 } else if command == "selectedPort", let port = data["data"] as? String {
                     // Current port being used by OctoPrint server to connect to Palette 2
                     selectedPort = port
@@ -271,16 +267,12 @@ class Palette2ViewController: ThemedStaticUITableViewController, SubpanelViewCon
                     pingsHistory = pings
                     if pings.isEmpty {
                         // Reset displayed values
-                        DispatchQueue.main.async {
-                            self.resetLatestPingUI()
-                        }
+                        self.resetLatestPingUI()
                     } else {
                         // Show latest ping values
                         if let messages = Palette2Utils.pingPongMessage(history: pings, index: pings.count - 1, reversed: false) {
-                            DispatchQueue.main.async {
-                                self.latestPingNumberValueLabel.text = messages.number
-                                self.latestPingOffsetValueLabel.text = messages.percent
-                            }
+                            self.latestPingNumberValueLabel.text = messages.number
+                            self.latestPingOffsetValueLabel.text = messages.percent
                         }
                     }
                 } else if command == "pongs", let pongs = data["data"] as? Array<Dictionary<String,Any>> {
@@ -290,16 +282,12 @@ class Palette2ViewController: ThemedStaticUITableViewController, SubpanelViewCon
                     pongsHistory = pongs
                     if pongs.isEmpty {
                         // Reset displayed values
-                        DispatchQueue.main.async {
-                            self.resetLatestPongUI()
-                        }
+                        self.resetLatestPongUI()
                     } else {
                         // Show latest pong values
                         if let messages = Palette2Utils.pingPongMessage(history: pongs, index: pongs.count - 1, reversed: false) {
-                            DispatchQueue.main.async {
-                                self.latestPongNumberValueLabel.text = messages.number
-                                self.latestPongOffsetValueLabel.text = messages.percent
-                            }
+                            self.latestPongNumberValueLabel.text = messages.number
+                            self.latestPongOffsetValueLabel.text = messages.percent
                         }
                     }
                 }

@@ -149,8 +149,10 @@ class CamerasViewController: UIViewController, UIPageViewControllerDataSource, U
     }
     
     func currentStateUpdated(event: CurrentStateEvent) {
-        if let index = currentIndex, orderedViewControllers.count > index {
-            orderedViewControllers[index].currentStateUpdated(event: event)
+        UIUtils.runOnMain {
+            if let index = self.currentIndex, self.orderedViewControllers.count > index {
+                self.orderedViewControllers[index].currentStateUpdated(event: event)
+            }
         }
     }
     

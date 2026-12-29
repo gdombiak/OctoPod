@@ -127,23 +127,23 @@ class IPPlugViewController: SubpanelTableViewController, SubpanelViewController,
     // MARK: - OctoPrintPluginsDelegate
     
     func pluginMessage(plugin: String, data: NSDictionary) {
-        if plugin == self.ipPlugPlugin {
-            if let ip = data["ip"] as? String, let currentState = data["currentState"] as? String {
-                var on: Bool?
-                if currentState == "on" {
-                    on = true
-                } else if currentState == "off" {
-                    on = false
-                } else if currentState == "unknown" {
-                    on = nil
-                } else {
-                    NSLog("Unknown plug state was found. ip: \(ip) state: \(currentState)")
-                    return
-                }
-                // Track state for the plug
-                plugsState[ip] = on
-                // Refresh rows
-                DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            if plugin == self.ipPlugPlugin {
+                if let ip = data["ip"] as? String, let currentState = data["currentState"] as? String {
+                    var on: Bool?
+                    if currentState == "on" {
+                        on = true
+                    } else if currentState == "off" {
+                        on = false
+                    } else if currentState == "unknown" {
+                        on = nil
+                    } else {
+                        NSLog("Unknown plug state was found. ip: \(ip) state: \(currentState)")
+                        return
+                    }
+                    // Track state for the plug
+                    self.plugsState[ip] = on
+                    // Refresh rows
                     self.tableView.reloadData()
                 }
             }
@@ -153,9 +153,9 @@ class IPPlugViewController: SubpanelTableViewController, SubpanelViewController,
     // MARK: - OctoPrintSettingsDelegate
     
     func ipPlugsChanged(plugin: String, plugs: Array<IPPlug>) {
-        if ipPlugPlugin == plugin {
-            self.plugs = plugs
-            DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            if self.ipPlugPlugin == plugin {
+                self.plugs = plugs
                 self.tableView.reloadData()
             }
         }

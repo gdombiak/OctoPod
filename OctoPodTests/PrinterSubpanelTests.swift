@@ -261,6 +261,148 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         waitUntil { notification.presentingViewController == nil }
     }
 
+    func testBackgroundPrinterSelectedChangedAddsPluginPanelsOnMainThread() throws {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://fixture.local")
+        let configuration = AppConfiguration()
+        let fixture = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
+        defer { configuration.remove(appConfigurationDelegate: fixture) }
+
+        let subpanels = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "SubpanelsViewController") as? SubpanelsViewController)
+        subpanels.printerManager = printerManager
+        subpanels.octoprintClient = fixture
+        subpanels.loadViewIfNeeded()
+        defer { fixture.remove(octoPrintSettingsDelegate: subpanels) }
+
+        XCTAssertFalse(subpanelPages(subpanels).contains("PSUControlViewController"))
+
+        let printer = try XCTUnwrap(printerManager.getDefaultPrinter())
+        printer.psuControlInstalled = true
+        try persistentContainer.viewContext.save()
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            subpanels.printerSelectedChanged()
+        }
+
+        waitUntil { self.subpanelPages(subpanels).contains("PSUControlViewController") }
+        XCTAssertTrue(subpanelPages(subpanels).contains("PSUControlViewController"))
+    }
+
+    func testConcurrentPrinterRefreshAndPluginAvailabilityDoesNotRace() throws {
+        let printerID = try insertPrinter(defaultPrinter: true, hostname: "http://fixture.local")
+        let printer = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: printerID) as? Printer)
+        printer.psuControlInstalled = true
+        try persistentContainer.viewContext.save()
+
+        let configuration = AppConfiguration()
+        let fixture = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
+        defer { configuration.remove(appConfigurationDelegate: fixture) }
+
+        let subpanels = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "SubpanelsViewController") as? SubpanelsViewController)
+        subpanels.printerManager = printerManager
+        subpanels.octoprintClient = fixture
+        subpanels.loadViewIfNeeded()
+        defer { fixture.remove(octoPrintSettingsDelegate: subpanels) }
+
+        let finished = expectation(description: "concurrent subpanel refresh finished")
+        finished.expectedFulfillmentCount = 2
+        DispatchQueue.global(qos: .userInitiated).async {
+            for index in 0..<200 {
+                subpanels.printerSelectedChanged()
+                subpanels.psuControlAvailabilityChanged(installed: index.isMultiple(of: 2))
+            }
+            finished.fulfill()
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            for index in 0..<200 {
+                subpanels.psuControlAvailabilityChanged(installed: !index.isMultiple(of: 2))
+                subpanels.printerSelectedChanged()
+            }
+            finished.fulfill()
+        }
+
+        wait(for: [finished], timeout: 10)
+        waitForMainQueue()
+        waitForMainQueue()
+        XCTAssertGreaterThan(subpanels.pageControl.numberOfPages, 0)
+    }
+
+    func testBackgroundCameraOrientationCallbackUpdatesCameraOnMainThread() throws {
+        let camera = CameraOrientationProbe()
+        let finished = expectation(description: "camera orientation applied")
+        camera.orientationApplied = { finished.fulfill() }
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            camera.cameraOrientationChanged(newOrientation: .left)
+        }
+
+        guard XCTWaiter.wait(for: [finished], timeout: 2) == .completed else {
+            XCTFail("camera orientation callback timed out")
+            return
+        }
+        XCTAssertEqual(camera.appliedOrientation, .left)
+        XCTAssertEqual(camera.appliedOnMainThread, true)
+    }
+
+    func testBackgroundPSUStatusCallbackUpdatesPowerStateOnMainThread() throws {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://fixture.local")
+        let configuration = AppConfiguration()
+        let fixture = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
+        fixture.callbackOnBackgroundQueue = true
+        defer { configuration.remove(appConfigurationDelegate: fixture) }
+
+        let power = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "PSUControlViewController") as? PSUControlViewController)
+        power.octoprintClient = fixture
+        power.loadViewIfNeeded()
+        power.viewWillAppear(false)
+        defer { power.viewWillDisappear(false) }
+
+        waitUntil { power.isPSUOn }
+        XCTAssertTrue(power.isPSUOn)
+        XCTAssertEqual(power.lastStatusUpdateWasOnMainThread, true)
+        XCTAssertEqual(power.controlPowerLabel.text, NSLocalizedString("Turn Off", comment: ""))
+    }
+
+    func testConcurrentTempHistoryReadsAndWritesDoNotRace() {
+        let printerHistory = TempHistory()
+        let socHistory = SoCTempHistory()
+        let finished = expectation(description: "temperature history mutation finished")
+        finished.expectedFulfillmentCount = 3
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            for index in 0..<1_000 {
+                var temp = TempHistory.Temp()
+                temp.tempTime = index
+                temp.bedTempActual = Double(index)
+                printerHistory.addTemp(temp: temp)
+                if index.isMultiple(of: 50) {
+                    printerHistory.clear()
+                }
+            }
+            finished.fulfill()
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            for index in 0..<1_000 {
+                var temp = SoCTempHistory.Temp()
+                temp.tempTime = index
+                temp.tempActual = Double(index)
+                socHistory.addTemp(temp: temp)
+                if index.isMultiple(of: 50) {
+                    socHistory.clear()
+                }
+            }
+            finished.fulfill()
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            for _ in 0..<1_000 {
+                _ = printerHistory.temps.count
+                _ = socHistory.temps.count
+            }
+            finished.fulfill()
+        }
+
+        wait(for: [finished], timeout: 5)
+    }
+
     func testPanelButtonsHaveReadableIconsAndExpandedHitTargets() throws {
         let printerID = try insertPrinter(defaultPrinter: true, hostname: "http://fixture.local")
         let configuration = AppConfiguration()
@@ -919,6 +1061,18 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         (page as? IPPlugViewController)?.ipPlugPlugin ?? String(describing: type(of: page))
     }
 
+    private func subpanelPages(_ subpanels: SubpanelsViewController) -> [String] {
+        let pager = subpanels.children.compactMap { $0 as? UIPageViewController }.first
+        guard var page = pager?.viewControllers?.first else { return [] }
+        var pages = [pageName(page)]
+        for _ in 1..<subpanels.pageControl.numberOfPages {
+            guard let next = subpanels.pageViewController(pager!, viewControllerAfter: page) else { break }
+            pages.append(pageName(next))
+            page = next
+        }
+        return pages
+    }
+
     private func inject(_ client: SubpanelFixture, into page: UIViewController) {
         switch page {
         case let main as PrinterSubpanelViewController:
@@ -1073,12 +1227,31 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
     }
 }
 
+private final class CameraOrientationProbe: CameraEmbeddedViewController {
+    var appliedOrientation: UIImage.Orientation?
+    var appliedOnMainThread: Bool?
+    var orientationApplied: (() -> Void)?
+
+    override func setCameraOrientation(newOrientation: UIImage.Orientation) {
+        appliedOrientation = newOrientation
+        appliedOnMainThread = Thread.isMainThread
+        orientationApplied?()
+    }
+}
+
 private final class SubpanelFixture: OctoPrintClient {
     private let ok = HTTPURLResponse(url: URL(string: "http://fixture.local")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
     var hasCustomControls = true
+    var callbackOnBackgroundQueue = false
 
     override func getPSUState(callback: @escaping (Bool?, Error?, HTTPURLResponse) -> Void) {
-        callback(true, nil, ok)
+        if callbackOnBackgroundQueue {
+            DispatchQueue.global(qos: .userInitiated).async {
+                callback(true, nil, self.ok)
+            }
+        } else {
+            callback(true, nil, ok)
+        }
     }
 
     override func checkIPPlugStatus(plugin: String, plug: IPPlug, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {

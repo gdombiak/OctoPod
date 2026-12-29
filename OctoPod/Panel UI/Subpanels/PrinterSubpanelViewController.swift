@@ -332,10 +332,12 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
     // MARK: - OctoPrintPluginsDelegate
      
     func pluginMessage(plugin: String, data: NSDictionary) {
-        if plugin == Plugins.DISPLAY_LAYER_PROGRESS {
-            self.updateLayerPlugin(plugin, data: data)
-        } else if plugin == Plugins.ENCLOSURE {
-            self.updateEnclosurePlugin(plugin, data: data)
+        UIUtils.runOnMain {
+            if plugin == Plugins.DISPLAY_LAYER_PROGRESS {
+                self.updateLayerPlugin(plugin, data: data)
+            } else if plugin == Plugins.ENCLOSURE {
+                self.updateEnclosurePlugin(plugin, data: data)
+            }
         }
     }
     
@@ -425,9 +427,11 @@ class PrinterSubpanelViewController: ThemedStaticUITableViewController, UIPopove
     }
     
     func currentStateUpdated(event: CurrentStateEvent) {
-        // Check if we should prompt user to rate app
-        checkRateApp(event: event)
-        
+        UIUtils.runOnMain {
+            // Check if we should prompt user to rate app
+            self.checkRateApp(event: event)
+        }
+
         DispatchQueue.main.async {
             var reloadTable = false
             

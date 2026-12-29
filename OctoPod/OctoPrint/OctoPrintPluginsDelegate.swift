@@ -1,5 +1,6 @@
 import Foundation
 
+/// Callbacks may arrive on any thread. Each listener decides whether its work must hop to the main thread.
 protocol OctoPrintPluginsDelegate: AnyObject {
     
     /// Notification sent by plugin via websockets

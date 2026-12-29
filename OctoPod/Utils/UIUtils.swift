@@ -7,6 +7,16 @@ import AVKit
 
 class UIUtils {
 
+    /// UI listeners use this when an OctoPrintClient callback may arrive off the main thread.
+    /// Work already on the main thread runs immediately so existing callers stay synchronous.
+    static func runOnMain(_ work: @escaping () -> Void) {
+        if Thread.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.async(execute: work)
+        }
+    }
+
     /// Caller may not be running in Main thread
     static func showAlert(presenter: UIViewController, title: String, message: String, done: (() -> Void)?) {
         // We are not always on the main thread so present dialog on main thread to prevent crashes

@@ -1,6 +1,8 @@
 import Foundation
 
-/// Listener that reacts to changes in OctoPrint server events and also to printer events
+/// Listener that reacts to changes in OctoPrint server events and also to printer events.
+/// Callbacks may arrive on any thread, including a URLSession queue. Each listener decides
+/// whether its work must hop to the main thread.
 protocol OctoPrintClientDelegate: AnyObject {
     
     /// Notification that we are about to connect to OctoPrint server

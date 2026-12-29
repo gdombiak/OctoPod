@@ -22,29 +22,39 @@ class SoCTempHistory {
         }
     }
     
-    // Variable can be read but cannot be modified
-    public private(set) var temps: Array<Temp> = Array()
+    /// Snapshot of the stored history. HTTP and WebSocket callbacks append on background queues while the chart reads on main.
+    var temps: Array<Temp> {
+        queue.sync { storedTemps }
+    }
+    private let queue = DispatchQueue(label: "socTempUpdateQueue")
+    private var storedTemps: Array<Temp> = Array()
     
     func addHistory(history: Array<Temp>) {
-        temps = Array()
-        temps.append(contentsOf: history)
+        queue.sync {
+            storedTemps = Array()
+            storedTemps.append(contentsOf: history)
 
-        // Make sure that we do not go over the limit of history we keep in memory
-        if history.count > MAX_HISTORY_SIZE {
-            let toDeleteCount = history.count - MAX_HISTORY_SIZE
-            temps.removeFirst(toDeleteCount)
+            // Make sure that we do not go over the limit of history we keep in memory
+            if history.count > MAX_HISTORY_SIZE {
+                let toDeleteCount = history.count - MAX_HISTORY_SIZE
+                storedTemps.removeFirst(toDeleteCount)
+            }
         }
     }
     
     func addTemp(temp: Temp) {
-        // Make sure that we do not go over the limit of history we keep in memory
-        if temps.count > MAX_HISTORY_SIZE {
-            temps.removeFirst(1)
+        queue.sync {
+            // Make sure that we do not go over the limit of history we keep in memory
+            if storedTemps.count > MAX_HISTORY_SIZE {
+                storedTemps.removeFirst(1)
+            }
+            storedTemps.append(temp)
         }
-        temps.append(temp)
     }
     
     func clear() {
-        temps = Array()
+        queue.sync {
+            storedTemps = Array()
+        }
     }
 }

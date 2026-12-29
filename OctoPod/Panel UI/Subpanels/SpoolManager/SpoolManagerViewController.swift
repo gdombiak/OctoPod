@@ -132,9 +132,9 @@ class SpoolManagerViewController: SubpanelTableViewController, SubpanelViewContr
     }
     
     func currentStateUpdated(event: CurrentStateEvent) {
-        isPrinting = PrinterUtils.isPrinting(event: event)
-        // Only refresh UI if view controller is being shown
-        DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            self.isPrinting = PrinterUtils.isPrinting(event: event)
+            // Only refresh UI if view controller is being shown
             if let _ = self.parent {
                 self.tableView.reloadData()
             }

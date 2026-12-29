@@ -2,7 +2,9 @@ import Foundation
 import UIKit
 
 /// Listener that reacts to changes in OctoPrint Settings (/api/settings)
-/// This is done via the OctoPrint admin console
+/// This is done via the OctoPrint admin console.
+/// Callbacks may arrive on any thread, including a URLSession queue. Each listener decides
+/// whether its work must hop to the main thread.
 protocol OctoPrintSettingsDelegate: AnyObject {
     
     /// Notification that orientation of the camera hosted by OctoPrint has changed

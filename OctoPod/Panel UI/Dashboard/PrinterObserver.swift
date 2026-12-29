@@ -155,6 +155,12 @@ class PrinterObserver: OctoPrintClientDelegate, OctoPrintPluginsDelegate {
     // MARK: - OctoPrintClientDelegate
     
     func printerStateUpdated(event: CurrentStateEvent) {
+        UIUtils.runOnMain {
+            self.applyPrinterStateUpdated(event: event)
+        }
+    }
+
+    private func applyPrinterStateUpdated(event: CurrentStateEvent) {
         var changed = false
         
         if let state = event.state, state != printerStatus {
@@ -216,12 +222,14 @@ class PrinterObserver: OctoPrintClientDelegate, OctoPrintPluginsDelegate {
     // MARK: - OctoPrintPluginsDelegate
 
     func pluginMessage(plugin: String, data: NSDictionary) {
-        if plugin == Plugins.DISPLAY_LAYER_PROGRESS {
-            if let totalLayer = data["totalLayer"] as? String, let currentLayer = data["currentLayer"] as? String {
-                let newLayer = "\(currentLayer) / \(totalLayer)"
-                if newLayer != layer {
-                    self.layer = newLayer
-                    delegate?.refreshItem(row: row, printerObserver: self)
+        UIUtils.runOnMain {
+            if plugin == Plugins.DISPLAY_LAYER_PROGRESS {
+                if let totalLayer = data["totalLayer"] as? String, let currentLayer = data["currentLayer"] as? String {
+                    let newLayer = "\(currentLayer) / \(totalLayer)"
+                    if newLayer != self.layer {
+                        self.layer = newLayer
+                        self.delegate?.refreshItem(row: self.row, printerObserver: self)
+                    }
                 }
             }
         }

@@ -54,9 +54,9 @@ class PSUControlViewController: ThemedStaticUITableViewController, SubpanelViewC
     // MARK: - SubpanelViewController
     
     func printerSelectedChanged() {
-        // Assume power is off to be safe
-        isPSUOn = false
-        DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            // Assume power is off to be safe
+            self.isPSUOn = false
             // Only refresh UI if view controller is being shown
             if let _ = self.parent {
                 // Fetch status now and refresh UI. Websockets will eventually send updates
@@ -73,10 +73,12 @@ class PSUControlViewController: ThemedStaticUITableViewController, SubpanelViewC
     // MARK: - OctoPrintPluginsDelegate
     
     func pluginMessage(plugin: String, data: NSDictionary) {
-        if plugin == "psucontrol" {
-            if let on = data["isPSUOn"] as? Bool {
-                isPSUOn = on
-                refreshButton()
+        UIUtils.runOnMain {
+            if plugin == "psucontrol" {
+                if let on = data["isPSUOn"] as? Bool {
+                    self.isPSUOn = on
+                    self.refreshButton()
+                }
             }
         }
     }
@@ -95,9 +97,10 @@ class PSUControlViewController: ThemedStaticUITableViewController, SubpanelViewC
         }
 
         let changePower = {
-            self.octoprintClient.turnPSU(on: !self.isPSUOn) { (requested: Bool, error: Error?, response: HTTPURLResponse) in
+            let turningOn = !self.isPSUOn
+            self.octoprintClient.turnPSU(on: turningOn) { (requested: Bool, error: Error?, response: HTTPURLResponse) in
                 if !requested {
-                    let message = !self.isPSUOn ? NSLocalizedString("Failed turn power on", comment: "") : NSLocalizedString("Failed turn power off", comment: "")
+                    let message = turningOn ? NSLocalizedString("Failed turn power on", comment: "") : NSLocalizedString("Failed turn power off", comment: "")
                     self.showAlert(NSLocalizedString("Warning", comment: ""), message: message)
                 }
             }}
@@ -123,21 +126,27 @@ class PSUControlViewController: ThemedStaticUITableViewController, SubpanelViewC
     }
 
     fileprivate func refreshButton() {
-        if self.powerButton == nil {
-            // UI is not initialized so do nothing
-            return
-        }
-        DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            if self.powerButton == nil {
+                // UI is not initialized so do nothing
+                return
+            }
             self.applyPowerButtonIcon()
             self.controlPowerLabel.text =  self.isPSUOn ? NSLocalizedString("Turn Off", comment: "") : NSLocalizedString("Turn On", comment: "")
         }
     }
 
+    /// Records whether the last status apply ran on the main thread. Tests read this after a background callback.
+    var lastStatusUpdateWasOnMainThread: Bool?
+
     fileprivate func fetchPSUStatus() {
         octoprintClient.getPSUState { (isOn: Bool?, error: Error?, response: HTTPURLResponse) in
-            if let on = isOn {
-                self.isPSUOn = on
-                self.refreshButton()
+            UIUtils.runOnMain {
+                self.lastStatusUpdateWasOnMainThread = Thread.isMainThread
+                if let on = isOn {
+                    self.isPSUOn = on
+                    self.refreshButton()
+                }
             }
         }
     }

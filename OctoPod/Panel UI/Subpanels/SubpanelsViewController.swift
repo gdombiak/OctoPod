@@ -147,55 +147,80 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
         // Add or remove subpanels depending on configuration
         let newObjectContext = printerManager.safePrivateContext()
         newObjectContext.perform {
+            var hasPrinter = false
+            var psuControlInstalled = false
+            var tpLinkInstalled = false
+            var wemoInstalled = false
+            var domoticzInstalled = false
+            var tasmotaInstalled = false
+            var cancelObjectInstalled = false
+            var octorelayInstalled = false
+            var palette2Installed = false
+            var enclosureInstalled = false
+            var filamentManagerInstalled = false
+            var spoolManagerInstalled = false
             if let printer = self.printerManager.getDefaultPrinter(context: newObjectContext) {
-                self.addRemoveVC(add: printer.psuControlInstalled, vcIdentifier: { $0.isMember(of: PSUControlViewController.self) }, createVC: self.createPSUControlVC)
+                hasPrinter = true
+                psuControlInstalled = printer.psuControlInstalled
                 var addVC = false
 
                 // Add VC for TPLinkSmartplug
                 if let plugs = printer.getTPLinkSmartplugs() {
                     addVC = !plugs.isEmpty
                 }
-                self.addRemoveIPPlugPluginVC(plugin: Plugins.TP_LINK_SMARTPLUG, add: addVC)
+                tpLinkInstalled = addVC
 
                 // Add VC for WemoSwitch
                 if let plugs = printer.getWemoPlugs() {
                     addVC = !plugs.isEmpty
                 }
-                self.addRemoveIPPlugPluginVC(plugin: Plugins.WEMO_SWITCH, add: addVC)
+                wemoInstalled = addVC
 
                 // Add VC for Domoticz
                 if let plugs = printer.getDomoticzPlugs() {
                     addVC = !plugs.isEmpty
                 }
-                self.addRemoveIPPlugPluginVC(plugin: Plugins.DOMOTICZ, add: addVC)
+                domoticzInstalled = addVC
                 // Add VC for Tasmota
                 if let plugs = printer.getTasmotaPlugs() {
                     addVC = !plugs.isEmpty
                 }
-                self.addRemoveIPPlugPluginVC(plugin: Plugins.TASMOTA, add: addVC)
-                
-                self.addRemoveVC(add: printer.cancelObjectInstalled, vcIdentifier: { $0.isMember(of: CancelObjectViewController.self) }, createVC: self.createCancelObjectVC)
-                
-                self.addRemoveVC(add: printer.octorelayInstalled, vcIdentifier: { $0.isMember(of: OctorelayViewController.self) }, createVC: self.createOctorelayVC)
+                tasmotaInstalled = addVC
 
-                self.addRemoveVC(add: printer.palette2Installed, vcIdentifier: { $0.isMember(of: Palette2ViewController.self) }, createVC: self.createPalette2VC)
-
-                self.addRemoveVC(add: !printer.getEnclosureOutputs().isEmpty, vcIdentifier: { $0.isMember(of: EnclosureViewController.self) }, createVC: self.createEnclosureVC)
-                
-                self.addRemoveVC(add: printer.filamentManagerInstalled, vcIdentifier: { $0.isMember(of: FilamentManagerViewController.self) }, createVC: self.createFilamentManagerVC)
-                
-                self.addRemoveVC(add: printer.spoolManagerInstalled, vcIdentifier: { $0.isMember(of: SpoolManagerViewController.self) }, createVC: self.createSpoolManagerVC)
+                cancelObjectInstalled = printer.cancelObjectInstalled
+                octorelayInstalled = printer.octorelayInstalled
+                palette2Installed = printer.palette2Installed
+                enclosureInstalled = !printer.getEnclosureOutputs().isEmpty
+                filamentManagerInstalled = printer.filamentManagerInstalled
+                spoolManagerInstalled = printer.spoolManagerInstalled
             }
-            // Notify subpanels of change of printer (OctoPrint)
-            for case let subpanel as SubpanelViewController in self.orderedViewControllers {
-                subpanel.printerSelectedChanged()
+            UIUtils.runOnMain {
+                if hasPrinter {
+                    self.addRemoveVC(add: psuControlInstalled, vcIdentifier: { $0.isMember(of: PSUControlViewController.self) }, createVC: self.createPSUControlVC)
+                    self.addRemoveIPPlugPluginVC(plugin: Plugins.TP_LINK_SMARTPLUG, add: tpLinkInstalled)
+                    self.addRemoveIPPlugPluginVC(plugin: Plugins.WEMO_SWITCH, add: wemoInstalled)
+                    self.addRemoveIPPlugPluginVC(plugin: Plugins.DOMOTICZ, add: domoticzInstalled)
+                    self.addRemoveIPPlugPluginVC(plugin: Plugins.TASMOTA, add: tasmotaInstalled)
+                    self.addRemoveVC(add: cancelObjectInstalled, vcIdentifier: { $0.isMember(of: CancelObjectViewController.self) }, createVC: self.createCancelObjectVC)
+                    self.addRemoveVC(add: octorelayInstalled, vcIdentifier: { $0.isMember(of: OctorelayViewController.self) }, createVC: self.createOctorelayVC)
+                    self.addRemoveVC(add: palette2Installed, vcIdentifier: { $0.isMember(of: Palette2ViewController.self) }, createVC: self.createPalette2VC)
+                    self.addRemoveVC(add: enclosureInstalled, vcIdentifier: { $0.isMember(of: EnclosureViewController.self) }, createVC: self.createEnclosureVC)
+                    self.addRemoveVC(add: filamentManagerInstalled, vcIdentifier: { $0.isMember(of: FilamentManagerViewController.self) }, createVC: self.createFilamentManagerVC)
+                    self.addRemoveVC(add: spoolManagerInstalled, vcIdentifier: { $0.isMember(of: SpoolManagerViewController.self) }, createVC: self.createSpoolManagerVC)
+                }
+                // Notify subpanels of change of printer (OctoPrint)
+                for case let subpanel as SubpanelViewController in self.orderedViewControllers {
+                    subpanel.printerSelectedChanged()
+                }
             }
         }
     }
     
     func currentStateUpdated(event: CurrentStateEvent) {
-        for case let subpanel as SubpanelViewController in orderedViewControllers {
-            subpanel.currentStateUpdated(event: event)
+        UIUtils.runOnMain {
+            for case let subpanel as SubpanelViewController in self.orderedViewControllers {
+                subpanel.currentStateUpdated(event: event)
+            }
         }
     }
     
@@ -206,8 +231,10 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
     
     /// Notification that temperature history has changed
     func tempHistoryChanged() {
-        for case let subpanel as SubpanelViewController in orderedViewControllers {
-            subpanel.tempHistoryChanged()
+        UIUtils.runOnMain {
+            for case let subpanel as SubpanelViewController in self.orderedViewControllers {
+                subpanel.tempHistoryChanged()
+            }
         }
     }
     
@@ -297,23 +324,33 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
     // MARK: - OctoPrintSettingsDelegate
     
     func psuControlAvailabilityChanged(installed: Bool) {
-        addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: PSUControlViewController.self) }, createVC: createPSUControlVC)
+        UIUtils.runOnMain {
+            self.addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: PSUControlViewController.self) }, createVC: self.createPSUControlVC)
+        }
     }
     
     func ipPlugsChanged(plugin: String, plugs: Array<IPPlug>) {
-        addRemoveIPPlugPluginVC(plugin: plugin, add: !plugs.isEmpty)
+        UIUtils.runOnMain {
+            self.addRemoveIPPlugPluginVC(plugin: plugin, add: !plugs.isEmpty)
+        }
     }
     
     func cancelObjectAvailabilityChanged(installed: Bool) {
-        addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: CancelObjectViewController.self) }, createVC: createCancelObjectVC)
+        UIUtils.runOnMain {
+            self.addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: CancelObjectViewController.self) }, createVC: self.createCancelObjectVC)
+        }
     }
     
     func octorelayAvailabilityChanged(installed: Bool) {
-        addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: OctorelayViewController.self) }, createVC: createOctorelayVC)
+        UIUtils.runOnMain {
+            self.addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: OctorelayViewController.self) }, createVC: self.createOctorelayVC)
+        }
     }
     
     func palette2Changed(installed: Bool) {
-        addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: Palette2ViewController.self) }, createVC: createPalette2VC)
+        UIUtils.runOnMain {
+            self.addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: Palette2ViewController.self) }, createVC: self.createPalette2VC)
+        }
     }
     
     func palette2CanvasAvailabilityChanged(installed: Bool) {
@@ -321,19 +358,25 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
     }
     
     func enclosureOutputsChanged() {
-        if let printer = printerManager.getDefaultPrinter() {
-            addRemoveVC(add: !printer.getEnclosureOutputs().isEmpty, vcIdentifier: { $0.isMember(of: EnclosureViewController.self) }, createVC: createEnclosureVC)
-        } else {
-            addRemoveVC(add: false, vcIdentifier: { $0.isMember(of: EnclosureViewController.self) }, createVC: createEnclosureVC)
+        UIUtils.runOnMain {
+            if let printer = self.printerManager.getDefaultPrinter() {
+                self.addRemoveVC(add: !printer.getEnclosureOutputs().isEmpty, vcIdentifier: { $0.isMember(of: EnclosureViewController.self) }, createVC: self.createEnclosureVC)
+            } else {
+                self.addRemoveVC(add: false, vcIdentifier: { $0.isMember(of: EnclosureViewController.self) }, createVC: self.createEnclosureVC)
+            }
         }
     }
     
     func filamentManagerAvailabilityChanged(installed: Bool) {
-        addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: FilamentManagerViewController.self) }, createVC: createFilamentManagerVC)
+        UIUtils.runOnMain {
+            self.addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: FilamentManagerViewController.self) }, createVC: self.createFilamentManagerVC)
+        }
     }
     
     func spoolManagerAvailabilityChanged(installed: Bool) {
-        addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: SpoolManagerViewController.self) }, createVC: createSpoolManagerVC)
+        UIUtils.runOnMain {
+            self.addRemoveVC(add: installed, vcIdentifier: { $0.isMember(of: SpoolManagerViewController.self) }, createVC: self.createSpoolManagerVC)
+        }
     }
 
     // MARK: - Private functions
@@ -347,13 +390,13 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
         renderFirstVC()
     }
     
-    fileprivate func addRemoveVC(add: Bool, vcIdentifier: ((UIViewController) -> Bool), createVC: @escaping (UIStoryboard) -> UIViewController) {
-        if add {
-            // Make sure that we render requested VC
-            if let _ = orderedViewControllers.first(where: vcIdentifier) {
-                // Do nothing since we already have it installed
-            } else {
-                let block = {
+    fileprivate func addRemoveVC(add: Bool, vcIdentifier: @escaping ((UIViewController) -> Bool), createVC: @escaping (UIStoryboard) -> UIViewController) {
+        UIUtils.runOnMain {
+            if add {
+                // Make sure that we render requested VC
+                if let _ = self.orderedViewControllers.first(where: vcIdentifier) {
+                    // Do nothing since we already have it installed
+                } else {
                     let mainboard = UIStoryboard(name: "Main", bundle: nil)
                     self.orderedViewControllers.append(createVC(mainboard))
                     // Sort VCs and Render them
@@ -361,15 +404,11 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
                     // Update number of pages in page control
                     self.pageControl.numberOfPages = self.orderedViewControllers.count
                 }
-                // Run sync or otherwise code may run a bit delayed and duplicated VCs will appear
-                Thread.isMainThread ? block() : DispatchQueue.main.sync { block() }
-            }
-        } else {
-            // Make sure that we are not rendering PSUControlViewController
-            if let found = orderedViewControllers.first(where: vcIdentifier) {
-                if let index = orderedViewControllers.firstIndex(of: found) {
-                    orderedViewControllers.remove(at: index)
-                    let block = {
+            } else {
+                // Make sure that we are not rendering PSUControlViewController
+                if let found = self.orderedViewControllers.first(where: vcIdentifier) {
+                    if let index = self.orderedViewControllers.firstIndex(of: found) {
+                        self.orderedViewControllers.remove(at: index)
                         // Force refresh of cached VCs
                         self.renderFirstVC()
                         // Check if we need to go to first page (only if deleted VC was active VC)
@@ -379,8 +418,6 @@ class SubpanelsViewController: UIViewController, UIPageViewControllerDataSource,
                         // Update number of pages in page control
                         self.pageControl.numberOfPages = self.orderedViewControllers.count
                     }
-                    // Run sync or otherwise code may run a bit delayed and duplicated VCs will appear
-                    Thread.isMainThread ? block() : DispatchQueue.main.sync { block() }
                 }
             }
         }

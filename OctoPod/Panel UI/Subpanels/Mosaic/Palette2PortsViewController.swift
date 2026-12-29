@@ -69,20 +69,16 @@ class Palette2PortsViewController: ThemedDynamicUITableViewController, OctoPrint
     // MARK: - OctoPrintPluginsDelegate
     
     func pluginMessage(plugin: String, data: NSDictionary) {
-        if plugin == Plugins.PALETTE_2 {
-            if let command = data["command"] as? String {
-                if command == "ports", let ports = data["data"] as? Array<String> {
-                    // Available ports on server where OctoPrint runs
-                    self.ports = ports
-                    // Refresh UI
-                    DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            if plugin == Plugins.PALETTE_2 {
+                if let command = data["command"] as? String {
+                    if command == "ports", let ports = data["data"] as? Array<String> {
+                        // Available ports on server where OctoPrint runs
+                        self.ports = ports
                         self.tableView.reloadData()
-                    }
-                } else if command == "selectedPort", let port = data["data"] as? String {
-                    // Current port being used by OctoPrint server to connect to Palette 2
-                    selectedPort = port
-                    // Refresh UI
-                    DispatchQueue.main.async {
+                    } else if command == "selectedPort", let port = data["data"] as? String {
+                        // Current port being used by OctoPrint server to connect to Palette 2
+                        self.selectedPort = port
                         self.tableView.reloadData()
                     }
                 }

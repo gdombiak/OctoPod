@@ -172,20 +172,14 @@ class CameraMJPEGEmbeddedViewController: CameraEmbeddedViewController {
     }
     
     override func setCameraOrientation(newOrientation: UIImage.Orientation) {
-        if appliedFullscreenPortraitRotation {
-            orientationBeforeFullscreenRotation = newOrientation
-            streamingController?.imageOrientation = CameraFullscreenPresentation.orientationByRotating90Counterclockwise(newOrientation)
-        } else {
-            streamingController?.imageOrientation = newOrientation
-        }
-        if newOrientation == UIImage.Orientation.left || newOrientation == UIImage.Orientation.leftMirrored || newOrientation == UIImage.Orientation.rightMirrored || newOrientation == UIImage.Orientation.right {
-            DispatchQueue.main.async {
-                self.imageView.contentMode = .scaleAspectFit
+        UIUtils.runOnMain {
+            if self.appliedFullscreenPortraitRotation {
+                self.orientationBeforeFullscreenRotation = newOrientation
+                self.streamingController?.imageOrientation = CameraFullscreenPresentation.orientationByRotating90Counterclockwise(newOrientation)
+            } else {
+                self.streamingController?.imageOrientation = newOrientation
             }
-        } else {
-            DispatchQueue.main.async {
-                self.imageView.contentMode = .scaleAspectFit
-            }
+            self.imageView.contentMode = .scaleAspectFit
         }
     }
 

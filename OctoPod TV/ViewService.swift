@@ -205,7 +205,9 @@ class ViewService: ObservableObject, OctoPrintClientDelegate, OctoPrintPluginsDe
     // MARK: - OctoPrintClientDelegate
     
     func notificationAboutToConnectToServer() {
-        self.clearValues()
+        UIUtils.runOnMain {
+            self.clearValues()
+        }
     }
     
     func printerStateUpdated(event: CurrentStateEvent) {
@@ -301,20 +303,26 @@ class ViewService: ObservableObject, OctoPrintClientDelegate, OctoPrintPluginsDe
     }
     
     func cameraOrientationChanged(newOrientation: UIImage.Orientation) {
-        if let printerID {
-            tvPrinterManager.cameraChanged(printerID: printerID)
+        UIUtils.runOnMain {
+            if let printerID = self.printerID {
+                self.tvPrinterManager.cameraChanged(printerID: printerID)
+            }
         }
     }
     
     func cameraPathChanged(streamUrl: String) {
-        if let printerID {
-            tvPrinterManager.cameraChanged(printerID: printerID)
+        UIUtils.runOnMain {
+            if let printerID = self.printerID {
+                self.tvPrinterManager.cameraChanged(printerID: printerID)
+            }
         }
     }
     
     func camerasChanged(camerasURLs: Array<String>) {
-        if let printerID {
-            tvPrinterManager.cameraChanged(printerID: printerID)
+        UIUtils.runOnMain {
+            if let printerID = self.printerID {
+                self.tvPrinterManager.cameraChanged(printerID: printerID)
+            }
         }
     }
 

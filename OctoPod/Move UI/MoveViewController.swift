@@ -135,7 +135,9 @@ class MoveViewController: UIViewController, OctoPrintClientDelegate, OctoPrintSe
     // MARK: - OctoPrintClientDelegate
     
     func printerStateUpdated(event: CurrentStateEvent) {
-        camerasViewController?.currentStateUpdated(event: event)
+        UIUtils.runOnMain {
+            self.camerasViewController?.currentStateUpdated(event: event)
+        }
     }
 
     // MARK: - OctoPrintSettingsDelegate
@@ -154,7 +156,9 @@ class MoveViewController: UIViewController, OctoPrintClientDelegate, OctoPrintSe
     // plugin to be installed on OctoPrint so there is no need to re-enter this information
     // URL to cameras is returned in /api/settings under plugins->multicam
     func camerasChanged(camerasURLs: Array<String>) {
-        camerasViewController?.camerasChanged(camerasURLs: camerasURLs)
+        UIUtils.runOnMain {
+            self.camerasViewController?.camerasChanged(camerasURLs: camerasURLs)
+        }
     }
 
     // React when device orientation changes

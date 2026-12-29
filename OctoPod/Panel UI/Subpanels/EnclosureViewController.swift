@@ -141,6 +141,12 @@ class EnclosureViewController: SubpanelTableViewController, SubpanelViewControll
     // MARK: - OctoPrintPluginsDelegate
     
     func pluginMessage(plugin: String, data: NSDictionary) {
+        UIUtils.runOnMain {
+            self.applyEnclosurePluginMessage(plugin: plugin, data: data)
+        }
+    }
+
+    private func applyEnclosurePluginMessage(plugin: String, data: NSDictionary) {
         if plugin == Plugins.ENCLOSURE {
             if let regularOutputs = data["rpi_output_regular"] as? NSArray {
                 // Refresh value of regular outputs (e.g. switches)

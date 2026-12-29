@@ -694,16 +694,18 @@ class MoveSubViewController: ThemedStaticUITableViewController, PrinterProfilesD
     // MARK: - PrinterProfilesDelegate
     
     func axisDirectionChanged(axis: axis, inverted: Bool) {
-        switch axis {
-        case .X:
-            invertedX = inverted
-        case .Y:
-            invertedY = inverted
-        case .Z:
-            invertedZ = inverted
-        case .E, .ALL:
-            // Do nothing
-            break
+        UIUtils.runOnMain {
+            switch axis {
+            case .X:
+                self.invertedX = inverted
+            case .Y:
+                self.invertedY = inverted
+            case .Z:
+                self.invertedZ = inverted
+            case .E, .ALL:
+                // Do nothing
+                break
+            }
         }
     }
     

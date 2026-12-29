@@ -607,11 +607,13 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     // MARK: - OctoPrintClientDelegate
     
     func printerStateUpdated(event: CurrentStateEvent) {
-        if let closed = event.closedOrError {
-            updateConnectButton(printerConnected: !closed, assumption: false)
+        UIUtils.runOnMain {
+            if let closed = event.closedOrError {
+                self.updateConnectButton(printerConnected: !closed, assumption: false)
+            }
+            self.camerasViewController?.currentStateUpdated(event: event)
+            self.subpanelsViewController?.currentStateUpdated(event: event)
         }
-        camerasViewController?.currentStateUpdated(event: event)
-        subpanelsViewController?.currentStateUpdated(event: event)
     }
 
     func websocketConnected() {
@@ -685,7 +687,9 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     }
     
     func tempHistoryChanged() {
-        subpanelsViewController?.tempHistoryChanged()
+        UIUtils.runOnMain {
+            self.subpanelsViewController?.tempHistoryChanged()
+        }
     }
     
     // MARK: - OctoPrintSettingsDelegate
@@ -697,12 +701,14 @@ class PanelViewController: UIViewController, UIPopoverPresentationControllerDele
     }
     
     func cameraPathChanged(streamUrl: String) {
-        camerasViewController?.cameraPathChanged(streamUrl: streamUrl)
+        UIUtils.runOnMain {
+            self.camerasViewController?.cameraPathChanged(streamUrl: streamUrl)
+        }
     }
 
     func camerasChanged(camerasURLs: Array<String>) {
-        camerasViewController?.camerasChanged(camerasURLs: camerasURLs)
-        DispatchQueue.main.async {
+        UIUtils.runOnMain {
+            self.camerasViewController?.camerasChanged(camerasURLs: camerasURLs)
             if self.subpanelsView?.isHidden == false {
                 self.cameraGridButton?.isHidden = !self.showCameraGridButton()
             }

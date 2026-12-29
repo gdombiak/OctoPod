@@ -77,7 +77,9 @@ class CameraTSDEmbeddedViewController: CameraEmbeddedViewController {
     }
     
     override func setCameraOrientation(newOrientation: UIImage.Orientation) {
-        self.cameraOrientation = newOrientation
+        UIUtils.runOnMain {
+            self.cameraOrientation = newOrientation
+        }
 //        if newOrientation == UIImage.Orientation.left || newOrientation == UIImage.Orientation.leftMirrored || newOrientation == UIImage.Orientation.rightMirrored || newOrientation == UIImage.Orientation.right {
 //            DispatchQueue.main.async {
 //                self.imageView.contentMode = .scaleAspectFit
