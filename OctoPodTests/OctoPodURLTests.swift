@@ -832,6 +832,9 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
         XCTAssertNotNil(panelVC.notRefreshingReason)
 
         // Switch to another malformed printer while running.
+        // Clear the first printer's error UI so the wait cannot pass on stale state.
+        panelVC.notRefreshingButton.isHidden = true
+        panelVC.notRefreshingReason = nil
         panelVC.changeDefaultPrinter(printer: secondMalformed)
         waitUntilConnectionErrorVisible(panelVC)
 
