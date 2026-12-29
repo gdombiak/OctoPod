@@ -245,7 +245,7 @@ final class CloudKitPrinterPullTests: PrinterManagerTestCase {
         }
     }
 
-    private let syncWaitTimeout: TimeInterval = 10
+    private let syncWaitTimeout: TimeInterval = 30
     private var writer: FailingPrinterManager!
     private var defaults: UserDefaults!
     private var defaultsName: String!

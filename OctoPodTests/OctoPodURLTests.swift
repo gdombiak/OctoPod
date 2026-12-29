@@ -825,7 +825,7 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
 
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        waitUntilConnectionErrorVisible(panelVC)
 
         XCTAssertNil(octoPrintClient.webSocketClient)
         XCTAssertFalse(panelVC.notRefreshingButton.isHidden)
@@ -833,7 +833,7 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
 
         // Switch to another malformed printer while running.
         panelVC.changeDefaultPrinter(printer: secondMalformed)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        waitUntilConnectionErrorVisible(panelVC)
 
         XCTAssertEqual(printerManager.getDefaultPrinter()?.objectID, secondMalformedID)
         XCTAssertNil(octoPrintClient.webSocketClient)
@@ -848,6 +848,13 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
         XCTAssertEqual(tabBarController.selectedIndex, settingsTabIndex)
         let settingsVC = try XCTUnwrap(settingsTab.children.first as? SettingsViewController)
         XCTAssertNotNil(settingsVC.view)
+    }
+
+    private func waitUntilConnectionErrorVisible(_ panelVC: PanelViewController) {
+        let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            panelVC.notRefreshingButton?.isHidden == false && panelVC.notRefreshingReason != nil
+        }, object: nil)
+        wait(for: [visible], timeout: 5)
     }
 }
 

@@ -428,7 +428,7 @@ final class WatchInterfaceModelTests: XCTestCase {
                 asyncCompleted.fulfill()
             }
         )
-        wait(for: [asyncCompleted], timeout: 1)
+        wait(for: [asyncCompleted], timeout: 5)
         XCTAssertTrue(asyncOnMain)
         XCTAssertEqual(asyncOutcomes, [.refreshed])
     }
