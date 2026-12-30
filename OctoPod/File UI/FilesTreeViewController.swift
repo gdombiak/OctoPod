@@ -416,10 +416,11 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     }
     
     func handleFinishedFileUpload(_ controller: FileUploadViewController) {
-        guard controller.uploaded else { return }
+        guard controller.uploaded, uploadBelongsToSelectedPrinter(controller) else { return }
         if controller.selectedLocation == CloudFilesManager.Location.SDCard {
             // File is in OctoPrint and is being copied to SD Card so send user to main page
             UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: {
+                guard self.uploadBelongsToSelectedPrinter(controller) else { return }
                 self.tabBarController?.selectedIndex = 0
             })
         } else {
@@ -428,8 +429,13 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         }
     }
 
-    func showFileUploadFailure(message: String) {
+    func showFileUploadFailure(_ controller: FileUploadViewController, message: String) {
+        guard uploadBelongsToSelectedPrinter(controller) else { return }
         UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("Upload failed", comment: ""), message: message, done: nil)
+    }
+
+    private func uploadBelongsToSelectedPrinter(_ controller: FileUploadViewController) -> Bool {
+        isCurrentPrinterIdentity(controller.uploadPrinterIdentity)
     }
 
     private var uploadAlertPresenter: UIViewController {
@@ -454,13 +460,12 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
             }
         } else if segue.identifier == "gotoFolder" {
             if let controller = segue.destination as? FolderViewController {
-                controller.filesTreeVC = self
-                controller.folder = files[(tableView.indexPathForSelectedRow?.row)!]
+                controller.configure(folder: files[(tableView.indexPathForSelectedRow?.row)!], in: self)
             }
         } else if segue.identifier == "gotoUploadLocation" {
             if let controller = segue.destination as? FileUploadViewController {
                 controller.popoverPresentationController!.delegate = self
-                controller.prepareToPresent(from: self, in: nil)
+                controller.prepareToPresent(from: self, in: nil, printerIdentity: currentPrinterIdentity)
             }
         }
     }
@@ -681,7 +686,8 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     }
     
     fileprivate func loadFiles(done: (([PrintFile]?) -> Void)?) {
-        let printerID = selectedPrinterID
+        let printer = printerManager.getDefaultPrinter()
+        let printerID = printer?.objectID
         clearFilesIfPrinterChanged(to: printerID)
         filesRequestID += 1
         let requestID = filesRequestID
@@ -696,7 +702,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
             }
         }
         // Load all files and folders (recursive)
-        let started = octoprintClient.files(forPrinter: printerID) { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
+        let handleFilesResponse: (NSObject?, Error?, HTTPURLResponse) -> Void = { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
             var newFiles: Array<PrintFile> = Array()
             if error == nil, let json = result as? NSDictionary {
                 // OctoPrint uses 'files' field for root folder and 'children' for other folders
@@ -748,6 +754,15 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
                 self.completeFilesLoad(with: newFiles)
             }
         }
+        var started = octoprintClient.files(forPrinter: printerID, callback: handleFilesResponse)
+        if !started, let printer, let printerID {
+            // Settings/CloudKit can select a new default printer without visiting Panel first.
+            // Connect to that printer so the printer-bound files request can proceed.
+            octoprintClient.connectToServer(printer: printer)
+            if self.filesRequestID == requestID, self.selectedPrinterID == printerID {
+                started = octoprintClient.files(forPrinter: printerID, callback: handleFilesResponse)
+            }
+        }
         if !started {
             filesRequestID += 1
             refreshControl?.endRefreshing()
@@ -761,11 +776,32 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         completion?(files)
     }
 
+    struct PrinterIdentity: Equatable {
+        let printerID: NSManagedObjectID
+        fileprivate let printerGeneration: Int
+
+        fileprivate init(printerID: NSManagedObjectID, printerGeneration: Int) {
+            self.printerID = printerID
+            self.printerGeneration = printerGeneration
+        }
+    }
+
+    var currentPrinterIdentity: PrinterIdentity? {
+        guard filesBelongToSelectedPrinter, let printerID = filesPrinterID else { return nil }
+        return PrinterIdentity(printerID: printerID, printerGeneration: filesPrinterGeneration)
+    }
+
+    func isCurrentPrinterIdentity(_ identity: PrinterIdentity?) -> Bool {
+        guard let identity else { return false }
+        return identity == currentPrinterIdentity
+    }
+
     struct FileTarget {
         let origin: String
         let path: String
-        fileprivate let printerID: NSManagedObjectID
-        fileprivate let printerGeneration: Int
+        fileprivate let printerIdentity: PrinterIdentity
+
+        var printerID: NSManagedObjectID { printerIdentity.printerID }
 
         func matches(_ file: PrintFile) -> Bool {
             file.origin == origin && file.path == path
@@ -773,13 +809,17 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     }
 
     func fileTarget(for file: PrintFile) -> FileTarget? {
-        guard filesBelongToSelectedPrinter, let printerID = filesPrinterID,
+        fileTarget(for: file, printerIdentity: currentPrinterIdentity)
+    }
+
+    func fileTarget(for file: PrintFile, printerIdentity: PrinterIdentity?) -> FileTarget? {
+        guard let printerIdentity, isCurrentPrinterIdentity(printerIdentity),
               let origin = file.origin, let path = file.path else { return nil }
-        return FileTarget(origin: origin, path: path, printerID: printerID, printerGeneration: filesPrinterGeneration)
+        return FileTarget(origin: origin, path: path, printerIdentity: printerIdentity)
     }
 
     func isCurrentFileTarget(_ target: FileTarget) -> Bool {
-        target.printerGeneration == filesPrinterGeneration && target.printerID == selectedPrinterID
+        isCurrentPrinterIdentity(target.printerIdentity)
     }
 
     func requestPrint(of target: FileTarget, onFailure: @escaping (String) -> Void) {

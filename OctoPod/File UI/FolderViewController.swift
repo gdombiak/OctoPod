@@ -15,16 +15,27 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     var swipeLeftGestureRecognizer : UISwipeGestureRecognizer!
     var swipeRightGestureRecognizer : UISwipeGestureRecognizer!
 
-    var filesTreeVC: FilesTreeViewController!
+    private(set) var filesTreeVC: FilesTreeViewController!
     var folder: PrintFile!
     var files: Array<PrintFile> = Array()  // Track files of the folder
     var searching: Bool = false
     var searchedFiles: Array<PrintFile> = Array()
-    private lazy var folderPrinterID = filesTreeVC?.selectedPrinterID
+    private(set) var folderPrinterIdentity: FilesTreeViewController.PrinterIdentity?
     private var returnToRootOnAppearance = false
 
     private var folderBelongsToSelectedPrinter: Bool {
-        folderPrinterID == filesTreeVC?.selectedPrinterID
+        filesTreeVC?.isCurrentPrinterIdentity(folderPrinterIdentity) == true
+    }
+
+    func configure(folder: PrintFile, in filesTree: FilesTreeViewController) {
+        configure(folder: folder, in: filesTree, printerIdentity: filesTree.currentPrinterIdentity)
+    }
+
+    func configure(folder: PrintFile, in filesTree: FilesTreeViewController,
+                   printerIdentity: FilesTreeViewController.PrinterIdentity?) {
+        self.folder = folder
+        self.folderPrinterIdentity = printerIdentity
+        self.filesTreeVC = filesTree
     }
 
     override var showsSectionCards: Bool { true }
@@ -146,7 +157,8 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         let visibleFiles = searching ? searchedFiles : files
         guard folderBelongsToSelectedPrinter, visibleFiles.indices.contains(indexPath.row), !appConfiguration.appLocked(),
-              visibleFiles[indexPath.row].canBeDeleted(), let target = filesTreeVC?.fileTarget(for: visibleFiles[indexPath.row]) else {
+              visibleFiles[indexPath.row].canBeDeleted(),
+              let target = filesTreeVC?.fileTarget(for: visibleFiles[indexPath.row], printerIdentity: folderPrinterIdentity) else {
             return UISwipeActionsConfiguration(actions: [])
         }
         let deleteAction = UIContextualAction(style: .destructive, title: NSLocalizedString("Delete", comment: "Delete action")) { _, _, completionHandler in
@@ -182,10 +194,11 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     }
     
     func handleFinishedFileUpload(_ controller: FileUploadViewController) {
-        guard controller.uploaded else { return }
+        guard controller.uploaded, uploadBelongsToSelectedPrinter(controller) else { return }
         if controller.selectedLocation == CloudFilesManager.Location.SDCard {
             // File is in OctoPrint and is being copied to SD Card so send user to main page
             UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: {
+                guard self.uploadBelongsToSelectedPrinter(controller) else { return }
                 (self.tabBarController ?? self.filesTreeVC?.tabBarController)?.selectedIndex = 0
             })
         } else if navigationController == nil {
@@ -197,8 +210,14 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         }
     }
 
-    func showFileUploadFailure(message: String) {
+    func showFileUploadFailure(_ controller: FileUploadViewController, message: String) {
+        guard uploadBelongsToSelectedPrinter(controller) else { return }
         UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("Upload failed", comment: ""), message: message, done: nil)
+    }
+
+    private func uploadBelongsToSelectedPrinter(_ controller: FileUploadViewController) -> Bool {
+        folderBelongsToSelectedPrinter
+            && filesTreeVC?.isCurrentPrinterIdentity(controller.uploadPrinterIdentity) == true
     }
 
     private var uploadAlertPresenter: UIViewController {
@@ -223,17 +242,17 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         if segue.identifier == "gotoFileDetails" {
             if let controller = segue.destination as? FileDetailsViewController, let filesTreeVC,
                folderBelongsToSelectedPrinter, let row = tableView.indexPathForSelectedRow?.row, files.indices.contains(row) {
-                controller.configure(file: files[row], in: filesTreeVC)
+                controller.configure(file: files[row], in: filesTreeVC, printerIdentity: folderPrinterIdentity)
             }
         } else if segue.identifier == "gotoFolder" {
-            if let controller = segue.destination as? FolderViewController {
-                controller.filesTreeVC = filesTreeVC
-                controller.folder = files[(tableView.indexPathForSelectedRow?.row)!]
+            if let controller = segue.destination as? FolderViewController, let filesTreeVC,
+               folderBelongsToSelectedPrinter {
+                controller.configure(folder: files[(tableView.indexPathForSelectedRow?.row)!], in: filesTreeVC, printerIdentity: folderPrinterIdentity)
             }
         } else if segue.identifier == "gotoUploadLocation" {
             if let controller = segue.destination as? FileUploadViewController {
                 controller.popoverPresentationController!.delegate = self
-                controller.prepareToPresent(from: self, in: folder, fallbackHost: filesTreeVC)
+                controller.prepareToPresent(from: self, in: folder, fallbackHost: filesTreeVC, printerIdentity: folderPrinterIdentity)
             }
         }
     }

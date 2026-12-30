@@ -89,8 +89,7 @@ final class FolderViewControllerTests: PrinterManagerTestCase {
         folder.origin = "local"
         folder.path = "parts"
         folder.children = files
-        controller.filesTreeVC = filesTree
-        controller.folder = folder
+        controller.configure(folder: folder, in: filesTree)
         controller.files = files
         controller.loadViewIfNeeded()
 
@@ -120,8 +119,7 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
 
         waitForState("first printer's files loaded") { files.files.first?.path == "parts" }
         let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
-        folder.filesTreeVC = files
-        folder.folder = try XCTUnwrap(files.files.first)
+        folder.configure(folder: try XCTUnwrap(files.files.first), in: files)
         filesNavigation.pushViewController(folder, animated: false)
         waitForState("first printer's folder displayed") { folder.viewIfLoaded?.window != nil }
         XCTAssertEqual(folder.files.first?.path, "parts/first.gcode")
@@ -232,8 +230,7 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
 
         waitForState("first printer's files loaded") { files.files.first?.path == "parts" }
         let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
-        folder.filesTreeVC = files
-        folder.folder = try XCTUnwrap(files.files.first)
+        folder.configure(folder: try XCTUnwrap(files.files.first), in: files)
         filesNavigation.pushViewController(folder, animated: false)
         waitForState("first printer's folder displayed") { folder.viewIfLoaded?.window != nil }
 
@@ -266,8 +263,7 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
 
         waitForState("first printer's files loaded") { files.files.first?.path == "parts" }
         let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
-        folder.filesTreeVC = files
-        folder.folder = try XCTUnwrap(files.files.first)
+        folder.configure(folder: try XCTUnwrap(files.files.first), in: files)
         filesNavigation.pushViewController(folder, animated: false)
         waitForState("first printer's folder displayed") { folder.viewIfLoaded?.window != nil }
 
@@ -513,8 +509,7 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         let navigation = try XCTUnwrap(files.navigationController)
         let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
         let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
-        folder.filesTreeVC = files
-        folder.folder = try XCTUnwrap(files.files.first)
+        folder.configure(folder: try XCTUnwrap(files.files.first), in: files)
         navigation.pushViewController(folder, animated: false)
         waitForState("folder displayed") { folder.viewIfLoaded?.window != nil }
         return (folder, client)
@@ -534,8 +529,7 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         let navigation = try XCTUnwrap(files.navigationController)
         let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
         let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
-        folder.filesTreeVC = files
-        folder.folder = try XCTUnwrap(files.files.first)
+        folder.configure(folder: try XCTUnwrap(files.files.first), in: files)
         navigation.pushViewController(folder, animated: false)
         waitForState("folder displayed") { folder.viewIfLoaded?.window != nil }
 
@@ -563,6 +557,265 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         XCTAssertEqual(files.files.map(\.path), ["fresh-root.gcode"])
     }
 
+    func testFilesConnectsAndLoadsFirstPrinterWithoutVisitingPanel() throws {
+        let firstID = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let (_, files, _, client) = try showFiles(requireConnection: true)
+
+        waitForState("Files connected and loaded first printer") {
+            files.files.contains { $0.path == "first-root.gcode" }
+        }
+        XCTAssertEqual(client.connectedPrinterIDs, [firstID])
+    }
+
+    func testFilesReconnectsAfterDefaultPrinterDeletedWithoutVisitingPanel() throws {
+        let firstID = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let secondID = try insertPrinter(defaultPrinter: false, hostname: "http://second.local")
+        let (tabs, files, _, client) = try showFiles(requireConnection: true)
+        let filesNavigation = try XCTUnwrap(files.navigationController)
+        let otherTab = try XCTUnwrap(tabs.viewControllers?.last)
+        waitForState("first printer connected and loaded") {
+            files.files.contains { $0.path == "first-root.gcode" }
+        }
+        XCTAssertEqual(client.connectedPrinterIDs, [firstID])
+
+        // Leave Files, delete the default printer in Settings/CoreData (no connectToServer), then return to Files.
+        tabs.selectedViewController = otherTab
+        waitForState("Files hidden before deleting default printer") { files.viewIfLoaded?.window == nil }
+        let firstPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: firstID) as? Printer)
+        XCTAssertTrue(printerManager.deletePrinter(firstPrinter, context: persistentContainer.viewContext))
+        XCTAssertEqual(printerManager.getDefaultPrinter()?.objectID, secondID)
+
+        tabs.selectedViewController = filesNavigation
+        waitForState("Files reconnected to replacement default printer") {
+            files.files.map(\.path) == ["second.gcode"]
+        }
+        XCTAssertEqual(client.connectedPrinterIDs, [firstID, secondID])
+    }
+
+    func testUnconfiguredFileDetailsRejectsMissingIdentityAndCloses() throws {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let (_, files, _, _) = try showFiles()
+        let navigation = try XCTUnwrap(files.navigationController)
+        waitForState("root files loaded") { files.files.contains { $0.path == "first-root.gcode" } }
+
+        // Deselect so prepare(for: "gotoFileDetails") skips configure(file:in:), exercising the nil-identity segue path.
+        if let selected = files.tableView.indexPathForSelectedRow {
+            files.tableView.deselectRow(at: selected, animated: false)
+        }
+        files.performSegue(withIdentifier: "gotoFileDetails", sender: nil)
+        let pushedDetails = try XCTUnwrap(navigation.topViewController as? FileDetailsViewController)
+        XCTAssertFalse(pushedDetails.fileBelongsToSelectedPrinter)
+        waitForState("unconfigured FileDetails closes back to root") {
+            navigation.topViewController === files
+        }
+
+        // Explicitly passing a nil identity must never forge the current printer's identity.
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
+        let unconfiguredFolder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
+        unconfiguredFolder.configure(folder: try XCTUnwrap(files.files.first), in: files, printerIdentity: nil)
+        XCTAssertNil(unconfiguredFolder.folderPrinterIdentity)
+
+        let upload = FileUploadViewController()
+        upload.modalPresentationStyle = .popover
+        unconfiguredFolder.prepare(for: UIStoryboardSegue(identifier: "gotoUploadLocation", source: unconfiguredFolder, destination: upload), sender: nil)
+        XCTAssertNil(upload.uploadPrinterIdentity)
+
+        let unconfiguredDetails = FileDetailsViewController(style: .plain)
+        unconfiguredDetails.configure(file: try XCTUnwrap(files.files.first { $0.path == "first-root.gcode" }), in: files, printerIdentity: nil)
+        XCTAssertNil(unconfiguredDetails.filePrinterIdentity)
+        XCTAssertFalse(unconfiguredDetails.fileBelongsToSelectedPrinter)
+    }
+
+    func testPrinterSwitchBeforeChildAppearsClosesStaleFolderAndBlocksSwipeDelete() throws {
+        let firstID = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let secondID = try insertPrinter(defaultPrinter: false, hostname: "http://second.local")
+        let secondPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: secondID) as? Printer)
+        let (_, files, selection, client) = try showFiles()
+        let navigation = try XCTUnwrap(files.navigationController)
+        waitForState("first printer files loaded") { files.files.first?.path == "parts" }
+
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
+        let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
+        folder.configure(folder: try XCTUnwrap(files.files.first), in: files)
+        XCTAssertEqual(folder.folderPrinterIdentity?.printerID, firstID)
+
+        let details = FileDetailsViewController(style: .plain)
+        let printButton = UIButton()
+        let deleteButton = UIButton()
+        let thumbnailImageView = UIImageView()
+        details.printButton = printButton
+        details.deleteButton = deleteButton
+        details.thumbnailImageView = thumbnailImageView
+        details.configure(file: try XCTUnwrap(files.files.first { $0.path == "first-root.gcode" }), in: files)
+        XCTAssertEqual(details.filePrinterIdentity?.printerID, firstID)
+
+        // Switch default printer BEFORE either child screen appears.
+        selection.changeToDefaultPrinter(printer: secondPrinter, updateWatch: false, connect: false)
+        waitForState("second printer files loaded") { files.files.map(\.path) == ["second.gcode"] }
+
+        // Stale folder must not mint a fresh delete target for the new printer.
+        folder.loadViewIfNeeded()
+        folder.files = folder.folder.children ?? []
+        let swipe = folder.tableView(folder.tableView, trailingSwipeActionsConfigurationForRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertEqual(swipe?.actions.isEmpty, true)
+        XCTAssertTrue(client.deletedPaths.isEmpty)
+
+        // Pushing the stale folder or FileDetails must reject the stale identity and pop to root.
+        navigation.pushViewController(folder, animated: false)
+        waitForState("stale folder pops to root") { navigation.topViewController === files }
+
+        XCTAssertFalse(details.fileBelongsToSelectedPrinter)
+        navigation.pushViewController(details, animated: false)
+        waitForState("stale FileDetails pops to root") { navigation.topViewController === files }
+        XCTAssertFalse(details.printButton.isEnabled)
+        XCTAssertFalse(details.deleteButton.isEnabled)
+    }
+
+    func testBackgroundRoundTripPrinterSwitchClosesStaleFolderFileDetailsAndBlocksFolderSwipeDelete() throws {
+        let firstID = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let secondID = try insertPrinter(defaultPrinter: false, hostname: "http://second.local")
+        let firstPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: firstID) as? Printer)
+        let secondPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: secondID) as? Printer)
+        let (tabs, files, selection, client) = try showFiles()
+        let navigation = try XCTUnwrap(files.navigationController)
+        let otherTab = try XCTUnwrap(tabs.viewControllers?.last)
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
+
+        waitForState("first printer files loaded") { files.files.first?.path == "parts" }
+        let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
+        folder.configure(folder: try XCTUnwrap(files.files.first), in: files)
+        navigation.pushViewController(folder, animated: false)
+        waitForState("folder displayed") { folder.viewIfLoaded?.window != nil }
+
+        // Leave Files, switch A -> B -> A with root Files loads in between so selectedPrinterID
+        // and filesPrinterID both match firstID again, but filesPrinterGeneration has advanced.
+        tabs.selectedViewController = otherTab
+        waitForState("Files tab hidden") { folder.viewIfLoaded?.window == nil }
+        selection.changeToDefaultPrinter(printer: secondPrinter, updateWatch: false, connect: false)
+        files.refreshFiles()
+        waitForState("background Files load moved to second printer") { files.files.map(\.path) == ["second.gcode"] }
+        selection.changeToDefaultPrinter(printer: firstPrinter, updateWatch: false, connect: false)
+        files.refreshFiles()
+        waitForState("background Files load returned to first printer at newer generation") {
+            files.files.first?.path == "parts"
+        }
+
+        // Even though selectedPrinterID and filesPrinterID are back to firstID, generation advanced
+        // so stale folder swipe-delete must NOT mint a fresh target for the newer generation.
+        let swipe = folder.tableView(folder.tableView, trailingSwipeActionsConfigurationForRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertEqual(swipe?.actions.isEmpty, true)
+        XCTAssertTrue(client.deletedPaths.isEmpty)
+
+        // Returning to Files must pop the stale folder to root instead of keeping it open.
+        tabs.selectedViewController = navigation
+        waitForState("stale folder popped on A->B->A generation mismatch") {
+            navigation.topViewController === files && files.files.first?.path == "parts"
+        }
+
+        // Repeat A -> B -> A check for FileDetailsViewController.
+        let rootRow = try XCTUnwrap(files.files.firstIndex { $0.path == "first-root.gcode" })
+        files.tableView.selectRow(at: IndexPath(row: rootRow, section: 0), animated: false, scrollPosition: .none)
+        files.performSegue(withIdentifier: "gotoFileDetails", sender: nil)
+        waitForState("FileDetails displayed") {
+            (navigation.topViewController as? FileDetailsViewController)?.viewIfLoaded?.window != nil
+        }
+        let details = try XCTUnwrap(navigation.topViewController as? FileDetailsViewController)
+
+        tabs.selectedViewController = otherTab
+        waitForState("Files hidden while viewing details") { details.viewIfLoaded?.window == nil }
+        selection.changeToDefaultPrinter(printer: secondPrinter, updateWatch: false, connect: false)
+        files.refreshFiles()
+        waitForState("background load advanced generation for details test") { files.files.map(\.path) == ["second.gcode"] }
+        selection.changeToDefaultPrinter(printer: firstPrinter, updateWatch: false, connect: false)
+        files.refreshFiles()
+        waitForState("background load returned to first printer for details test") {
+            files.files.contains { $0.path == "first-root.gcode" }
+        }
+        XCTAssertFalse(details.fileBelongsToSelectedPrinter)
+
+        tabs.selectedViewController = navigation
+        waitForState("stale FileDetails popped on A->B->A generation mismatch") {
+            navigation.topViewController === files && files.files.contains { $0.path == "first-root.gcode" }
+        }
+    }
+
+    func testStaleUploadFallbackCompletionAfterPrinterSwitchIgnoresRefreshAlertAndTabSwitch() throws {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let secondID = try insertPrinter(defaultPrinter: false, hostname: "http://second.local")
+        let secondPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: secondID) as? Printer)
+        let (tabs, files, selection, client) = try showFiles()
+        let otherTab = try XCTUnwrap(tabs.viewControllers?.last)
+        let filesNavigation = try XCTUnwrap(files.navigationController)
+        tabs.viewControllers = [otherTab, filesNavigation]
+        tabs.selectedIndex = 1
+        waitForState("first printer files loaded") { files.files.first?.path == "parts" }
+
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
+        try Data("; test upload".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        func startReleasedFolderUpload(location: CloudFilesManager.Location) throws -> FileUploadViewController {
+            let upload = FileUploadViewController()
+            upload.modalPresentationStyle = .popover
+            upload.octoprintClient = client
+            let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
+            weak var releasedFolder: FolderViewController?
+            try autoreleasepool {
+                let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
+                releasedFolder = folder
+                folder.configure(folder: try XCTUnwrap(files.files.first), in: files)
+                let segue = UIStoryboardSegue(identifier: "gotoUploadLocation", source: folder, destination: upload)
+                folder.prepare(for: segue, sender: nil)
+                upload.uploadFile(at: url, to: location)
+            }
+            XCTAssertNil(releasedFolder)
+            return upload
+        }
+
+        // Start 3 uploads from Printer A's released FolderViewController (OctoPrint success, SD Card success, failure).
+        let octoPrintUpload = try startReleasedFolderUpload(location: .OctoPrint)
+        let finishOctoPrint = try XCTUnwrap(client.uploadCompletion)
+        client.uploadCompletion = nil
+
+        let sdUpload = try startReleasedFolderUpload(location: .SDCard)
+        let finishSD = try XCTUnwrap(client.uploadCompletion)
+        client.uploadCompletion = nil
+
+        let failedUpload = try startReleasedFolderUpload(location: .OctoPrint)
+        let finishFailed = try XCTUnwrap(client.uploadCompletion)
+        client.uploadCompletion = nil
+
+        // Switch to Printer B before any of the uploads complete.
+        selection.changeToDefaultPrinter(printer: secondPrinter, updateWatch: false, connect: false)
+        waitForState("second printer loaded before stale uploads finish") { files.files.map(\.path) == ["second.gcode"] }
+        let filesRequestsBefore = client.filesRequestCount
+
+        let created = HTTPURLResponse(url: URL(string: "http://first.local/api/files/local")!,
+                                      statusCode: 201, httpVersion: nil, headerFields: nil)!
+        let conflict = HTTPURLResponse(url: URL(string: "http://first.local/api/files/local")!,
+                                       statusCode: 409, httpVersion: nil, headerFields: nil)!
+        finishOctoPrint(true, nil, created)
+        finishSD(true, nil, created)
+        finishFailed(false, nil, conflict)
+
+        // Drain two main-queue turns: hop 1 is FileUploadViewController's callback, hop 2 is UIUtils.showAlert.
+        let settled = expectation(description: "stale upload completions and alert hops drained")
+        DispatchQueue.main.async {
+            DispatchQueue.main.async {
+                settled.fulfill()
+            }
+        }
+        wait(for: [settled], timeout: 5)
+
+        XCTAssertTrue(octoPrintUpload.uploaded)
+        XCTAssertTrue(sdUpload.uploaded)
+        XCTAssertFalse(failedUpload.uploaded)
+        XCTAssertEqual(client.filesRequestCount, filesRequestsBefore, "Stale upload fallback must not refresh the new printer's Files")
+        XCTAssertNil(files.presentedViewController, "Stale upload fallback must not present alerts over the new printer")
+        XCTAssertNil(tabs.presentedViewController, "Stale upload fallback must not present alerts on the tab bar")
+        XCTAssertEqual(tabs.selectedIndex, 1, "Stale SD Card upload fallback must not switch tabs")
+    }
+
     private func prepareSwipeDelete(in files: FilesTreeViewController, row: Int) throws -> () -> Bool? {
         var confirm: ((UIAlertAction) -> Void)?
         var completed: Bool?
@@ -581,9 +834,10 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
 }
 
 private extension PrinterManagerTestCase {
-    func showFiles() throws -> (UITabBarController, FilesTreeViewController, DefaultPrinterManager, FileListStub) {
+    func showFiles(requireConnection: Bool = false) throws -> (UITabBarController, FilesTreeViewController, DefaultPrinterManager, FileListStub) {
         let configuration = AppConfiguration()
         let client = FileListStub(printerManager: printerManager, appConfiguration: configuration)
+        client.requireConnection = requireConnection
         let selection = DefaultPrinterManager(
             printerManager: printerManager,
             octoprintClient: client,
@@ -626,15 +880,29 @@ private extension PrinterManagerTestCase {
 }
 
 private final class FileListStub: OctoPrintClient {
+    var requireConnection = false
+    var connectedPrinterID: NSManagedObjectID?
+    var connectedPrinterIDs: [NSManagedObjectID] = []
+    var filesRequestCount = 0
     var holdNextResponse = false
     var heldResponse: (() -> Void)?
     var overrideFiles: [[String: Any]]?
+    var uploadCompletion: ((Bool, Error?, HTTPURLResponse) -> Void)?
     var printedPaths: [String] = []
     var printedOrigins: [String] = []
     var printedPrinterIDs: [NSManagedObjectID] = []
     var deletedPaths: [String] = []
 
+    override func connectToServer(printer: Printer) {
+        connectedPrinterID = printer.objectID
+        connectedPrinterIDs.append(printer.objectID)
+    }
+
     override func files(forPrinter printerID: NSManagedObjectID?, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) -> Bool {
+        if requireConnection {
+            guard let printerID, connectedPrinterID == printerID else { return false }
+        }
+        filesRequestCount += 1
         let files: [[String: Any]]
         if let overrideFiles {
             files = overrideFiles
@@ -681,5 +949,15 @@ private final class FileListStub: OctoPrintClient {
                                        statusCode: 204, httpVersion: nil, headerFields: nil)!
         callback(true, nil, response)
         return true
+    }
+
+    override func uploadFileToOctoPrint(folder: PrintFile?, filename: String, fileContent: Data,
+                                        callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        uploadCompletion = callback
+    }
+
+    override func uploadFileToSDCard(filename: String, fileContent: Data,
+                                     callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        uploadCompletion = callback
     }
 }

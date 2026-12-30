@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 protocol FileUploadHosting: AnyObject {
     func handleFinishedFileUpload(_ controller: FileUploadViewController)
-    func showFileUploadFailure(message: String)
+    func showFileUploadFailure(_ controller: FileUploadViewController, message: String)
 }
 
 final class FileUploadViewController: PanelGuidanceViewController {
@@ -15,6 +15,7 @@ final class FileUploadViewController: PanelGuidanceViewController {
     private(set) var currentFolder: PrintFile?
     private(set) var selectedLocation: CloudFilesManager.Location?
     private(set) var uploaded = false
+    private(set) var uploadPrinterIdentity: FilesTreeViewController.PrinterIdentity?
     private weak var uploadHost: FileUploadHosting?
     private weak var fallbackUploadHost: FileUploadHosting?
 
@@ -29,10 +30,13 @@ final class FileUploadViewController: PanelGuidanceViewController {
 
     override var surfaceColor: UIColor { theme.backgroundColor() }
 
-    func prepareToPresent(from presenter: UIViewController, in folder: PrintFile?, fallbackHost: FileUploadHosting? = nil) {
+    func prepareToPresent(from presenter: UIViewController, in folder: PrintFile?,
+                          fallbackHost: FileUploadHosting? = nil,
+                          printerIdentity: FilesTreeViewController.PrinterIdentity?) {
         uploadHost = presenter as? FileUploadHosting
         fallbackUploadHost = fallbackHost
         currentFolder = folder
+        uploadPrinterIdentity = printerIdentity
         if #available(iOS 26.0, *),
            let bar = presenter.navigationController?.navigationBar,
            let popover = popoverPresentationController {
@@ -185,7 +189,7 @@ final class FileUploadViewController: PanelGuidanceViewController {
 
     private func finishFailedUpload(message: String) {
         finishUploadPresentation {
-            (self.uploadHost ?? self.fallbackUploadHost)?.showFileUploadFailure(message: message)
+            (self.uploadHost ?? self.fallbackUploadHost)?.showFileUploadFailure(self, message: message)
         }
     }
 

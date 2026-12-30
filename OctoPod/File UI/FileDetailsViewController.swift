@@ -8,17 +8,23 @@ class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrint
     private weak var filesTreeVC: FilesTreeViewController?
     private(set) var printFile: PrintFile?
     private(set) var fileTarget: FilesTreeViewController.FileTarget?
-    private lazy var filePrinterID = filesTreeVC?.selectedPrinterID
+    private(set) var filePrinterIdentity: FilesTreeViewController.PrinterIdentity?
     private var returnToRootOnAppearance = false
 
     var fileBelongsToSelectedPrinter: Bool {
-        filePrinterID == filesTreeVC?.selectedPrinterID
+        filesTreeVC?.isCurrentPrinterIdentity(filePrinterIdentity) == true
     }
 
     func configure(file: PrintFile, in filesTree: FilesTreeViewController) {
+        configure(file: file, in: filesTree, printerIdentity: filesTree.currentPrinterIdentity)
+    }
+
+    func configure(file: PrintFile, in filesTree: FilesTreeViewController,
+                   printerIdentity: FilesTreeViewController.PrinterIdentity?) {
         filesTreeVC = filesTree
         printFile = file
-        fileTarget = filesTree.fileTarget(for: file)
+        filePrinterIdentity = printerIdentity
+        fileTarget = filesTree.fileTarget(for: file, printerIdentity: printerIdentity)
     }
 
     private var canActOnFile: Bool {
@@ -89,13 +95,12 @@ class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrint
         printButton.isEnabled = canPrintFile
         deleteButton.isEnabled = canDeleteFile
         
-        if let thumbnail = printFile?.thumbnail {
-            let printerID = filePrinterID
+        if let thumbnail = printFile?.thumbnail, let expectedIdentity = filePrinterIdentity {
             let client = filesTreeVC?.octoprintClient ?? octoprintClient
             client.getThumbnailImage(thumbnail) { [weak self] (data: Data?, error: Error?, response: HTTPURLResponse) in
                 let image = data.flatMap(UIImage.init(data:))
                 DispatchQueue.main.async {
-                    guard let self, self.filePrinterID == printerID, self.fileBelongsToSelectedPrinter else { return }
+                    guard let self, self.filePrinterIdentity == expectedIdentity, self.fileBelongsToSelectedPrinter else { return }
                     self.thumbnailImageView.image = image
                 }
             }

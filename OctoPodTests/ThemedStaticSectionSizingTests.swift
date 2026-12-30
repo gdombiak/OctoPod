@@ -10,6 +10,7 @@ import XCTest
 final class ThemedStaticSectionSizingTests: XCTestCase {
 
     private var hostedWindows: [UIWindow] = []
+    private var fixtureContainers: [NSPersistentContainer] = []
 
     override func tearDown() {
         for window in hostedWindows {
@@ -18,6 +19,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
             window.isHidden = true
         }
         hostedWindows.removeAll()
+        fixtureContainers.removeAll()
         super.tearDown()
     }
 
@@ -133,6 +135,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testUploadPopoverBlocksOutsideDismissalOnlyWhileTransferIsPending() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
         host(tabBar, size: CGSize(width: 375, height: 667))
         filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
         let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
@@ -141,9 +144,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
         upload.octoprintClient = client
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
         try Data("; test file".utf8).write(to: url)
@@ -190,6 +190,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testImmediateUploadFailureAppearsAfterDocumentPickerDismisses() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
         host(tabBar, size: CGSize(width: 375, height: 667))
         filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
         let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
@@ -198,9 +199,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
         upload.octoprintClient = client
         let responseURL = try XCTUnwrap(URL(string: "http://fixture.local/api/files/local"))
         client.immediateFailure = try XCTUnwrap(HTTPURLResponse(url: responseURL, statusCode: 400, httpVersion: nil, headerFields: nil))
@@ -240,7 +238,9 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testSuccessfulUploadWhilePopoverPresentedDismissesAndRefreshesFiles() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
         host(tabBar, size: CGSize(width: 375, height: 667))
+        client.filesRequested = false
         filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
         let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
         let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -248,11 +248,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
         upload.octoprintClient = client
-        filesVC.octoprintClient = client
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
         try Data("; test file".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -273,7 +269,10 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testSuccessfulUploadAfterFolderPopRefreshesWithoutCrashing() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
+        client.filesJSON = ["files": []]
         host(tabBar, size: CGSize(width: 375, height: 667))
+        client.filesRequested = false
         let folder = PrintFile()
         folder.type = "folder"
         folder.display = "Print files"
@@ -281,8 +280,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         folder.path = "Print files"
         folder.children = []
         let folderVC = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
-        folderVC.folder = folder
-        folderVC.filesTreeVC = filesVC
+        folderVC.configure(folder: folder, in: filesVC)
         let nav = try XCTUnwrap(filesVC.navigationController)
         folderVC.loadViewIfNeeded()
         nav.pushViewController(folderVC, animated: false)
@@ -299,12 +297,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
-        client.filesJSON = ["files": []]
         upload.octoprintClient = client
-        filesVC.octoprintClient = client
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
         try Data("; test file".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -329,12 +322,10 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testSuccessfulUploadAfterFolderIsReleasedRefreshesRootFiles() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
-        host(tabBar, size: CGSize(width: 375, height: 667))
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
+        let client = try attachFixturePrinterAndClient(to: filesVC)
         client.filesJSON = ["files": []]
-        filesVC.octoprintClient = client
+        host(tabBar, size: CGSize(width: 375, height: 667))
+        client.filesRequested = false
 
         let folder = PrintFile()
         folder.type = "folder"
@@ -350,8 +341,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         try autoreleasepool {
             let folderVC = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
             folderHost = folderVC
-            folderVC.folder = folder
-            folderVC.filesTreeVC = filesVC
+            folderVC.configure(folder: folder, in: filesVC)
             let segue = UIStoryboardSegue(identifier: "gotoUploadLocation", source: folderVC, destination: upload)
             folderVC.prepare(for: segue, sender: nil)
             upload.uploadFile(at: url, to: .OctoPrint)
@@ -371,7 +361,18 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testSuccessfulUploadFromFolderRefreshesFolderWithoutCrashing() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
+        client.filesJSON = [
+            "files": [[
+                "name": "Print files",
+                "path": "Print files",
+                "type": "folder",
+                "origin": "local",
+                "children": []
+            ]]
+        ]
         host(tabBar, size: CGSize(width: 375, height: 667))
+        client.filesRequested = false
         let folder = PrintFile()
         folder.type = "folder"
         folder.display = "Print files"
@@ -379,8 +380,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         folder.path = "Print files"
         folder.children = []
         let folderVC = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
-        folderVC.folder = folder
-        folderVC.filesTreeVC = filesVC
+        folderVC.configure(folder: folder, in: filesVC)
         let nav = try XCTUnwrap(filesVC.navigationController)
         folderVC.loadViewIfNeeded()
         nav.pushViewController(folderVC, animated: false)
@@ -397,20 +397,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
-        client.filesJSON = [
-            "files": [[
-                "name": "Print files",
-                "path": "Print files",
-                "type": "folder",
-                "origin": "local",
-                "children": []
-            ]]
-        ]
         upload.octoprintClient = client
-        filesVC.octoprintClient = client
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
         try Data("; test file".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -432,6 +419,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testFailedUploadFromFolderAfterPopoverDismissedShowsAlert() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
         host(tabBar, size: CGSize(width: 375, height: 667))
         let folder = PrintFile()
         folder.type = "folder"
@@ -440,8 +428,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         folder.path = "Print files"
         folder.children = []
         let folderVC = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
-        folderVC.folder = folder
-        folderVC.filesTreeVC = filesVC
+        folderVC.configure(folder: folder, in: filesVC)
         let nav = try XCTUnwrap(filesVC.navigationController)
         folderVC.loadViewIfNeeded()
         nav.pushViewController(folderVC, animated: false)
@@ -454,9 +441,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
         upload.octoprintClient = client
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
         try Data("; test file".utf8).write(to: url)
@@ -487,6 +471,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testSuccessfulSDCardUploadDuringAnimatedDismissalShowsCopyAlert() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
         host(tabBar, size: CGSize(width: 375, height: 667))
         filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
         let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
@@ -495,9 +480,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
         upload.octoprintClient = client
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
         try Data("; test file".utf8).write(to: url)
@@ -522,7 +504,9 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testSuccessfulUploadAfterPopoverDismissedRefreshesFilesWithoutCrashing() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
         host(tabBar, size: CGSize(width: 375, height: 667))
+        client.filesRequested = false
         filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
         let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
         let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -530,11 +514,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
         upload.octoprintClient = client
-        filesVC.octoprintClient = client
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
         try Data("; test file".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -560,6 +540,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testFailedUploadAfterPopoverDismissedShowsAlertOnFiles() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
         host(tabBar, size: CGSize(width: 375, height: 667))
         filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
         let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
@@ -568,9 +549,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
         upload.octoprintClient = client
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
         try Data("; test file".utf8).write(to: url)
@@ -599,6 +577,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testSuccessfulSDCardUploadAfterPopoverDismissedShowsCopyAlert() throws {
         let (tabBar, filesVC) = try findTabController(FilesTreeViewController.self)
+        let client = try attachFixturePrinterAndClient(to: filesVC)
         host(tabBar, size: CGSize(width: 375, height: 667))
         filesVC.performSegue(withIdentifier: "gotoUploadLocation", sender: nil)
         let upload = try XCTUnwrap(presentedViewController(from: filesVC, tabBar: tabBar) as? FileUploadViewController)
@@ -607,9 +586,6 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         }, object: nil)
         wait(for: [appeared], timeout: 5)
 
-        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
-        let client = PendingUploadClient(printerManager: try XCTUnwrap(app.printerManager), appConfiguration: app.appConfiguration)
-        defer { app.appConfiguration.remove(appConfigurationDelegate: client) }
         upload.octoprintClient = client
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
         try Data("; test file".utf8).write(to: url)
@@ -634,6 +610,35 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         XCTAssertEqual(alert.title, NSLocalizedString("SD Card", comment: ""))
         XCTAssertEqual(alert.message, NSLocalizedString("File is being copied to SD Card", comment: ""))
         XCTAssertTrue(upload.uploaded)
+    }
+
+    private func attachFixturePrinterAndClient(to filesVC: FilesTreeViewController) throws -> PendingUploadClient {
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let container = NSPersistentContainer(name: "OctoPod", managedObjectModel: app.persistentContainer.managedObjectModel)
+        let description = NSPersistentStoreDescription()
+        description.type = NSInMemoryStoreType
+        container.persistentStoreDescriptions = [description]
+        let loaded = expectation(description: "upload fixture store loaded")
+        container.loadPersistentStores { _, error in
+            XCTAssertNil(error)
+            loaded.fulfill()
+        }
+        wait(for: [loaded], timeout: 5)
+        let printer = NSEntityDescription.insertNewObject(forEntityName: "Printer", into: container.viewContext) as! Printer
+        printer.name = "Upload Fixture"
+        printer.hostname = "http://fixture.local"
+        printer.defaultPrinter = true
+        try container.viewContext.save()
+        fixtureContainers.append(container)
+
+        let manager = PrinterManager(managedObjectContext: container.viewContext, persistentContainer: container)
+        let client = PendingUploadClient(printerManager: manager, appConfiguration: app.appConfiguration)
+        addTeardownBlock {
+            app.appConfiguration.remove(appConfigurationDelegate: client)
+        }
+        filesVC.printerManager = manager
+        filesVC.octoprintClient = client
+        return client
     }
 
     private final class PendingUploadClient: OctoPrintClient {
@@ -1306,6 +1311,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testFileMetadataKeepsItsSpacingWhenRowsAreReconfigured() throws {
         let (tabs, files) = try findTabController(FilesTreeViewController.self)
+        _ = try attachFixturePrinterAndClient(to: files)
         let file = PrintFile()
         file.type = "machinecode"
         file.display = "PETG mount_funnel_swivel.gcode"
@@ -1316,13 +1322,12 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         folder.type = "folder"
         folder.display = "Print files"
         folder.children = [file]
-        let subfolder = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
-        subfolder.folder = folder
-        subfolder.filesTreeVC = files
 
         let width: CGFloat = 375
         host(tabs, size: CGSize(width: width, height: 667))
         files.files = [file]
+        let subfolder = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
+        subfolder.configure(folder: folder, in: files)
         host(subfolder, size: CGSize(width: width, height: 667))
         let row = IndexPath(row: 0, section: 0)
         for candidate in [files.tableView, subfolder.tableView] {
@@ -1434,6 +1439,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testFilesAndSubfolderCardsStayInsideHorizontalSafeArea() throws {
         let (tabs, files) = try findTabController(FilesTreeViewController.self)
+        _ = try attachFixturePrinterAndClient(to: files)
         let file = PrintFile()
         file.type = "machinecode"
         file.display = "test.gcode"
@@ -1452,8 +1458,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         try assertCardStaysInsideHorizontalSafeArea(XCTUnwrap(files.tableView.cellForRow(at: row)), in: files.tableView)
 
         let subfolder = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
-        subfolder.folder = folder
-        subfolder.filesTreeVC = files
+        subfolder.configure(folder: folder, in: files)
         subfolder.additionalSafeAreaInsets = files.additionalSafeAreaInsets
         host(subfolder, size: CGSize(width: 700, height: 375))
         subfolder.tableView.layoutIfNeeded()
@@ -1463,6 +1468,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     func testFolderRowsKeepTheirMinimumHeightAndGrowWithText() throws {
         let (tabs, files) = try findTabController(FilesTreeViewController.self)
+        _ = try attachFixturePrinterAndClient(to: files)
         let folder = PrintFile()
         folder.type = "folder"
         folder.display = "Print files"
@@ -1475,8 +1481,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         host(tabs, size: viewport)
         files.files = [folder]
         let subfolder = try instantiateStoryboardViewController("FolderViewController", as: FolderViewController.self)
-        subfolder.folder = folder
-        subfolder.filesTreeVC = files
+        subfolder.configure(folder: folder, in: files)
         host(subfolder, size: viewport)
 
         let row = IndexPath(row: 0, section: 0)
