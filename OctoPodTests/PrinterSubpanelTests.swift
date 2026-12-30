@@ -115,7 +115,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let client = LayerNotificationFixture(printerManager: printerManager, appConfiguration: configuration)
         client.existingLayers.append("18")
         client.holdLayerList = true
-        defer { configuration.remove(appConfigurationDelegate: client) }
+        defer {
+            client.disconnectFromServer()
+            configuration.remove(appConfigurationDelegate: client)
+        }
 
         let remindersKey = "PANEL_REMINDERS_SHOWN_3_2"
         let previous = UserDefaults.standard.object(forKey: remindersKey)
@@ -568,7 +571,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let cloudKit = CloudKitPrinterManager(printerManager: printerManager)
         let watch = WatchSessionManager(printerManager: printerManager, cloudKitPrinterManager: cloudKit, octoprintClient: client)
         let defaultManager = DefaultPrinterManager(printerManager: printerManager, octoprintClient: client, watchSessionManager: watch)
-        defer { configuration.remove(appConfigurationDelegate: client) }
+        defer {
+            client.disconnectFromServer()
+            configuration.remove(appConfigurationDelegate: client)
+        }
 
         let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
         let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
@@ -587,6 +593,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         window.makeKeyAndVisible()
         defer {
             window.isHidden = true
+            window.rootViewController = nil
             previousWindow?.makeKey()
         }
         panel.loadViewIfNeeded()
@@ -674,7 +681,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let cloudKit = CloudKitPrinterManager(printerManager: printerManager)
         let watch = WatchSessionManager(printerManager: printerManager, cloudKitPrinterManager: cloudKit, octoprintClient: client)
         let defaultManager = DefaultPrinterManager(printerManager: printerManager, octoprintClient: client, watchSessionManager: watch)
-        defer { configuration.remove(appConfigurationDelegate: client) }
+        defer {
+            client.disconnectFromServer()
+            configuration.remove(appConfigurationDelegate: client)
+        }
 
         let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
         let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
@@ -693,6 +703,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         window.makeKeyAndVisible()
         defer {
             window.isHidden = true
+            window.rootViewController = nil
             previousWindow?.makeKey()
         }
         panel.loadViewIfNeeded()
@@ -759,7 +770,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let cloudKit = CloudKitPrinterManager(printerManager: printerManager)
         let watch = WatchSessionManager(printerManager: printerManager, cloudKitPrinterManager: cloudKit, octoprintClient: client)
         let defaultManager = DefaultPrinterManager(printerManager: printerManager, octoprintClient: client, watchSessionManager: watch)
-        defer { configuration.remove(appConfigurationDelegate: client) }
+        defer {
+            client.disconnectFromServer()
+            configuration.remove(appConfigurationDelegate: client)
+        }
 
         let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
         let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
@@ -834,7 +848,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let cloudKit = CloudKitPrinterManager(printerManager: printerManager)
         let watch = WatchSessionManager(printerManager: printerManager, cloudKitPrinterManager: cloudKit, octoprintClient: client)
         let defaultManager = DefaultPrinterManager(printerManager: printerManager, octoprintClient: client, watchSessionManager: watch)
-        defer { configuration.remove(appConfigurationDelegate: client) }
+        defer {
+            client.disconnectFromServer()
+            configuration.remove(appConfigurationDelegate: client)
+        }
 
         let tabs = try XCTUnwrap(storyboard.instantiateInitialViewController() as? UITabBarController)
         let navigation = try XCTUnwrap(tabs.viewControllers?.first as? NavigationController)
@@ -856,6 +873,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         window.makeKeyAndVisible()
         defer {
             window.isHidden = true
+            window.rootViewController = nil
             previousWindow?.makeKey()
         }
         panel.loadViewIfNeeded()

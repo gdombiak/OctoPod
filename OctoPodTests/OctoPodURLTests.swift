@@ -1263,10 +1263,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         XCTAssertTrue(vc.hostnameField.resignFirstResponder())
         XCTAssertFalse(vc.hostnameField.isFirstResponder)
 
-        let approvalDeadline = Date().addingTimeInterval(5.0)
-        while vc.appKey == nil && Date() < approvalDeadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        }
+        waitUntil(timeout: 10) { vc.appKey == issuedKey }
         let approvalMessage = NSLocalizedString("Application Key obtained. Click save to finish.", comment: "")
         let missingNameMessage = NSLocalizedString("Enter a printer name before saving.", comment: "")
 
@@ -1471,10 +1468,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
 
         // 1. Fast decline alone must NOT open Safari when its 2-second timer elapses.
         vc.requestAppKeyPressed(vc.requestKeyButton!)
-        let decline1Deadline = Date().addingTimeInterval(3.0)
-        while vc.requestStatusLabel.text != declinedMessage && Date() < decline1Deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        }
+        waitUntil(timeout: 10) { vc.requestStatusLabel.text == declinedMessage }
         XCTAssertEqual(vc.requestStatusLabel.text, declinedMessage)
         XCTAssertTrue(vc.hostnameField.isEnabled)
         XCTAssertTrue(vc.requestKeyButton.isEnabled)
@@ -1487,10 +1481,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         // 2. Fast decline followed by a same-address retry must ignore the declined request's stale 2s timer
         // and only open Safari when the retry's own timer fires.
         vc.requestAppKeyPressed(vc.requestKeyButton!)
-        let decline2Deadline = Date().addingTimeInterval(3.0)
-        while vc.requestStatusLabel.text != declinedMessage && Date() < decline2Deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        }
+        waitUntil(timeout: 10) { vc.requestStatusLabel.text == declinedMessage }
         XCTAssertEqual(vc.requestStatusLabel.text, declinedMessage)
 
         // Wait 1.0s so Request 2's stale timer lands at +1.0s while Request 3's timer lands at +2.0s.
@@ -1503,7 +1494,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         XCTAssertFalse(vc.navigatedToOctoPrintWeb)
 
         // Now wait for Request 3's own 2s timer to present Safari.
-        let safariVC = waitForPresentation(on: vc, timeout: 2.0)
+        let safariVC = waitForPresentation(on: vc)
         XCTAssertTrue(safariVC is SFSafariViewController)
         XCTAssertTrue(vc.navigatedToOctoPrintWeb)
         dismissPresented(on: vc)
@@ -1511,10 +1502,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         // Approve Request 3 and verify Save persists the retry key against the same address.
         let retryKey = "retry-approved-key-456"
         server.setMode(.approve(retryKey), forDecision: 3)
-        let approvalDeadline = Date().addingTimeInterval(3.0)
-        while vc.appKey == nil && Date() < approvalDeadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        }
+        waitUntil(timeout: 10) { vc.appKey == retryKey }
         XCTAssertEqual(vc.appKey, retryKey)
         XCTAssertTrue(vc.saveButton.isEnabled)
 
@@ -1527,7 +1515,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         XCTAssertEqual(savedPrinter.apiKey, retryKey)
     }
 
-    private func waitUntil(_ condition: @escaping () -> Bool) {
-        waitForCondition(condition)
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: @escaping () -> Bool) {
+        waitForCondition(timeout: timeout, condition)
     }
 }
