@@ -14,19 +14,36 @@ class Terminal {
 
     private static let COMMANDS_HISTORY_KEY = "TERMINAL_COMMANDS_HISTORY_KEY"
 
+    /// Protects log arrays, filters, and the retention limit. Callers copy a snapshot
+    /// under this lock and must not invoke callbacks, network work, or UI while holding it.
+    private let logLock = NSLock()
+    private var storedLogs = Array<String>()
+    private var storedFilteredLog = Array<String>()
+    private var storedFilters = Array<Filter>()
+
     /// Keeps unfiltered entries
-    var logs = Array<String>()
+    var logs: Array<String> {
+        logLock.withLock { storedLogs }
+    }
     /// Log that holds filtered entries. Use only when filters is not empty
-    var filteredLog = Array<String>()
+    var filteredLog: Array<String> {
+        logLock.withLock { storedFilteredLog }
+    }
     /// Filter to use for appending entries to filteredLog
-    var filters = Array<Filter>() { didSet {
-        // Clean up filteredLogs
-        filteredLog.removeAll()
-        if !filters.isEmpty {
-            // Parse existing log to recreate filtered one
-            appendEntriesFilteredLog(entries: logs)
+    var filters: Array<Filter> {
+        get {
+            logLock.withLock { storedFilters }
         }
-        } }
+        set {
+            logLock.withLock {
+                storedFilters = newValue
+                storedFilteredLog.removeAll()
+                if !storedFilters.isEmpty {
+                    appendEntriesFilteredLogLocked(entries: storedLogs)
+                }
+            }
+        }
+    }
     
     /// List of GCode commands that was sent from the terminal. List is shared
     /// with all printer
@@ -39,19 +56,30 @@ class Terminal {
             commandsHistory = storedCommands
         }
     }
+
+    /// Consistent copy of the lines the Terminal screen should render.
+    func displayedLogs() -> [String] {
+        logLock.withLock {
+            storedFilters.isEmpty ? storedLogs : storedFilteredLog
+        }
+    }
     
     /// Notification that we are about to connect to OctoPrint
     func websocketNewConnection() {
-        // Clean up the logs since we are starting from scratch
-        logs.removeAll()
-        filteredLog.removeAll()
+        logLock.withLock {
+            // Clean up the logs since we are starting from scratch
+            storedLogs.removeAll()
+            storedFilteredLog.removeAll()
+        }
     }
 
     /// Notification that we connected to OctoPrint via websockets
     func websocketConnected() {
-        // Clean up the logs since we are starting from scratch
-        logs.removeAll()
-        filteredLog.removeAll()
+        logLock.withLock {
+            // Clean up the logs since we are starting from scratch
+            storedLogs.removeAll()
+            storedFilteredLog.removeAll()
+        }
     }
     
     /// Notification that OctoPrint state has changed. This may include printer status information
@@ -61,11 +89,13 @@ class Terminal {
                 // Nothing to do here
                 return
             }
-            // Append new entries to log
-            appendLogEntries(log: &logs, newEntries: newLogs)
+            logLock.withLock {
+                // Append new entries to log
+                appendLogEntries(log: &storedLogs, newEntries: newLogs)
 
-            if !filters.isEmpty {
-                appendEntriesFilteredLog(entries: newLogs)
+                if !storedFilters.isEmpty {
+                    appendEntriesFilteredLogLocked(entries: newLogs)
+                }
             }
         }
     }
@@ -93,17 +123,17 @@ class Terminal {
     /// - parameter position: zero index position of the command to remove from history
     func removeCommand(position: Int) {
         commandsHistory.remove(at: position)
-        // Store updated history
+        // Store history
         let defaults = UserDefaults.standard
         defaults.set(commandsHistory, forKey: Terminal.COMMANDS_HISTORY_KEY)
     }
 
     // MARK: - Private functions
     
-    fileprivate func appendEntriesFilteredLog(entries: Array<String>) {
+    fileprivate func appendEntriesFilteredLogLocked(entries: Array<String>) {
         // Filter our entries that do not pass filters
         let newEntries = entries.filter { (entry: String) -> Bool in
-            for filter in filters {
+            for filter in storedFilters {
                 switch filter {
                 case Filter.temperature:
                     if let _ = entry.range(of: #"(Send: (N\d+\s+)?M105)|(Recv:\s+(ok\s+((P|B|N)\d+\s+)*)?(B|T\d*):\d+)"#, options: .regularExpression, range: nil, locale: nil) {
@@ -118,7 +148,7 @@ class Terminal {
             return true
         }
         // Append filtered entries to filtered log
-        appendLogEntries(log: &filteredLog, newEntries: newEntries)
+        appendLogEntries(log: &storedFilteredLog, newEntries: newEntries)
     }
     
     fileprivate func appendLogEntries(log: inout Array<String>, newEntries: Array<String>) {

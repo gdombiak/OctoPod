@@ -476,6 +476,7 @@
 		B7E4A1D626A30F2E00913703 /* OctoLightHAService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1D426A30F2E00913703 /* OctoLightHAService.swift */; };
 		B7E4A1E126A30F2E00913710 /* PlainBackButtonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4A1E026A30F2E00913710 /* PlainBackButtonTests.swift */; };
 		F01DE2A126B00F2E00913711 /* FolderViewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01DE2A026B00F2E00913711 /* FolderViewControllerTests.swift */; };
+		C810A1B126B10F2E00913810 /* TerminalThreadSafetyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C810A1B026B10F2E00913810 /* TerminalThreadSafetyTests.swift */; };
 		C4E1A10226A50F2E00913701 /* TimeToFilament.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A10126A50F2E00913701 /* TimeToFilament.swift */; };
 		C4E1A10326A50F2E00913701 /* TimeToFilament.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A10126A50F2E00913701 /* TimeToFilament.swift */; };
 		C4E1A10526A50F2E00913701 /* TimeToFilamentRowsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A10426A50F2E00913701 /* TimeToFilamentRowsView.swift */; };
@@ -1158,6 +1159,7 @@
 		B7E4A1D426A30F2E00913703 /* OctoLightHAService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctoLightHAService.swift; sourceTree = "<group>"; };
 		B7E4A1E026A30F2E00913710 /* PlainBackButtonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlainBackButtonTests.swift; sourceTree = "<group>"; };
 		F01DE2A026B00F2E00913711 /* FolderViewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderViewControllerTests.swift; sourceTree = "<group>"; };
+		C810A1B026B10F2E00913810 /* TerminalThreadSafetyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalThreadSafetyTests.swift; sourceTree = "<group>"; };
 		C4E1A10126A50F2E00913701 /* TimeToFilament.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeToFilament.swift; sourceTree = "<group>"; };
 		C4E1A10426A50F2E00913701 /* TimeToFilamentRowsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeToFilamentRowsView.swift; sourceTree = "<group>"; };
 		C4E1A10626A50F2E00913701 /* TimeToFilamentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeToFilamentTests.swift; sourceTree = "<group>"; };
@@ -1398,6 +1400,7 @@
 				A1B2C3E526A20F2E00913754 /* SceneInterfaceOrientationTests.swift */,
 				B7E4A1E026A30F2E00913710 /* PlainBackButtonTests.swift */,
 				F01DE2A026B00F2E00913711 /* FolderViewControllerTests.swift */,
+				C810A1B026B10F2E00913810 /* TerminalThreadSafetyTests.swift */,
 				A1B2C3E726A20F2E00913754 /* CameraHeightConstraintsTests.swift */,
 				B7E4A1D026A30F2E00913701 /* OctoLightHAContractTests.swift */,
 				B7E4A1D226A30F2E00913702 /* OctoLightHAHTTPTests.swift */,
@@ -2565,6 +2568,7 @@
 				A1B2C3E626A20F2E00913754 /* SceneInterfaceOrientationTests.swift in Sources */,
 				B7E4A1E126A30F2E00913710 /* PlainBackButtonTests.swift in Sources */,
 				F01DE2A126B00F2E00913711 /* FolderViewControllerTests.swift in Sources */,
+				C810A1B126B10F2E00913810 /* TerminalThreadSafetyTests.swift in Sources */,
 				A1B2C3E826A20F2E00913754 /* CameraHeightConstraintsTests.swift in Sources */,
 				B7E4A1D126A30F2E00913701 /* OctoLightHAContractTests.swift in Sources */,
 				B7E4A1D326A30F2E00913702 /* OctoLightHAHTTPTests.swift in Sources */,

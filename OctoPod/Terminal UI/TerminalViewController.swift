@@ -630,9 +630,7 @@ class TerminalViewController: UIViewController, OctoPrintClientDelegate, AppConf
     // Make sure to call this function from main thread
     fileprivate func updateTerminalLogs() {
         if refreshSwitch.isOn {
-            let terminal = octoprintClient.terminal
-            let log = terminal.filters.isEmpty ? terminal.logs : terminal.filteredLog
-            let logsText = log.joined(separator: "\n")
+            let logsText = octoprintClient.terminal.displayedLogs().joined(separator: "\n")
             terminalTextView.text = logsText
             // If text is not empty then scroll to bottom (this prevents an app crash with NSBigMutableString)
             if terminalTextView.text.count > 1 {
