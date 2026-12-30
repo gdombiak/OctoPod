@@ -53,7 +53,10 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     var octoPrintVersion: String?
     /// Display definitions for this client. The shared settings fetch stays here.
     let timeToFilamentService = TimeToFilamentService()
-    private var printerID: NSManagedObjectID?
+    private var connectionPrinterID: NSManagedObjectID?
+    private var printerID: NSManagedObjectID? {
+        connectionLock.withLock { connectionPrinterID }
+    }
     /// Identifies one TimeToFilament settings attempt. An older id cannot replace a newer accept.
     private var nextTimeToFilamentRefreshID: UInt = 0
     /// Test seam. Runs on the main queue after a TimeToFilament delivery was queued and before delegates see it.
@@ -61,7 +64,7 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     /// Advances when a server connection is installed or cleared.
     /// An older value identifies a request or response from a connection that has been replaced.
     private var connectionChangeCounter: UInt = 0
-    /// Holds `connectionChangeCounter` and the REST client's HTTP client steady while a snapshot is taken.
+    /// Protects the printer ID, counter and HTTP client when taking a connection snapshot.
     private let connectionLock = NSLock()
     
     init(printerManager: PrinterManager, appConfiguration: AppConfiguration) {
@@ -84,10 +87,8 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
         // Clean up any known printer state
         lastKnownState = nil
         
-        // Remember printer we are connected to
-        printerID = printer.objectID
-        
-        let printerURL = printerID!.uriRepresentation().absoluteString
+        let printerID = printer.objectID
+        let printerURL = printerID.uriRepresentation().absoluteString
         var serverURL: String!, apiKey: String!, username: String?, password: String?, headers: String?, preemptive: Bool!, sharedNozzle: Bool!
         let newObjectContext = self.printerManager.safePrivateContext()
         newObjectContext.performAndWait {
@@ -101,8 +102,9 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
             sharedNozzle = printerToRead.sharedNozzle
         }
 
-        // Publish the new counter and its HTTP client together. A snapshot cannot observe one without the other.
+        // Publish the printer ID, counter and HTTP client together.
         connectionLock.lock()
+        connectionPrinterID = printerID
         connectionChangeCounter += 1
         let connection = connectionChangeCounter
         octoPrintRESTClient.connectToServer(serverURL: serverURL, apiKey: apiKey, username: username, password: password, headers: headers, preemptive: preemptive)
@@ -534,15 +536,26 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     
     // MARK: - File operations
     
-    /// Returns list of existing files
-    func files(folder: PrintFile? = nil, recursive: Bool = true, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
-        let location = folder == nil ? "" : "/\(folder!.origin!)/\(folder!.path!)"
-        octoPrintRESTClient.files(location: location, recursive: recursive, callback: callback)
+    /// Loads the file tree using the expected printer's connection.
+    func files(forPrinter printerID: NSManagedObjectID?, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) -> Bool {
+        guard let printerID, let client = httpClient(forPrinter: printerID) else { return false }
+        OctoPrintRESTClient.files(client: client, callback: callback)
+        return true
     }
     
-    /// Deletes the specified file
-    func deleteFile(origin: String, path: String, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        octoPrintRESTClient.deleteFile(origin: origin, path: path, callback: callback)
+    /// Deletes the file using the expected printer's connection.
+    func deleteFile(origin: String, path: String, fromPrinter printerID: NSManagedObjectID,
+                    callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) -> Bool {
+        guard let client = httpClient(forPrinter: printerID) else { return false }
+        OctoPrintRESTClient.deleteFile(origin: origin, path: path, client: client, callback: callback)
+        return true
+    }
+
+    private func httpClient(forPrinter printerID: NSManagedObjectID) -> HTTPClient? {
+        connectionLock.withLock {
+            guard connectionPrinterID == printerID else { return nil }
+            return octoPrintRESTClient.httpClient
+        }
     }
     
     /// Prints the specified file

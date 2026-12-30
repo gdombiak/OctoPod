@@ -447,28 +447,22 @@ class OctoPrintRESTClient {
     // MARK: - File operations
     
     /// Returns list of existing files
-    func files(location: String, recursive: Bool = true, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.get("/api/files\(location)?recursive=\(recursive)") { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
-                // Check if there was an error
-                if let _ = error {
-                    NSLog("Error getting files. Error: \(error!.localizedDescription)")
-                }
-                callback(result, error, response)
+    static func files(client: HTTPClient, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
+        client.get("/api/files?recursive=true") { result, error, response in
+            if let error {
+                NSLog("Error getting files. Error: \(error.localizedDescription)")
             }
+            callback(result, error, response)
         }
     }
     
-    /// Deletes the specified file
-    func deleteFile(origin: String, path: String, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            client.delete("/api/files/\(origin)/\(path)") { (success: Bool, error: Error?, response: HTTPURLResponse) in
-                // Check if there was an error
-                if let _ = error {
-                    NSLog("Error deleting file \(path). Error: \(error!.localizedDescription)")
-                }
-                callback(success, error, response)
+    static func deleteFile(origin: String, path: String, client: HTTPClient,
+                           callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        client.delete("/api/files/\(origin)/\(path)") { success, error, response in
+            if let error {
+                NSLog("Error deleting file \(path). Error: \(error.localizedDescription)")
             }
+            callback(success, error, response)
         }
     }
     

@@ -1,3 +1,4 @@
+import CoreData
 import UIKit
 import XCTest
 @testable import OctoPod
@@ -657,14 +658,15 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
             }
         }
 
-        override func files(folder: PrintFile? = nil, recursive: Bool = true,
-                            callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
+        override func files(forPrinter printerID: NSManagedObjectID?,
+                            callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) -> Bool {
             filesRequested = true
             if let filesJSON {
                 let response = HTTPURLResponse(url: URL(string: "http://fixture.local/api/files")!,
                                                statusCode: 200, httpVersion: nil, headerFields: nil)!
                 callback(filesJSON, nil, response)
             }
+            return true
         }
     }
 

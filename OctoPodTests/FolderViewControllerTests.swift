@@ -1,12 +1,12 @@
+import CoreData
 import UIKit
 import XCTest
 @testable import OctoPod
 
-final class FolderViewControllerTests: XCTestCase {
+final class FolderViewControllerTests: PrinterManagerTestCase {
 
     func testDeletingWhileSearchingRemovesTheSelectedFileFromTheFolder() throws {
-        let (controller, folder, cleanup) = try makeFolderFixture(fileNames: ["bracket.gcode", "cover.gcode", "spool.gcode"])
-        defer { cleanup() }
+        let (controller, folder) = try makeFolderFixture(fileNames: ["bracket.gcode", "cover.gcode", "spool.gcode"])
         let files = try XCTUnwrap(folder.children)
         let (first, second, last) = (files[0], files[1], files[2])
 
@@ -15,7 +15,7 @@ final class FolderViewControllerTests: XCTestCase {
         XCTAssertEqual(controller.searchedFiles, [last])
 
         controller.tableView.selectRow(at: IndexPath(row: 0, section: 0), animated: false, scrollPosition: .none)
-        controller.backFromDelete(UIStoryboardSegue(identifier: nil, source: controller, destination: controller))
+        deleteSelectedFile(from: controller)
 
         XCTAssertEqual(controller.searchedFiles, [])
         XCTAssertEqual(controller.files, [first, second])
@@ -23,13 +23,12 @@ final class FolderViewControllerTests: XCTestCase {
     }
 
     func testDeletingLaterSearchMatchAndReenteringFolderKeepsRemainingFiles() throws {
-        let (controller, folder, cleanup) = try makeFolderFixture(fileNames: [
+        let (controller, folder) = try makeFolderFixture(fileNames: [
             "alpha.gcode",
             "cover-small.gcode",
             "bracket.gcode",
             "cover-large.gcode"
         ])
-        defer { cleanup() }
         let files = try XCTUnwrap(folder.children)
         let (alpha, coverSmall, bracket, coverLarge) = (files[0], files[1], files[2], files[3])
 
@@ -38,7 +37,7 @@ final class FolderViewControllerTests: XCTestCase {
         XCTAssertEqual(controller.searchedFiles, [coverSmall, coverLarge])
 
         controller.tableView.selectRow(at: IndexPath(row: 1, section: 0), animated: false, scrollPosition: .none)
-        controller.backFromDelete(UIStoryboardSegue(identifier: nil, source: controller, destination: controller))
+        deleteSelectedFile(from: controller)
 
         XCTAssertEqual(controller.searchedFiles, [coverSmall])
         XCTAssertEqual(controller.files, [alpha, coverSmall, bracket])
@@ -59,26 +58,29 @@ final class FolderViewControllerTests: XCTestCase {
     }
 
     func testDeletingWithoutSearchRemovesTheSelectedFileFromTheFolder() throws {
-        let (controller, folder, cleanup) = try makeFolderFixture(fileNames: ["bracket.gcode", "cover.gcode", "spool.gcode"])
-        defer { cleanup() }
+        let (controller, folder) = try makeFolderFixture(fileNames: ["bracket.gcode", "cover.gcode", "spool.gcode"])
         let files = try XCTUnwrap(folder.children)
         let (first, last) = (files[0], files[2])
 
         controller.tableView.selectRow(at: IndexPath(row: 1, section: 0), animated: false, scrollPosition: .none)
-        controller.backFromDelete(UIStoryboardSegue(identifier: nil, source: controller, destination: controller))
+        deleteSelectedFile(from: controller)
 
         XCTAssertEqual(controller.files, [first, last])
         XCTAssertEqual(folder.children, [first, last])
     }
 
-    private func makeFolderFixture(fileNames: [String]) throws -> (FolderViewController, PrintFile, () -> Void) {
+    private func deleteSelectedFile(from folder: FolderViewController) {
+        let details = FileDetailsViewController(style: .plain)
+        folder.prepare(for: UIStoryboardSegue(identifier: "gotoFileDetails", source: folder, destination: details), sender: nil)
+        folder.backFromDelete(UIStoryboardSegue(identifier: "backFromDelete", source: details, destination: folder))
+    }
+
+    private func makeFolderFixture(fileNames: [String]) throws -> (FolderViewController, PrintFile) {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let (_, filesTree, _, _) = try showFiles()
+        waitForState("printer's root files loaded") { filesTree.files.first?.path == "parts" }
         let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
         let controller = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
-
-        // Without an HTTP client the delete request is not sent.
-        let restClient = try XCTUnwrap(controller.octoprintClient.octoPrintRESTClient)
-        let httpClient = restClient.httpClient
-        restClient.httpClient = nil
 
         let files = fileNames.map(makeFile)
         let folder = PrintFile()
@@ -87,13 +89,12 @@ final class FolderViewControllerTests: XCTestCase {
         folder.origin = "local"
         folder.path = "parts"
         folder.children = files
+        controller.filesTreeVC = filesTree
         controller.folder = folder
         controller.files = files
         controller.loadViewIfNeeded()
 
-        return (controller, folder, {
-            restClient.httpClient = httpClient
-        })
+        return (controller, folder)
     }
 
     private func makeFile(_ name: String) -> PrintFile {
@@ -319,7 +320,210 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         XCTAssertTrue(files.files.contains { $0.path == "first-root.gcode" })
     }
 
-    private func showFiles() throws -> (UITabBarController, FilesTreeViewController, DefaultPrinterManager, FileListStub) {
+    func testConfirmingRootSwipeDeleteAfterPrinterSwitchDoesNotDeleteTheNewPrintersFile() throws {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let nextID = try insertPrinter(defaultPrinter: false, hostname: "http://second.local")
+        let nextPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: nextID) as? Printer)
+        let (_, files, selection, client) = try showFiles()
+        waitForState("original printer loaded") { files.files.first?.path == "parts" }
+        client.overrideFiles = [
+            ["name": "first-root.gcode", "path": "first-root.gcode", "type": "machinecode", "origin": "local"]
+        ]
+        files.refreshFiles()
+        waitForState("original file occupies the first row") { files.files.map(\.path) == ["first-root.gcode"] }
+        let confirm = try prepareSwipeDelete(in: files, row: 0)
+
+        client.overrideFiles = nil
+        selection.changeToDefaultPrinter(printer: nextPrinter, updateWatch: false, connect: false)
+        waitForState("new printer's file occupies the first row") { files.files.map(\.path) == ["second.gcode"] }
+
+        XCTAssertEqual(confirm(), false)
+        XCTAssertTrue(client.deletedPaths.isEmpty)
+        XCTAssertEqual(files.files.map(\.path), ["second.gcode"])
+    }
+
+    func testConfirmingRootSwipeDeleteAfterSearchChangesDeletesTheOriginalFile() throws {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let (_, files, _, client) = try showFiles()
+        waitForState("original printer loaded") { files.files.first?.path == "parts" }
+        client.overrideFiles = [
+            ["name": "first.gcode", "path": "first.gcode", "type": "machinecode", "origin": "local"],
+            ["name": "second.gcode", "path": "second.gcode", "type": "machinecode", "origin": "local"]
+        ]
+        files.refreshFiles()
+        waitForState("both root files loaded") { files.files.count == 2 && files.files.allSatisfy { !$0.isFolder() } }
+        files.searchBar.text = "first"
+        files.searchBar(files.searchBar, textDidChange: "first")
+        let confirm = try prepareSwipeDelete(in: files, row: 0)
+
+        files.searchBar.text = "second"
+        files.searchBar(files.searchBar, textDidChange: "second")
+
+        XCTAssertEqual(confirm(), true)
+        XCTAssertEqual(client.deletedPaths, ["first.gcode"])
+        XCTAssertEqual(files.files.map(\.path), ["second.gcode"])
+        XCTAssertEqual(files.searchedFiles.map(\.path), ["second.gcode"])
+    }
+
+    func testConfirmingFolderSwipeDeleteAfterRefreshReplacesTheFileDoesNothing() throws {
+        let (folder, client) = try showFolderForDelete()
+        let refreshControl = try XCTUnwrap(folder.refreshControl)
+        client.overrideFiles = folderResponse(fileNames: ["replacement.gcode"])
+        client.holdNextResponse = true
+        folder.refreshFiles(refreshControl)
+        let deliver = try XCTUnwrap(client.heldResponse)
+
+        let confirm = try prepareFolderSwipeDelete(in: folder, row: 0)
+
+        deliver()
+        waitForState("refresh replaced the original file at the same row") { folder.files.map(\.path) == ["parts/replacement.gcode"] }
+        XCTAssertEqual(confirm(), false)
+        XCTAssertTrue(client.deletedPaths.isEmpty, "A pending confirmation must never delete the replacement file")
+        XCTAssertEqual(folder.files.map(\.path), ["parts/replacement.gcode"])
+    }
+
+    func testConfirmingFolderSwipeDeleteAfterRefreshShrinksTheListDeletesTheOriginalFile() throws {
+        let (folder, client) = try showFolderForDelete()
+        client.overrideFiles = folderResponse(fileNames: ["first.gcode", "second.gcode"])
+        let refreshControl = try XCTUnwrap(folder.refreshControl)
+        folder.refreshFiles(refreshControl)
+        waitForState("folder contains two files") { folder.files.count == 2 }
+        let originalFile = try XCTUnwrap(folder.files.last)
+        let originalName = try XCTUnwrap(originalFile.name)
+        let originalPath = try XCTUnwrap(originalFile.path)
+
+        client.overrideFiles = folderResponse(fileNames: [originalName])
+        client.holdNextResponse = true
+        folder.refreshFiles(refreshControl)
+        let deliver = try XCTUnwrap(client.heldResponse)
+        let confirm = try prepareFolderSwipeDelete(in: folder, row: 1)
+
+        deliver()
+        waitForState("original file moved to the first row") { folder.files.map(\.path) == [originalPath] }
+
+        XCTAssertEqual(confirm(), true)
+        XCTAssertEqual(client.deletedPaths, [originalPath])
+        XCTAssertTrue(folder.files.isEmpty)
+        XCTAssertEqual(folder.folder.children?.isEmpty, true)
+    }
+
+    func testFolderDetailsDeleteUsesTheShownFileAfterRefreshClearsTheSelection() throws {
+        let (folder, client) = try showFolderForDelete()
+        let navigation = try XCTUnwrap(folder.navigationController)
+        let row = IndexPath(row: 0, section: 0)
+        folder.tableView.selectRow(at: row, animated: false, scrollPosition: .none)
+        folder.performSegue(withIdentifier: "gotoFileDetails", sender: nil)
+        waitForState("original file details displayed") {
+            (navigation.topViewController as? FileDetailsViewController)?.viewIfLoaded?.window != nil
+        }
+        let details = try XCTUnwrap(navigation.topViewController as? FileDetailsViewController)
+        XCTAssertEqual(details.printFile?.path, "parts/first.gcode")
+
+        client.overrideFiles = folderResponse(fileNames: ["first.gcode", "second.gcode"])
+        folder.refreshFiles(try XCTUnwrap(folder.refreshControl))
+        waitForState("folder refreshed while details were open") { folder.files.count == 2 }
+        folder.tableView.deselectRow(at: row, animated: false)
+        XCTAssertNil(folder.tableView.indexPathForSelectedRow)
+
+        details.performSegue(withIdentifier: "backFromDelete", sender: details)
+        waitForState("Delete unwinds to the folder") { navigation.topViewController === folder }
+
+        XCTAssertEqual(client.deletedPaths, ["parts/first.gcode"])
+        XCTAssertEqual(folder.files.map(\.path), ["parts/second.gcode"])
+        XCTAssertEqual(folder.folder.children?.map(\.path), ["parts/second.gcode"])
+    }
+
+    private func prepareFolderSwipeDelete(in folder: FolderViewController, row: Int) throws -> () -> Bool? {
+        var confirm: ((UIAlertAction) -> Void)?
+        var completed: Bool?
+        folder.presentConfirmation = { _, _, yes, _ in confirm = yes }
+        defer { folder.presentConfirmation = UIUtils.showConfirm }
+        let configuration = folder.tableView(folder.tableView, trailingSwipeActionsConfigurationForRowAt: IndexPath(row: row, section: 0))
+        let action = try XCTUnwrap(configuration?.actions.first)
+        action.handler(action, UIView()) { completed = $0 }
+        let confirmDelete = try XCTUnwrap(confirm)
+        return {
+            confirmDelete(UIAlertAction(title: "Yes", style: .default))
+            return completed
+        }
+    }
+
+    private func showFolderForDelete() throws -> (FolderViewController, FileListStub) {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let (_, files, _, client) = try showFiles()
+        waitForState("folder listed") { files.files.first?.path == "parts" }
+        let navigation = try XCTUnwrap(files.navigationController)
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
+        let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
+        folder.filesTreeVC = files
+        folder.folder = try XCTUnwrap(files.files.first)
+        navigation.pushViewController(folder, animated: false)
+        waitForState("folder displayed") { folder.viewIfLoaded?.window != nil }
+        return (folder, client)
+    }
+
+    private func folderResponse(fileNames: [String]) -> [[String: Any]] {
+        let children = fileNames.map { name in
+            ["name": name, "path": "parts/\(name)", "type": "machinecode", "origin": "local"]
+        }
+        return [["name": "parts", "path": "parts", "type": "folder", "origin": "local", "children": children]]
+    }
+
+    func testSupersedingFolderRefreshStopsSpinnerAndKeepsFolderOpen() throws {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let (_, files, _, client) = try showFiles()
+        waitForState("folder listed") { files.files.first?.path == "parts" }
+        let navigation = try XCTUnwrap(files.navigationController)
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
+        let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
+        folder.filesTreeVC = files
+        folder.folder = try XCTUnwrap(files.files.first)
+        navigation.pushViewController(folder, animated: false)
+        waitForState("folder displayed") { folder.viewIfLoaded?.window != nil }
+
+        let refreshControl = try XCTUnwrap(folder.refreshControl)
+        refreshControl.beginRefreshing()
+        XCTAssertTrue(refreshControl.isRefreshing)
+        client.holdNextResponse = true
+        folder.refreshFiles(refreshControl)
+        let deliverSupersededResponse = try XCTUnwrap(client.heldResponse)
+        client.heldResponse = nil
+
+        client.overrideFiles = [
+            ["name": "fresh-root.gcode", "path": "fresh-root.gcode", "type": "machinecode", "origin": "local"]
+        ]
+        files.refreshFiles()
+        waitForState("newer root refresh applied") { files.files.map(\.path) == ["fresh-root.gcode"] }
+        XCTAssertFalse(refreshControl.isRefreshing)
+
+        deliverSupersededResponse()
+        let delivered = expectation(description: "superseded reply processed")
+        DispatchQueue.main.async { delivered.fulfill() }
+        wait(for: [delivered], timeout: 5)
+        XCTAssertTrue(navigation.topViewController === folder)
+        XCTAssertEqual(folder.files.map(\.path), ["parts/first.gcode"])
+        XCTAssertEqual(files.files.map(\.path), ["fresh-root.gcode"])
+    }
+
+    private func prepareSwipeDelete(in files: FilesTreeViewController, row: Int) throws -> () -> Bool? {
+        var confirm: ((UIAlertAction) -> Void)?
+        var completed: Bool?
+        files.presentConfirmation = { _, _, yes, _ in confirm = yes }
+        defer { files.presentConfirmation = UIUtils.showConfirm }
+        let configuration = files.tableView(files.tableView,
+                                            trailingSwipeActionsConfigurationForRowAt: IndexPath(row: row, section: 0))
+        let action = try XCTUnwrap(configuration?.actions.first)
+        action.handler(action, UIView()) { completed = $0 }
+        let confirmDelete = try XCTUnwrap(confirm)
+        return {
+            confirmDelete(UIAlertAction(title: "Yes", style: .default))
+            return completed
+        }
+    }
+}
+
+private extension PrinterManagerTestCase {
+    func showFiles() throws -> (UITabBarController, FilesTreeViewController, DefaultPrinterManager, FileListStub) {
         let configuration = AppConfiguration()
         let client = FileListStub(printerManager: printerManager, appConfiguration: configuration)
         let selection = DefaultPrinterManager(
@@ -356,7 +560,7 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         return (tabs, files, selection, client)
     }
 
-    private func waitForState(_ description: String, until condition: @escaping () -> Bool) {
+    func waitForState(_ description: String, until condition: @escaping () -> Bool) {
         let reached = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
         reached.expectationDescription = description
         wait(for: [reached], timeout: 5)
@@ -370,7 +574,7 @@ private final class FileListStub: OctoPrintClient {
     var printedPaths: [String] = []
     var deletedPaths: [String] = []
 
-    override func files(folder: PrintFile?, recursive: Bool, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) {
+    override func files(forPrinter printerID: NSManagedObjectID?, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) -> Bool {
         let files: [[String: Any]]
         if let overrideFiles {
             files = overrideFiles
@@ -393,6 +597,7 @@ private final class FileListStub: OctoPrintClient {
         } else {
             deliver()
         }
+        return true
     }
 
     override func printFile(origin: String, path: String, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
@@ -402,10 +607,12 @@ private final class FileListStub: OctoPrintClient {
         callback(true, nil, response)
     }
 
-    override func deleteFile(origin: String, path: String, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+    override func deleteFile(origin: String, path: String, fromPrinter printerID: NSManagedObjectID,
+                             callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) -> Bool {
         deletedPaths.append(path)
         let response = HTTPURLResponse(url: URL(string: "http://fixture.local/api/files/\(origin)/\(path)")!,
                                        statusCode: 204, httpVersion: nil, headerFields: nil)!
         callback(true, nil, response)
+        return true
     }
 }

@@ -7,6 +7,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
     let defaultPrinterManager: DefaultPrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).defaultPrinterManager }()
+    var presentConfirmation = UIUtils.showConfirm
 
     @IBOutlet weak var searchBar: UISearchBar!
 
@@ -143,21 +144,20 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     }
 
     override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        let deleteAction = UIContextualAction(style: .destructive, title: NSLocalizedString("Delete", comment: "Delete action"), handler: { (action, view, completionHandler) in
-            self.showConfirm(message: NSLocalizedString("Do you want to delete this file?", comment: "")) { (UIAlertAction) in
-                // Delete selected file
-                self.deleteRow(forRowAt: indexPath)
-                self.tableView.reloadData()
-                completionHandler(true)
-            } no: { (UIAlertAction) in
+        let visibleFiles = searching ? searchedFiles : files
+        guard folderBelongsToSelectedPrinter, visibleFiles.indices.contains(indexPath.row), !appConfiguration.appLocked(),
+              let target = filesTreeVC?.deletionTarget(for: visibleFiles[indexPath.row]) else {
+            return UISwipeActionsConfiguration(actions: [])
+        }
+        let deleteAction = UIContextualAction(style: .destructive, title: NSLocalizedString("Delete", comment: "Delete action")) { _, _, completionHandler in
+            self.presentConfirmation(self, NSLocalizedString("Do you want to delete this file?", comment: ""), { _ in
+                completionHandler(self.deleteFile(target))
+            }, { _ in
                 completionHandler(false)
-            }
-          })
+            })
+        }
         deleteAction.image = UIImage(systemName: "trash")
-
-        let files = searching ? searchedFiles : self.files
-        let canDelete = indexPath.row < files.count && !files[indexPath.row].isFolder() && !appConfiguration.appLocked()
-        return UISwipeActionsConfiguration(actions: !canDelete ? [] : [deleteAction])
+        return UISwipeActionsConfiguration(actions: [deleteAction])
     }
 
     @IBAction func refreshFiles(_ sender: UIRefreshControl) {
@@ -193,9 +193,9 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     }
 
     @IBAction func backFromDelete(_ sender: UIStoryboardSegue) {
-        if let row = tableView.indexPathForSelectedRow {
-            deleteRow(forRowAt: row)
-        }
+        guard let details = sender.source as? FileDetailsViewController, details.fileBelongsToSelectedPrinter,
+              let target = details.deletionTarget else { return }
+        _ = deleteFile(target)
     }
     
     func handleFinishedFileUpload(_ controller: FileUploadViewController) {
@@ -238,9 +238,9 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
         let files = searching ? searchedFiles : self.files
         if segue.identifier == "gotoFileDetails" {
-            if let controller = segue.destination as? FileDetailsViewController {
-                controller.filesTreeVC = filesTreeVC
-                controller.printFile = files[(tableView.indexPathForSelectedRow?.row)!]
+            if let controller = segue.destination as? FileDetailsViewController, let filesTreeVC,
+               folderBelongsToSelectedPrinter, let row = tableView.indexPathForSelectedRow?.row, files.indices.contains(row) {
+                controller.configure(file: files[row], in: filesTreeVC)
             }
         } else if segue.identifier == "gotoFolder" {
             if let controller = segue.destination as? FolderViewController {
@@ -363,43 +363,28 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
 
     // MARK: - Private functions
     
-    fileprivate func deleteRow(forRowAt indexPath: IndexPath) {
-        guard folderBelongsToSelectedPrinter else { return }
-        let printFile: PrintFile!
-        if searching {
-            printFile = searchedFiles[indexPath.row]
-            // Remove file from UI
-            searchedFiles.remove(at: indexPath.row)
-            files.removeAll { (someFile: PrintFile) -> Bool in
-                return someFile == printFile
-            }
-        } else {
-            printFile = files[indexPath.row]
-            // Remove file from UI
-            files.remove(at: indexPath.row)
+    private func deleteFile(_ target: FilesTreeViewController.FileDeletionTarget) -> Bool {
+        guard folderBelongsToSelectedPrinter, let filesTreeVC, let editedFolder = folder,
+              let index = files.firstIndex(where: target.matches) else { return false }
+        let file = files[index]
+        let started = filesTreeVC.requestDeletion(of: target) { [weak self] message in
+            self?.showAlert(NSLocalizedString("Warning", comment: ""), message: message, done: { [weak self] in
+                // A refresh may already have replaced the folder and its contents.
+                guard let self, self.filesTreeVC?.isCurrentDeletionTarget(target) == true, self.folder === editedFolder,
+                      var children = editedFolder.children, !children.contains(where: target.matches) else { return }
+                children.insert(file, at: min(index, children.count))
+                editedFolder.children = children
+                self.files = children
+                self.updatedSearchedFiles(self.searchBar.text ?? "")
+                self.tableView.reloadData()
+            })
         }
-        // Remove from model in memory
-        folder.children!.removeAll { $0 == printFile }
-        // Refresh UI
-        self.tableView.reloadData()
-        // Delete from server (if failed then show error message and reload)
-        octoprintClient.deleteFile(origin: printFile.origin!, path: printFile.path!) { (success: Bool, error: Error?, response: HTTPURLResponse) in
-            if !success {
-                let message = response.statusCode == 409 ? NSLocalizedString("File currently being printed", comment: "") : NSLocalizedString("Failed to delete file", comment: "")
-                self.showAlert(NSLocalizedString("Warning", comment: ""), message: message, done: {
-                    // Refresh UI
-                    DispatchQueue.main.async {
-                        // Add back file to UI
-                        self.files.append(printFile)
-                        // Add back to model in memory
-                        self.folder.children!.append(printFile)
-                        // Refresh searched files
-                        self.updatedSearchedFiles(self.searchBar.text ?? "")
-                        self.tableView.reloadData()
-                    }
-                })
-            }
-        }
+        guard started else { return false }
+        files.remove(at: index)
+        editedFolder.children?.removeAll(where: target.matches)
+        updatedSearchedFiles(searchBar.text ?? "")
+        tableView.reloadData()
+        return true
     }
     
     fileprivate func refreshFiles(refreshControl: UIRefreshControl?) {
@@ -407,21 +392,19 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
             refreshControl?.endRefreshing()
             return
         }
-        filesTreeVC.refreshFolderFiles(folder: folder) { (updatedFile: PrintFile?) in
-            if let updated = updatedFile {
-                DispatchQueue.main.async {
-                    self.folder = updated
-                    self.files = updated.children!
-                    // Refresh searched files
-                    self.updatedSearchedFiles(self.searchBar.text ?? "")
-                    self.tableView.reloadData()
-                    refreshControl?.endRefreshing()
-                }
-            } else {
-                // Go back to root folder since folder no longer exists
-                DispatchQueue.main.async {
-                    self.returnToRootFolderIfNeeded()
-                }
+        filesTreeVC.refreshFolderFiles(folder: folder) { [weak self, weak refreshControl] result in
+            refreshControl?.endRefreshing()
+            guard let self, self.folderBelongsToSelectedPrinter else { return }
+            switch result {
+            case .updated(let updated):
+                self.folder = updated
+                self.files = updated.children!
+                self.updatedSearchedFiles(self.searchBar.text ?? "")
+                self.tableView.reloadData()
+            case .missing:
+                self.returnToRootFolderIfNeeded()
+            case .cancelled:
+                break
             }
         }
     }
@@ -446,9 +429,5 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
 
     fileprivate func showAlert(_ title: String, message: String, done: (() -> Void)?) {
         UIUtils.showAlert(presenter: self, title: title, message: message, done: done)
-    }
-
-    fileprivate func showConfirm(message: String, yes: @escaping (UIAlertAction) -> Void, no: @escaping (UIAlertAction) -> Void) {
-        UIUtils.showConfirm(presenter: self, message: message, yes: yes, no: no)
     }
 }

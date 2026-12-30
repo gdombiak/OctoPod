@@ -5,13 +5,25 @@ class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrint
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
     let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
 
-    weak var filesTreeVC: FilesTreeViewController?
-    var printFile: PrintFile?
+    private weak var filesTreeVC: FilesTreeViewController?
+    private(set) var printFile: PrintFile?
+    private(set) var deletionTarget: FilesTreeViewController.FileDeletionTarget?
     private lazy var filePrinterID = filesTreeVC?.selectedPrinterID
     private var returnToRootOnAppearance = false
 
-    private var fileBelongsToSelectedPrinter: Bool {
+    var fileBelongsToSelectedPrinter: Bool {
         filePrinterID == filesTreeVC?.selectedPrinterID
+    }
+
+    func configure(file: PrintFile, in filesTree: FilesTreeViewController) {
+        filesTreeVC = filesTree
+        printFile = file
+        deletionTarget = filesTree.deletionTarget(for: file)
+    }
+
+    private var canDeleteFile: Bool {
+        guard let deletionTarget else { return false }
+        return filesTreeVC?.isCurrentDeletionTarget(deletionTarget) == true && !appConfiguration.appLocked()
     }
 
     @IBOutlet weak var fileTextLabel: UILabel!
@@ -67,7 +79,7 @@ class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrint
         printedDateLabel.text = UIUtils.dateToString(date: printFile?.lastPrintDate)
         
         printButton.isEnabled = printFile != nil && printFile!.canBePrinted() && !appConfiguration.appLocked()
-        deleteButton.isEnabled = printFile != nil && printFile!.canBeDeleted() && !appConfiguration.appLocked()
+        deleteButton.isEnabled = canDeleteFile
         
         if let thumbnail = printFile?.thumbnail {
             let printerID = filePrinterID
@@ -134,9 +146,9 @@ class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrint
     }
     
     @IBAction func deleteClicked(_ sender: Any) {
-        guard fileBelongsToSelectedPrinter else { return }
+        guard canDeleteFile else { return }
         showConfirm(message: NSLocalizedString("Do you want to delete this file?", comment: "")) { (UIAlertAction) in
-            guard self.fileBelongsToSelectedPrinter else { return }
+            guard self.canDeleteFile else { return }
             self.performSegue(withIdentifier: "backFromDelete", sender: self)
         } no: { (UIAlertAction) in
             // Do nothoing

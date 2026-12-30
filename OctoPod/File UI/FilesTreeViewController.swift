@@ -159,6 +159,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     lazy var octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
     lazy var appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
     lazy var defaultPrinterManager: DefaultPrinterManager = { return (UIApplication.shared.delegate as! AppDelegate).defaultPrinterManager }()
+    var presentConfirmation = UIUtils.showConfirm
 
     @IBOutlet weak var tableView: UITableView!
     @IBOutlet weak var searchBar: UISearchBar!
@@ -174,7 +175,9 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     private var coreDataAppearanceSetupActive = false
     private var sortControlsTabBarConstraint: NSLayoutConstraint?
     private var filesPrinterID: NSManagedObjectID?
+    private var filesPrinterGeneration = 0
     private var filesRequestID = 0
+    private var filesLoadCompletion: (([PrintFile]?) -> Void)?
 
     var selectedPrinterID: NSManagedObjectID? {
         printerManager.getDefaultPrinter()?.objectID
@@ -364,21 +367,20 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     }
     
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        let deleteAction = UIContextualAction(style: .destructive, title: NSLocalizedString("Delete", comment: "Delete action"), handler: { (action, view, completionHandler) in
-            self.showConfirm(message: NSLocalizedString("Do you want to delete this file?", comment: "")) { (UIAlertAction) in
-                // Delete selected file
-                self.deleteRow(forRowAt: indexPath)
-                self.tableView.reloadData()
-                completionHandler(true)
-            } no: { (UIAlertAction) in
+        let visibleFiles = searching ? searchedFiles : files
+        guard visibleFiles.indices.contains(indexPath.row), !appConfiguration.appLocked(),
+              let target = deletionTarget(for: visibleFiles[indexPath.row]) else {
+            return UISwipeActionsConfiguration(actions: [])
+        }
+        let deleteAction = UIContextualAction(style: .destructive, title: NSLocalizedString("Delete", comment: "Delete action")) { _, _, completionHandler in
+            self.presentConfirmation(self, NSLocalizedString("Do you want to delete this file?", comment: ""), { _ in
+                completionHandler(self.deleteFile(target))
+            }, { _ in
                 completionHandler(false)
-            }
-          })
+            })
+        }
         deleteAction.image = UIImage(systemName: "trash")
-
-        let files = searching ? searchedFiles : self.files
-        let canDelete = indexPath.row < files.count && !files[indexPath.row].isFolder() && !appConfiguration.appLocked()
-        return UISwipeActionsConfiguration(actions: !canDelete ? [] : [deleteAction])
+        return UISwipeActionsConfiguration(actions: [deleteAction])
     }
     
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
@@ -420,9 +422,9 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     }
 
     @IBAction func backFromDelete(_ sender: UIStoryboardSegue) {
-        if let row = tableView.indexPathForSelectedRow {
-            deleteRow(forRowAt: row)
-        }
+        guard let details = sender.source as? FileDetailsViewController, details.fileBelongsToSelectedPrinter,
+              let target = details.deletionTarget else { return }
+        _ = deleteFile(target)
     }
     
     @IBAction func gobackToRootFolder(_ sender: UIStoryboardSegue) {
@@ -464,8 +466,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         let files = searching ? searchedFiles : self.files
         if segue.identifier == "gotoFileDetails" {
             if let controller = segue.destination as? FileDetailsViewController {
-                controller.filesTreeVC = self
-                controller.printFile = files[(tableView.indexPathForSelectedRow?.row)!]
+                controller.configure(file: files[(tableView.indexPathForSelectedRow?.row)!], in: self)
             }
         } else if segue.identifier == "gotoFolder" {
             if let controller = segue.destination as? FolderViewController {
@@ -575,18 +576,26 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         loadFiles(done: nil)
     }
     
-    // Refresh files from OctoPrint and call me back with the refreshed file/folder that was specified
-    func refreshFolderFiles(folder: PrintFile, callback: @escaping ((PrintFile?) -> Void)) {
-        loadFiles(done: { newFiles in
+    enum FolderRefreshResult {
+        case updated(PrintFile)
+        case missing
+        case cancelled
+    }
+
+    func refreshFolderFiles(folder: PrintFile, callback: @escaping (FolderRefreshResult) -> Void) {
+        loadFiles { newFiles in
+            guard let newFiles else {
+                callback(.cancelled)
+                return
+            }
             for file in newFiles {
                 if let found = file.locate(file: folder) {
-                    callback(found)
+                    callback(.updated(found))
                     return
                 }
             }
-            // Could happen if folder no longer exists
-            callback(nil)
-        })
+            callback(.missing)
+        }
     }
     
     // MARK: - Theme functions
@@ -687,11 +696,13 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         }
     }
     
-    fileprivate func loadFiles(done: ((Array<PrintFile>) -> Void)?) {
+    fileprivate func loadFiles(done: (([PrintFile]?) -> Void)?) {
         let printerID = selectedPrinterID
         clearFilesIfPrinterChanged(to: printerID)
         filesRequestID += 1
         let requestID = filesRequestID
+        completeFilesLoad(with: nil)
+        filesLoadCompletion = done
         // Refreshing files could take some time so show spinner of refreshing
         DispatchQueue.main.async {
             guard self.filesRequestID == requestID, self.selectedPrinterID == printerID else { return }
@@ -701,7 +712,7 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
             }
         }
         // Load all files and folders (recursive)
-        octoprintClient.files { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
+        let started = octoprintClient.files(forPrinter: printerID) { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
             var newFiles: Array<PrintFile> = Array()
             if error == nil, let json = result as? NSDictionary {
                 // OctoPrint uses 'files' field for root folder and 'children' for other folders
@@ -735,7 +746,12 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
             }
             // Refresh table (even if there was an error so it is empty)
             DispatchQueue.main.async {
-                guard self.filesRequestID == requestID, self.selectedPrinterID == printerID else { return }
+                guard self.filesRequestID == requestID else { return }
+                guard self.selectedPrinterID == printerID else {
+                    self.refreshControl?.endRefreshing()
+                    self.completeFilesLoad(with: nil)
+                    return
+                }
                 self.files = newFiles
                 // Refresh searched files
                 self.updatedSearchedFiles(self.searchBar.text ?? "")
@@ -745,38 +761,68 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
                 if let error {
                     self.showAlert(NSLocalizedString("Warning", comment: ""), message: error.localizedDescription, done: nil)
                 }
-                done?(newFiles)
+                self.completeFilesLoad(with: newFiles)
+            }
+        }
+        if !started {
+            filesRequestID += 1
+            refreshControl?.endRefreshing()
+            completeFilesLoad(with: nil)
+        }
+    }
+
+    private func completeFilesLoad(with files: [PrintFile]?) {
+        let completion = filesLoadCompletion
+        filesLoadCompletion = nil
+        completion?(files)
+    }
+
+    struct FileDeletionTarget {
+        let origin: String
+        let path: String
+        fileprivate let printerID: NSManagedObjectID
+        fileprivate let printerGeneration: Int
+
+        func matches(_ file: PrintFile) -> Bool {
+            file.origin == origin && file.path == path && file.canBeDeleted()
+        }
+    }
+
+    func deletionTarget(for file: PrintFile) -> FileDeletionTarget? {
+        guard filesBelongToSelectedPrinter, let printerID = filesPrinterID, file.canBeDeleted(),
+              let origin = file.origin, let path = file.path else { return nil }
+        return FileDeletionTarget(origin: origin, path: path, printerID: printerID, printerGeneration: filesPrinterGeneration)
+    }
+
+    func isCurrentDeletionTarget(_ target: FileDeletionTarget) -> Bool {
+        target.printerGeneration == filesPrinterGeneration && target.printerID == selectedPrinterID
+    }
+
+    func requestDeletion(of target: FileDeletionTarget, onFailure: @escaping (String) -> Void) -> Bool {
+        guard isCurrentDeletionTarget(target), !appConfiguration.appLocked() else { return false }
+        return octoprintClient.deleteFile(origin: target.origin, path: target.path, fromPrinter: target.printerID) { [weak self] success, _, response in
+            guard !success else { return }
+            DispatchQueue.main.async {
+                guard self?.isCurrentDeletionTarget(target) == true else { return }
+                let message = response.statusCode == 409 ? NSLocalizedString("File currently being printed", comment: "") : NSLocalizedString("Failed to delete file", comment: "")
+                onFailure(message)
             }
         }
     }
-    
-    fileprivate func deleteRow(forRowAt indexPath: IndexPath) {
-        guard filesBelongToSelectedPrinter else { return }
-        let printFile: PrintFile!
-        if searching {
-            guard indexPath.row < searchedFiles.count else { return }
-            printFile = searchedFiles[indexPath.row]
-            // Remove file from UI
-            searchedFiles.remove(at: indexPath.row)
-            files.removeAll { (someFile: PrintFile) -> Bool in
-                return someFile == printFile
-            }
-        } else {
-            guard indexPath.row < files.count else { return }
-            printFile = files[indexPath.row]
-            // Remove file from UI
-            files.remove(at: indexPath.row)
+
+    private func deleteFile(_ target: FileDeletionTarget) -> Bool {
+        guard let index = files.firstIndex(where: target.matches) else { return false }
+        let started = requestDeletion(of: target) { [weak self] message in
+            self?.showAlert(NSLocalizedString("Warning", comment: ""), message: message, done: { [weak self] in
+                guard let self, self.isCurrentDeletionTarget(target) else { return }
+                self.loadFiles(done: nil)
+            })
         }
-        
-        // Delete from server (if failed then show error message and reload)
-        octoprintClient.deleteFile(origin: printFile.origin!, path: printFile.path!) { (success: Bool, error: Error?, response: HTTPURLResponse) in
-            if !success {
-                let message = response.statusCode == 409 ? NSLocalizedString("File currently being printed", comment: "") : NSLocalizedString("Failed to delete file", comment: "")
-                self.showAlert(NSLocalizedString("Warning", comment: ""), message: message, done: {
-                    self.loadFiles(done: nil)
-                })
-            }
-        }
+        guard started else { return false }
+        files.remove(at: index)
+        updatedSearchedFiles(searchBar.text ?? "")
+        tableView.reloadData()
+        return true
     }
     
     fileprivate func refreshNewSelectedPrinter() {
@@ -796,7 +842,9 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
     private func clearFilesIfPrinterChanged(to printerID: NSManagedObjectID?) {
         guard filesPrinterID != printerID else { return }
         filesPrinterID = printerID
+        filesPrinterGeneration += 1
         filesRequestID += 1
+        completeFilesLoad(with: nil)
         files.removeAll()
         updatedSearchedFiles(searchBar.text ?? "")
         refreshControl?.endRefreshing()
@@ -817,7 +865,4 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         UIUtils.showAlert(presenter: self, title: title, message: message, done: done)
     }
 
-    fileprivate func showConfirm(message: String, yes: @escaping (UIAlertAction) -> Void, no: @escaping (UIAlertAction) -> Void) {
-        UIUtils.showConfirm(presenter: self, message: message, yes: yes, no: no)
-    }
 }
