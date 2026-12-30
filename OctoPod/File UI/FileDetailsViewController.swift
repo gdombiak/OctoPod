@@ -1,11 +1,18 @@
 import UIKit
 
-class FileDetailsViewController: ThemedStaticUITableViewController {
+class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrinterManagerDelegate {
     
     let appConfiguration: AppConfiguration = { return (UIApplication.shared.delegate as! AppDelegate).appConfiguration }()
     let octoprintClient: OctoPrintClient = { return (UIApplication.shared.delegate as! AppDelegate).octoprintClient }()
 
+    weak var filesTreeVC: FilesTreeViewController?
     var printFile: PrintFile?
+    private lazy var filePrinterID = filesTreeVC?.selectedPrinterID
+    private var returnToRootOnAppearance = false
+
+    private var fileBelongsToSelectedPrinter: Bool {
+        filePrinterID == filesTreeVC?.selectedPrinterID
+    }
 
     @IBOutlet weak var fileTextLabel: UILabel!
     @IBOutlet weak var sizeTextLabel: UILabel!
@@ -44,6 +51,14 @@ class FileDetailsViewController: ThemedStaticUITableViewController {
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        guard fileBelongsToSelectedPrinter else {
+            returnToRootOnAppearance = true
+            printButton.isEnabled = false
+            deleteButton.isEnabled = false
+            thumbnailImageView.image = nil
+            return
+        }
+        returnToRootOnAppearance = false
         fileNameLabel.text = printFile?.display
         sizeLabel.text = printFile?.displaySize()
         originLabel.text = printFile?.displayOrigin()
@@ -55,22 +70,46 @@ class FileDetailsViewController: ThemedStaticUITableViewController {
         deleteButton.isEnabled = printFile != nil && printFile!.canBeDeleted() && !appConfiguration.appLocked()
         
         if let thumbnail = printFile?.thumbnail {
-            octoprintClient.getThumbnailImage(thumbnail) { (data: Data?, error: Error?, response: HTTPURLResponse) in
-                if let data = data, let image = UIImage(data: data) {
-                    DispatchQueue.main.async {
-                        self.thumbnailImageView.image = image
-                    }
-                } else {
-                    DispatchQueue.main.async {
-                        self.thumbnailImageView.image = nil
-                    }
+            let printerID = filePrinterID
+            let client = filesTreeVC?.octoprintClient ?? octoprintClient
+            client.getThumbnailImage(thumbnail) { [weak self] (data: Data?, error: Error?, response: HTTPURLResponse) in
+                let image = data.flatMap(UIImage.init(data:))
+                DispatchQueue.main.async {
+                    guard let self, self.filePrinterID == printerID, self.fileBelongsToSelectedPrinter else { return }
+                    self.thumbnailImageView.image = image
                 }
             }
         } else {
             thumbnailImageView.image = nil
         }
+
+        filesTreeVC?.defaultPrinterManager.delegates.append(self)
         
         themeLabels()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard returnToRootOnAppearance else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.navigationController?.topViewController === self,
+                  self.viewIfLoaded?.window != nil else { return }
+            self.returnToRootOnAppearance = false
+            self.returnToRootFolderIfNeeded()
+        }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        filesTreeVC?.defaultPrinterManager.remove(defaultPrinterManagerDelegate: self)
+    }
+
+    // MARK: - DefaultPrinterManagerDelegate
+
+    func defaultPrinterChanged() {
+        DispatchQueue.main.async { [weak self] in
+            self?.returnToRootFolderIfNeeded()
+        }
     }
     
     override func didReceiveMemoryWarning() {
@@ -81,8 +120,10 @@ class FileDetailsViewController: ThemedStaticUITableViewController {
     // MARK: - Button operations
 
     @IBAction func printClicked(_ sender: Any) {
+        guard fileBelongsToSelectedPrinter else { return }
         if appConfiguration.confirmationStartPrint() {
             showConfirm(message: NSLocalizedString("Do you want to print this file?", comment: "")) { (UIAlertAction) in
+                guard self.fileBelongsToSelectedPrinter else { return }
                 self.performSegue(withIdentifier: "backFromPrint", sender: self)
             } no: { (UIAlertAction) in
                 // Do nothoing
@@ -93,11 +134,17 @@ class FileDetailsViewController: ThemedStaticUITableViewController {
     }
     
     @IBAction func deleteClicked(_ sender: Any) {
+        guard fileBelongsToSelectedPrinter else { return }
         showConfirm(message: NSLocalizedString("Do you want to delete this file?", comment: "")) { (UIAlertAction) in
+            guard self.fileBelongsToSelectedPrinter else { return }
             self.performSegue(withIdentifier: "backFromDelete", sender: self)
         } no: { (UIAlertAction) in
             // Do nothoing
         }
+    }
+
+    private func returnToRootFolderIfNeeded() {
+        navigationController?.popToRootViewController(animated: true)
     }
     
     // MARK: - Private functions

@@ -19,6 +19,12 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     var files: Array<PrintFile> = Array()  // Track files of the folder
     var searching: Bool = false
     var searchedFiles: Array<PrintFile> = Array()
+    private lazy var folderPrinterID = filesTreeVC?.selectedPrinterID
+    private var returnToRootOnAppearance = false
+
+    private var folderBelongsToSelectedPrinter: Bool {
+        folderPrinterID == filesTreeVC?.selectedPrinterID
+    }
 
     override var showsSectionCards: Bool { true }
 
@@ -35,6 +41,17 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        // The folder stops listening while another tab is visible. Revalidate before showing its cached files.
+        guard folderBelongsToSelectedPrinter else {
+            returnToRootOnAppearance = true
+            files.removeAll()
+            searchedFiles.removeAll()
+            tableView.reloadData()
+            navigationItem.rightBarButtonItem?.isEnabled = false
+            return
+        }
+        returnToRootOnAppearance = false
+        navigationItem.rightBarButtonItem?.isEnabled = true
         // Update window title to folder we are browsing
         navigationItem.title = folder.display
         
@@ -55,6 +72,17 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
 
         // Add gestures to capture swipes and taps on navigation bar
         addNavBarGestures()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard returnToRootOnAppearance else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.navigationController?.topViewController === self,
+                  self.viewIfLoaded?.window != nil else { return }
+            self.returnToRootOnAppearance = false
+            self.returnToRootFolderIfNeeded()
+        }
     }
     
     override func viewWillDisappear(_ animated: Bool) {
@@ -139,8 +167,10 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     // MARK: - Unwind operations
     
     @IBAction func backFromPrint(_ sender: UIStoryboardSegue) {
+        guard folderBelongsToSelectedPrinter else { return }
         if let row = tableView.indexPathForSelectedRow?.row {
             let files = searching ? searchedFiles : self.files
+            guard row < files.count else { return }
             let printFile = files[row]
             // Request to print file
             octoprintClient.printFile(origin: printFile.origin!, path: printFile.path!) { (success: Bool, error: Error?, response: HTTPURLResponse) in
@@ -163,7 +193,9 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     }
 
     @IBAction func backFromDelete(_ sender: UIStoryboardSegue) {
-        deleteRow(forRowAt: tableView.indexPathForSelectedRow!)
+        if let row = tableView.indexPathForSelectedRow {
+            deleteRow(forRowAt: row)
+        }
     }
     
     func handleFinishedFileUpload(_ controller: FileUploadViewController) {
@@ -207,6 +239,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         let files = searching ? searchedFiles : self.files
         if segue.identifier == "gotoFileDetails" {
             if let controller = segue.destination as? FileDetailsViewController {
+                controller.filesTreeVC = filesTreeVC
                 controller.printFile = files[(tableView.indexPathForSelectedRow?.row)!]
             }
         } else if segue.identifier == "gotoFolder" {
@@ -312,10 +345,14 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
 
     fileprivate func removeNavBarGestures() {
         // Remove gesture when we swipe from right to left
-        navigationController?.navigationBar.removeGestureRecognizer(swipeLeftGestureRecognizer)
+        if let swipeLeftGestureRecognizer {
+            navigationController?.navigationBar.removeGestureRecognizer(swipeLeftGestureRecognizer)
+        }
         
         // Remove gesture when we swipe from left to right
-        navigationController?.navigationBar.removeGestureRecognizer(swipeRightGestureRecognizer)
+        if let swipeRightGestureRecognizer {
+            navigationController?.navigationBar.removeGestureRecognizer(swipeRightGestureRecognizer)
+        }
     }
 
     @objc fileprivate func navigationBarSwiped(_ gesture: UIGestureRecognizer) {
@@ -327,6 +364,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     // MARK: - Private functions
     
     fileprivate func deleteRow(forRowAt indexPath: IndexPath) {
+        guard folderBelongsToSelectedPrinter else { return }
         let printFile: PrintFile!
         if searching {
             printFile = searchedFiles[indexPath.row]
@@ -365,6 +403,10 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
     }
     
     fileprivate func refreshFiles(refreshControl: UIRefreshControl?) {
+        guard folderBelongsToSelectedPrinter else {
+            refreshControl?.endRefreshing()
+            return
+        }
         filesTreeVC.refreshFolderFiles(folder: folder) { (updatedFile: PrintFile?) in
             if let updated = updatedFile {
                 DispatchQueue.main.async {
