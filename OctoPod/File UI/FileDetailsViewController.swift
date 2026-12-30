@@ -7,7 +7,7 @@ class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrint
 
     private weak var filesTreeVC: FilesTreeViewController?
     private(set) var printFile: PrintFile?
-    private(set) var deletionTarget: FilesTreeViewController.FileDeletionTarget?
+    private(set) var fileTarget: FilesTreeViewController.FileTarget?
     private lazy var filePrinterID = filesTreeVC?.selectedPrinterID
     private var returnToRootOnAppearance = false
 
@@ -18,12 +18,20 @@ class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrint
     func configure(file: PrintFile, in filesTree: FilesTreeViewController) {
         filesTreeVC = filesTree
         printFile = file
-        deletionTarget = filesTree.deletionTarget(for: file)
+        fileTarget = filesTree.fileTarget(for: file)
+    }
+
+    private var canActOnFile: Bool {
+        guard let fileTarget else { return false }
+        return filesTreeVC?.isCurrentFileTarget(fileTarget) == true && !appConfiguration.appLocked()
+    }
+
+    private var canPrintFile: Bool {
+        printFile?.canBePrinted() == true && canActOnFile
     }
 
     private var canDeleteFile: Bool {
-        guard let deletionTarget else { return false }
-        return filesTreeVC?.isCurrentDeletionTarget(deletionTarget) == true && !appConfiguration.appLocked()
+        printFile?.canBeDeleted() == true && canActOnFile
     }
 
     @IBOutlet weak var fileTextLabel: UILabel!
@@ -78,7 +86,7 @@ class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrint
         uploadedDateLabel.text = UIUtils.dateToString(date: printFile?.date)
         printedDateLabel.text = UIUtils.dateToString(date: printFile?.lastPrintDate)
         
-        printButton.isEnabled = printFile != nil && printFile!.canBePrinted() && !appConfiguration.appLocked()
+        printButton.isEnabled = canPrintFile
         deleteButton.isEnabled = canDeleteFile
         
         if let thumbnail = printFile?.thumbnail {
@@ -132,10 +140,10 @@ class FileDetailsViewController: ThemedStaticUITableViewController, DefaultPrint
     // MARK: - Button operations
 
     @IBAction func printClicked(_ sender: Any) {
-        guard fileBelongsToSelectedPrinter else { return }
+        guard canPrintFile else { return }
         if appConfiguration.confirmationStartPrint() {
             showConfirm(message: NSLocalizedString("Do you want to print this file?", comment: "")) { (UIAlertAction) in
-                guard self.fileBelongsToSelectedPrinter else { return }
+                guard self.canPrintFile else { return }
                 self.performSegue(withIdentifier: "backFromPrint", sender: self)
             } no: { (UIAlertAction) in
                 // Do nothoing

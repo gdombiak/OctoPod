@@ -562,6 +562,13 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     func printFile(origin: String, path: String, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
         octoPrintRESTClient.printFile(origin: origin, path: path, callback: callback)
     }
+
+    /// Prints a file from Files using the expected printer's connection.
+    func printFile(origin: String, path: String, onPrinter printerID: NSManagedObjectID,
+                   callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        guard let client = httpClient(forPrinter: printerID) else { return }
+        OctoPrintRESTClient.printFile(origin: origin, path: path, client: client, callback: callback)
+    }
     
     /// Uploads file to the specified location in OctoPrint's local file system
     /// If no folder is specified then file will be uploaded to root folder in OctoPrint

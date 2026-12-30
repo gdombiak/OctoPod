@@ -469,12 +469,15 @@ class OctoPrintRESTClient {
     /// Prints the specified file
     func printFile(origin: String, path: String, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
         if let client = httpClient {
-            let json : NSMutableDictionary = NSMutableDictionary()
-            json["command"] = "select"
-            json["print"] = true
-            client.post("/api/files/\(origin)/\(path)", json: json, expected: 204) { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
-                callback(response.statusCode == 204, error, response)
-            }
+            Self.printFile(origin: origin, path: path, client: client, callback: callback)
+        }
+    }
+
+    static func printFile(origin: String, path: String, client: HTTPClient,
+                          callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        let json: NSDictionary = ["command": "select", "print": true]
+        client.post("/api/files/\(origin)/\(path)", json: json, expected: 204) { _, error, response in
+            callback(response.statusCode == 204, error, response)
         }
     }
     

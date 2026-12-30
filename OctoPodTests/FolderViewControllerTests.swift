@@ -215,6 +215,10 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         waitForState("second printer's Files root displayed after closing FileDetails") {
             filesNavigation.topViewController === files && files.files.map(\.path) == ["second.gcode"]
         }
+
+        files.tableView.selectRow(at: IndexPath(row: 0, section: 0), animated: false, scrollPosition: .none)
+        files.backFromPrint(UIStoryboardSegue(identifier: "backFromPrint", source: details, destination: files))
+        XCTAssertTrue(client.printedPaths.isEmpty, "A stale File Details action must not use the new printer's selected row")
     }
 
     func testReturningToFilesAfterSwitchingPrintersClosesSubfolderFileDetails() throws {
@@ -433,6 +437,60 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         XCTAssertEqual(folder.folder.children?.map(\.path), ["parts/second.gcode"])
     }
 
+    func testRootDetailsPrintDoesNotUseTheReplacementAfterRefresh() throws {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let (_, files, _, client) = try showFiles()
+        let navigation = try XCTUnwrap(files.navigationController)
+        waitForState("root file loaded") { files.files.contains { $0.path == "first-root.gcode" } }
+        let originalRow = try XCTUnwrap(files.files.firstIndex { $0.path == "first-root.gcode" })
+        files.tableView.selectRow(at: IndexPath(row: originalRow, section: 0), animated: false, scrollPosition: .none)
+        files.performSegue(withIdentifier: "gotoFileDetails", sender: nil)
+        waitForState("original root file details displayed") {
+            (navigation.topViewController as? FileDetailsViewController)?.viewIfLoaded?.window != nil
+        }
+        let details = try XCTUnwrap(navigation.topViewController as? FileDetailsViewController)
+        XCTAssertEqual(details.printFile?.path, "first-root.gcode")
+
+        client.overrideFiles = [
+            ["name": "replacement.gcode", "path": "replacement.gcode", "type": "machinecode", "origin": "local"]
+        ]
+        files.refreshFiles()
+        waitForState("root refreshed without the original file") { files.files.map(\.path) == ["replacement.gcode"] }
+        files.tableView.selectRow(at: IndexPath(row: 0, section: 0), animated: false, scrollPosition: .none)
+
+        details.performSegue(withIdentifier: "backFromPrint", sender: details)
+        waitForState("Print unwinds to the root") { navigation.topViewController === files }
+
+        XCTAssertTrue(client.printedPaths.isEmpty, "File Details must never print the replacement row")
+    }
+
+    func testFolderDetailsPrintUsesTheShownFileAfterRefreshClearsTheSelection() throws {
+        let (folder, client) = try showFolderForDelete()
+        let navigation = try XCTUnwrap(folder.navigationController)
+        let printerID = try XCTUnwrap(folder.filesTreeVC.selectedPrinterID)
+        let row = IndexPath(row: 0, section: 0)
+        folder.tableView.selectRow(at: row, animated: false, scrollPosition: .none)
+        folder.performSegue(withIdentifier: "gotoFileDetails", sender: nil)
+        waitForState("original folder file details displayed") {
+            (navigation.topViewController as? FileDetailsViewController)?.viewIfLoaded?.window != nil
+        }
+        let details = try XCTUnwrap(navigation.topViewController as? FileDetailsViewController)
+        XCTAssertEqual(details.printFile?.path, "parts/first.gcode")
+
+        client.overrideFiles = folderResponse(fileNames: ["first.gcode", "second.gcode"])
+        folder.refreshFiles(try XCTUnwrap(folder.refreshControl))
+        waitForState("folder refreshed while details were open") { folder.files.count == 2 }
+        folder.tableView.deselectRow(at: row, animated: false)
+        XCTAssertNil(folder.tableView.indexPathForSelectedRow)
+
+        details.performSegue(withIdentifier: "backFromPrint", sender: details)
+        waitForState("Print unwinds to the folder") { navigation.topViewController === folder }
+
+        XCTAssertEqual(client.printedPaths, ["parts/first.gcode"])
+        XCTAssertEqual(client.printedOrigins, ["local"])
+        XCTAssertEqual(client.printedPrinterIDs, [printerID])
+    }
+
     private func prepareFolderSwipeDelete(in folder: FolderViewController, row: Int) throws -> () -> Bool? {
         var confirm: ((UIAlertAction) -> Void)?
         var completed: Bool?
@@ -572,6 +630,8 @@ private final class FileListStub: OctoPrintClient {
     var heldResponse: (() -> Void)?
     var overrideFiles: [[String: Any]]?
     var printedPaths: [String] = []
+    var printedOrigins: [String] = []
+    var printedPrinterIDs: [NSManagedObjectID] = []
     var deletedPaths: [String] = []
 
     override func files(forPrinter printerID: NSManagedObjectID?, callback: @escaping (NSObject?, Error?, HTTPURLResponse) -> Void) -> Bool {
@@ -601,7 +661,14 @@ private final class FileListStub: OctoPrintClient {
     }
 
     override func printFile(origin: String, path: String, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        XCTFail("File Details must request Print for an explicit printer")
+    }
+
+    override func printFile(origin: String, path: String, onPrinter printerID: NSManagedObjectID,
+                            callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
         printedPaths.append(path)
+        printedOrigins.append(origin)
+        printedPrinterIDs.append(printerID)
         let response = HTTPURLResponse(url: URL(string: "http://fixture.local/api/files/\(origin)/\(path)")!,
                                        statusCode: 204, httpVersion: nil, headerFields: nil)!
         callback(true, nil, response)
