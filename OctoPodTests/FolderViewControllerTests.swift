@@ -816,6 +816,83 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         XCTAssertEqual(tabs.selectedIndex, 1, "Stale SD Card upload fallback must not switch tabs")
     }
 
+    func testQueuedUploadAlertRechecksPrinterIdentityBeforePresentingForRootAndFolder() throws {
+        _ = try insertPrinter(defaultPrinter: true, hostname: "http://first.local")
+        let secondID = try insertPrinter(defaultPrinter: false, hostname: "http://second.local")
+        let secondPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: secondID) as? Printer)
+        let (tabs, files, selection, client) = try showFiles()
+        let otherTab = try XCTUnwrap(tabs.viewControllers?.last)
+        let filesNavigation = try XCTUnwrap(files.navigationController)
+        tabs.viewControllers = [otherTab, filesNavigation]
+        tabs.selectedIndex = 1
+        waitForState("first printer files loaded") { files.files.first?.path == "parts" }
+
+        // 1. Root upload failure & SD Card alerts queued while Printer A is selected, then printer switches to B before presenting.
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gcode")
+        try Data("; test upload".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let rootUpload = FileUploadViewController()
+        rootUpload.modalPresentationStyle = .popover
+        rootUpload.octoprintClient = client
+        files.prepare(for: UIStoryboardSegue(identifier: "gotoUploadLocation", source: files, destination: rootUpload), sender: nil)
+        rootUpload.uploadFile(at: url, to: .SDCard)
+        let finishRootSD = try XCTUnwrap(client.uploadCompletion)
+        client.uploadCompletion = nil
+
+        let created = HTTPURLResponse(url: URL(string: "http://first.local/api/files/sdcard")!,
+                                      statusCode: 201, httpVersion: nil, headerFields: nil)!
+        files.showFileUploadFailure(rootUpload, message: "Printer A failure")
+        finishRootSD(true, nil, created)
+        // Switch printer immediately while both queued alerts are pending on the main queue.
+        selection.changeToDefaultPrinter(printer: secondPrinter, updateWatch: false, connect: false)
+        waitForState("second printer loaded after root alerts queued") { files.files.map(\.path) == ["second.gcode"] }
+
+        let rootDrained = expectation(description: "queued root upload alerts drained")
+        DispatchQueue.main.async {
+            DispatchQueue.main.async { rootDrained.fulfill() }
+        }
+        wait(for: [rootDrained], timeout: 5)
+        XCTAssertNil(files.presentedViewController, "Root upload alerts from Printer A must not appear over Printer B")
+        XCTAssertNil(tabs.presentedViewController, "Root upload alerts from Printer A must not appear on tab bar")
+        XCTAssertEqual(tabs.selectedIndex, 1)
+
+        // 2. Folder upload failure & SD Card alerts queued while Printer B is selected, then printer switches back to A before presenting.
+        let firstPrinter = try XCTUnwrap(printerManager.getPrinters().first { $0.objectID != secondID })
+        client.overrideFiles = folderResponse(fileNames: ["second-part.gcode"])
+        files.refreshFiles()
+        waitForState("second printer folder loaded") { files.files.first?.path == "parts" }
+        let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: FolderViewController.self))
+        let folder = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "FolderViewController") as? FolderViewController)
+        folder.configure(folder: try XCTUnwrap(files.files.first), in: files)
+        filesNavigation.pushViewController(folder, animated: false)
+        waitForState("second printer folder displayed") { folder.viewIfLoaded?.window != nil }
+
+        let folderUpload = FileUploadViewController()
+        folderUpload.modalPresentationStyle = .popover
+        folderUpload.octoprintClient = client
+        folder.prepare(for: UIStoryboardSegue(identifier: "gotoUploadLocation", source: folder, destination: folderUpload), sender: nil)
+        folderUpload.uploadFile(at: url, to: .SDCard)
+        let finishFolderSD = try XCTUnwrap(client.uploadCompletion)
+        client.uploadCompletion = nil
+
+        folder.showFileUploadFailure(folderUpload, message: "Printer B failure")
+        finishFolderSD(true, nil, created)
+        client.overrideFiles = nil
+        selection.changeToDefaultPrinter(printer: firstPrinter, updateWatch: false, connect: false)
+        XCTAssertEqual(printerManager.getDefaultPrinter()?.objectID, firstPrinter.objectID)
+
+        let folderDrained = expectation(description: "queued folder upload alerts drained")
+        DispatchQueue.main.async {
+            DispatchQueue.main.async { folderDrained.fulfill() }
+        }
+        wait(for: [folderDrained], timeout: 5)
+        XCTAssertNil(folder.presentedViewController, "Folder upload alerts from Printer B must not appear over Printer A")
+        XCTAssertNil(files.presentedViewController, "Folder upload alerts from Printer B must not appear on root Files")
+        XCTAssertNil(tabs.presentedViewController, "Folder upload alerts from Printer B must not appear on tab bar")
+        XCTAssertEqual(tabs.selectedIndex, 1)
+    }
+
     private func prepareSwipeDelete(in files: FilesTreeViewController, row: Int) throws -> () -> Bool? {
         var confirm: ((UIAlertAction) -> Void)?
         var completed: Bool?

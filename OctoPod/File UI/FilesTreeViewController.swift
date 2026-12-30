@@ -419,8 +419,8 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
         guard controller.uploaded, uploadBelongsToSelectedPrinter(controller) else { return }
         if controller.selectedLocation == CloudFilesManager.Location.SDCard {
             // File is in OctoPrint and is being copied to SD Card so send user to main page
-            UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: {
-                guard self.uploadBelongsToSelectedPrinter(controller) else { return }
+            presentUploadAlert(for: controller, title: NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: { [weak self] in
+                guard let self, self.uploadBelongsToSelectedPrinter(controller) else { return }
                 self.tabBarController?.selectedIndex = 0
             })
         } else {
@@ -431,7 +431,28 @@ class FilesTreeViewController: UIViewController, UITableViewDataSource, UITableV
 
     func showFileUploadFailure(_ controller: FileUploadViewController, message: String) {
         guard uploadBelongsToSelectedPrinter(controller) else { return }
-        UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("Upload failed", comment: ""), message: message, done: nil)
+        presentUploadAlert(for: controller, title: NSLocalizedString("Upload failed", comment: ""), message: message, done: nil)
+    }
+
+    func presentUploadAlert(for controller: FileUploadViewController,
+                            preferredPresenter: UIViewController? = nil,
+                            title: String,
+                            message: String,
+                            done: (() -> Void)?) {
+        DispatchQueue.main.async { [weak self, weak preferredPresenter] in
+            guard let self, self.uploadBelongsToSelectedPrinter(controller) else { return }
+            let presenter: UIViewController
+            if let preferredPresenter, preferredPresenter.viewIfLoaded?.window != nil {
+                presenter = preferredPresenter
+            } else {
+                presenter = self.uploadAlertPresenter
+            }
+            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: NSLocalizedString("Dismiss", comment: ""), style: .default) { _ in
+                done?()
+            })
+            presenter.present(alert, animated: true, completion: nil)
+        }
     }
 
     private func uploadBelongsToSelectedPrinter(_ controller: FileUploadViewController) -> Bool {

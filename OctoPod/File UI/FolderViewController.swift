@@ -197,9 +197,9 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         guard controller.uploaded, uploadBelongsToSelectedPrinter(controller) else { return }
         if controller.selectedLocation == CloudFilesManager.Location.SDCard {
             // File is in OctoPrint and is being copied to SD Card so send user to main page
-            UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: {
-                guard self.uploadBelongsToSelectedPrinter(controller) else { return }
-                (self.tabBarController ?? self.filesTreeVC?.tabBarController)?.selectedIndex = 0
+            filesTreeVC?.presentUploadAlert(for: controller, preferredPresenter: self, title: NSLocalizedString("SD Card", comment: ""), message: NSLocalizedString("File is being copied to SD Card", comment: ""), done: { [weak self, weak filesTreeVC] in
+                guard let filesTreeVC, filesTreeVC.isCurrentPrinterIdentity(controller.uploadPrinterIdentity) else { return }
+                (self?.tabBarController ?? filesTreeVC.tabBarController)?.selectedIndex = 0
             })
         } else if navigationController == nil {
             // The folder is already gone, so refresh the root Files list instead of unwinding from a detached controller.
@@ -212,26 +212,12 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
 
     func showFileUploadFailure(_ controller: FileUploadViewController, message: String) {
         guard uploadBelongsToSelectedPrinter(controller) else { return }
-        UIUtils.showAlert(presenter: uploadAlertPresenter, title: NSLocalizedString("Upload failed", comment: ""), message: message, done: nil)
+        filesTreeVC?.presentUploadAlert(for: controller, preferredPresenter: self, title: NSLocalizedString("Upload failed", comment: ""), message: message, done: nil)
     }
 
     private func uploadBelongsToSelectedPrinter(_ controller: FileUploadViewController) -> Bool {
         folderBelongsToSelectedPrinter
             && filesTreeVC?.isCurrentPrinterIdentity(controller.uploadPrinterIdentity) == true
-    }
-
-    private var uploadAlertPresenter: UIViewController {
-        if viewIfLoaded?.window != nil {
-            return self
-        }
-        if filesTreeVC?.viewIfLoaded?.window != nil {
-            return filesTreeVC
-        }
-        if let tabBarController = tabBarController ?? filesTreeVC?.tabBarController,
-           tabBarController.viewIfLoaded?.window != nil {
-            return tabBarController
-        }
-        return filesTreeVC ?? self
     }
     
     // MARK: - Navigation
