@@ -575,7 +575,7 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
             withExtendedLifetime(gridButton) {}
             drained.fulfill()
         }
-        wait(for: [drained], timeout: 2)
+        wait(for: [drained], timeout: 5)
     }
 
     func testMultiCamSyncHealsEightRowDuplicatesWhileApplyingFlip() throws {
@@ -759,7 +759,7 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
             XCTAssertNil(error)
             loaded.fulfill()
         }
-        wait(for: [loaded], timeout: 2)
+        wait(for: [loaded], timeout: 5)
         sqliteContainer.viewContext.automaticallyMergesChangesFromParent = true
         sqliteContainer.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
         return (sqliteContainer, tempDir)

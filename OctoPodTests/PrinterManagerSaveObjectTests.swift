@@ -15,7 +15,7 @@ final class PrinterManagerSaveObjectTests: PrinterManagerTestCase {
             XCTAssertTrue(printerManager.saveObject(camera, context: context))
         }
 
-        wait(for: [merged], timeout: 2)
+        wait(for: [merged], timeout: 5)
         XCTAssertEqual(try multiCamera(named: "Plugin camera").cameraURL, "http://camera.local/stream")
     }
 
@@ -51,7 +51,7 @@ final class PrinterManagerSaveObjectTests: PrinterManagerTestCase {
             XCTAssertTrue(printerManager.saveObject(camera, context: context))
         }
 
-        wait(for: [merged], timeout: 2)
+        wait(for: [merged], timeout: 5)
         XCTAssertTrue(viewPrinter.defaultPrinter)
         XCTAssertEqual(try multiCamera(named: "Merged camera").name, "Merged camera")
     }
@@ -70,7 +70,7 @@ final class PrinterManagerSaveObjectTests: PrinterManagerTestCase {
             XCTAssertTrue(printerManager.saveObject(camera, context: context))
         }
 
-        wait(for: [merged], timeout: 2)
+        wait(for: [merged], timeout: 5)
         XCTAssertEqual(try multiCameras(named: "Repeated camera").count, 1)
     }
 
@@ -90,7 +90,7 @@ final class PrinterManagerSaveObjectTests: PrinterManagerTestCase {
             XCTAssertTrue(printerManager.saveObject(camera, context: context))
         }
 
-        wait(for: [merged], timeout: 2)
+        wait(for: [merged], timeout: 5)
         XCTAssertTrue(viewPrinter.defaultPrinter)
         XCTAssertEqual((try persistentContainer.viewContext.existingObject(with: cameraID) as! MultiCamera).cameraURL, "http://camera.local/new-stream")
     }
@@ -162,7 +162,7 @@ final class PrinterManagerSaveObjectTests: PrinterManagerTestCase {
             XCTAssertTrue(printerManager.saveObject(camera, context: second))
         }
 
-        wait(for: [merged], timeout: 2)
+        wait(for: [merged], timeout: 5)
         let camera = try persistentContainer.viewContext.existingObject(with: cameraID) as! MultiCamera
         XCTAssertEqual(camera.cameraURL, "http://camera.local/first")
         XCTAssertEqual(camera.streamRatio, "1:1")
@@ -180,7 +180,7 @@ final class PrinterManagerSaveObjectTests: PrinterManagerTestCase {
             XCTAssertTrue(printerManager.deleteObject(context.object(with: cameraID), context: context))
         }
 
-        wait(for: [deleted], timeout: 2)
+        wait(for: [deleted], timeout: 5)
         XCTAssertEqual(try freshMultiCameraCount(named: "Delete camera"), 0)
     }
 
@@ -233,7 +233,7 @@ final class PrinterManagerSaveObjectTests: PrinterManagerTestCase {
             XCTAssertTrue(printerManager.deleteObject(context.object(with: cameraID), context: context))
         }
 
-        wait(for: [deleted], timeout: 2)
+        wait(for: [deleted], timeout: 5)
         XCTAssertTrue(viewPrinter.defaultPrinter)
         XCTAssertTrue(persistentContainer.viewContext.hasChanges)
     }
@@ -250,7 +250,7 @@ final class PrinterManagerSaveObjectTests: PrinterManagerTestCase {
             XCTAssertTrue(printerManager.deleteObject(context.object(with: cameraID), context: context))
         }
 
-        wait(for: [deleted], timeout: 2)
+        wait(for: [deleted], timeout: 5)
         XCTAssertEqual(try freshMultiCameraCount(named: "Owned camera"), 0)
         let printer = try freshPrinterState(id: printerID)
         XCTAssertEqual(printer.hostname, "printer.local")

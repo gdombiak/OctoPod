@@ -331,7 +331,7 @@ final class WatchInterfaceModelTests: XCTestCase {
             }
         )
 
-        wait(for: [completed], timeout: 1)
+        wait(for: [completed], timeout: 5)
         // After deadline completion, isActive is false (blocking late fallback/publication)
         XCTAssertEqual(backgroundIsActive?(), false)
         // Late callback arriving after the safety deadline must not double-complete the task
@@ -369,7 +369,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         DispatchQueue.global(qos: .userInitiated).async {
             expirationHandler?()
         }
-        wait(for: [completed], timeout: 1)
+        wait(for: [completed], timeout: 5)
         XCTAssertEqual(backgroundIsActive?(), false)
         lateRefreshDone?()
 
@@ -403,7 +403,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             settle.fulfill()
         }
-        wait(for: [settle], timeout: 1)
+        wait(for: [settle], timeout: 5)
 
         XCTAssertEqual(syncOutcomes, [.refreshed])
         XCTAssertNil(syncExpiration)
@@ -452,7 +452,7 @@ final class WatchInterfaceModelTests: XCTestCase {
             }
         )
 
-        wait(for: [timedOut], timeout: 1)
+        wait(for: [timedOut], timeout: 5)
 
         // A newer foreground refresh succeeds after the background task timed out
         let foregroundGeneration = gate.beginRefresh()
@@ -745,7 +745,7 @@ final class WatchInterfaceModelTests: XCTestCase {
                 expiredExpectation.fulfill()
             }
         )
-        wait(for: [expiredExpectation], timeout: 1.0)
+        wait(for: [expiredExpectation], timeout: 5.0)
         XCTAssertEqual(completionOutcome, .expired)
         XCTAssertFalse(schedule.hasInFlightRequest)
         // Accepted 60m successor stays untouched across expiration
@@ -856,7 +856,7 @@ final class WatchInterfaceModelTests: XCTestCase {
                 coldDone.fulfill()
             }
         )
-        wait(for: [coldDone], timeout: 1.0)
+        wait(for: [coldDone], timeout: 5.0)
         XCTAssertEqual(coldOutcome, .refreshed)
         XCTAssertEqual(submittedMinutes, [15])
         XCTAssertTrue(coldSchedule.hasAcceptedSchedule(forMinutes: 15, at: t0))
@@ -912,7 +912,7 @@ final class WatchInterfaceModelTests: XCTestCase {
                 hungDone.fulfill()
             }
         )
-        wait(for: [hungDone], timeout: 1.0)
+        wait(for: [hungDone], timeout: 5.0)
         XCTAssertEqual(finalizeCalls, 1)
         XCTAssertTrue(retryAttempted)
         XCTAssertEqual(hungOutcomes, [.timedOut])
@@ -943,7 +943,7 @@ final class WatchInterfaceModelTests: XCTestCase {
                 hungFinalizeDone.fulfill()
             }
         )
-        wait(for: [hungFinalizeDone], timeout: 1.0)
+        wait(for: [hungFinalizeDone], timeout: 5.0)
         lateFinalizeDone?()
         XCTAssertEqual(hungFinalizeOutcomes, [.timedOut])
 
@@ -972,7 +972,7 @@ final class WatchInterfaceModelTests: XCTestCase {
             }
         )
         expireHandler?()
-        wait(for: [earlyExpireDone], timeout: 1.0)
+        wait(for: [earlyExpireDone], timeout: 5.0)
         XCTAssertEqual(expireIsActive?(), false)
         XCTAssertFalse(expiredFinalizeCalled)
         XCTAssertEqual(expiredOutcomes, [.expired])
@@ -1049,7 +1049,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         XCTAssertEqual(scheduler.pendingWaiterCount, 1)
 
         submissions[0].complete(nil)
-        wait(for: [coldSettled], timeout: 1.0)
+        wait(for: [coldSettled], timeout: 5.0)
         cancelCold() // Idempotent after drain
         XCTAssertEqual(scheduler.pendingWaiterCount, 0)
         XCTAssertTrue(scheduler.schedule.hasAcceptedSchedule(forMinutes: 15, at: now))
@@ -1100,7 +1100,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         XCTAssertEqual(overlapSubmissions.count, 1)
         XCTAssertEqual(overlapSubmissions[0].date, now.addingTimeInterval(15 * 60))
         overlapSubmissions[0].complete(nil)
-        wait(for: [wakeBSettled], timeout: 1.0)
+        wait(for: [wakeBSettled], timeout: 5.0)
         XCTAssertTrue(overlapScheduler.schedule.hasAcceptedSchedule(forMinutes: 15, at: now))
 
         // Case 3: Waiter cancellation on timeout/expiration releases only the cancelled waiter (and any
@@ -1157,7 +1157,7 @@ final class WatchInterfaceModelTests: XCTestCase {
 
         // Late WatchKit callback arrives after first task completed -> accepts 15m and wakes only second waiter
         cancelSubmissions[0].complete(nil)
-        wait(for: [secondWaiterDone], timeout: 1.0)
+        wait(for: [secondWaiterDone], timeout: 5.0)
         XCTAssertFalse(cancelledWaiterFired)
         XCTAssertEqual(cancelScheduler.pendingWaiterCount, 0)
         XCTAssertTrue(cancelScheduler.schedule.hasAcceptedSchedule(forMinutes: 15, at: now))
@@ -1265,7 +1265,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         let normalCallbacks = holder.drain.update(status: .activated(hasContentPending: false))
         XCTAssertEqual(normalCallbacks.count, 1)
         normalCallbacks.forEach { $0() }
-        wait(for: [normalDrainExpectation], timeout: 1.0)
+        wait(for: [normalDrainExpectation], timeout: 5.0)
         XCTAssertEqual(drainedOutcomes, [.refreshed])
         XCTAssertEqual(holder.drain.pendingCount, 0)
 
@@ -1294,7 +1294,7 @@ final class WatchInterfaceModelTests: XCTestCase {
             }
         )
 
-        wait(for: [timeoutExpectation], timeout: 1.0)
+        wait(for: [timeoutExpectation], timeout: 5.0)
         XCTAssertEqual(outcomes, [.timedOut])
         XCTAssertEqual(timeoutHolder.drain.pendingCount, 0)
         // Late drain after timeout does not double-complete

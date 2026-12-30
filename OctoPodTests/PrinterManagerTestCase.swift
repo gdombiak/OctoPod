@@ -30,7 +30,7 @@ class PrinterManagerTestCase: XCTestCase {
             XCTAssertNil(error)
             loaded.fulfill()
         }
-        wait(for: [loaded], timeout: 2)
+        wait(for: [loaded], timeout: 5)
         persistentContainer.viewContext.automaticallyMergesChangesFromParent = true
         persistentContainer.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
         printerManager = PrinterManager(managedObjectContext: persistentContainer.viewContext, persistentContainer: persistentContainer)

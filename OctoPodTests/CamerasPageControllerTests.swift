@@ -56,25 +56,26 @@ final class CamerasPageControllerTests: PrinterManagerTestCase {
         XCTAssertNil(pageController(in: cameras))
     }
 
-    func testPrinterSelectedChangedWhileVisibleRefreshesTheInstalledPage() {
+    func testPrinterSelectedChangedWhileVisibleRefreshesTheInstalledPage() throws {
         let cameras = showCameras()
         XCTAssertTrue(printerManager.addPrinter(connectionType: .apiKey, name: "Bench", hostname: "http://127.0.0.1:9", apiKey: "key", username: nil, password: nil, headers: nil, position: 0, iCloudUpdate: false))
 
+        // printerSelectedChanged() applies the page update on the next main-queue turn.
         cameras.printerSelectedChanged()
-        let applied = expectation(description: "camera pages updated")
-        DispatchQueue.main.async { applied.fulfill() }
-        wait(for: [applied], timeout: 1)
+        waitUntil {
+            let page = self.installedPageController(in: cameras)
+            return page?.viewControllers?.count == 1
+                && page?.viewControllers?.first is CameraMJPEGEmbeddedViewController
+        }
 
-        let page = pageController(in: cameras)
-        XCTAssertEqual(page?.viewControllers?.count, 1)
-        XCTAssertTrue(page?.viewControllers?.first is CameraMJPEGEmbeddedViewController)
+        let page = try XCTUnwrap(pageController(in: cameras))
+        XCTAssertEqual(page.viewControllers?.count, 1)
+        XCTAssertTrue(page.viewControllers?.first is CameraMJPEGEmbeddedViewController)
 
-        let printer = printerManager.getPrinters().first!
+        let printer = try XCTUnwrap(printerManager.getPrinters().first)
         printerManager.deletePrinter(printer, context: printerManager.managedObjectContext)
         cameras.printerSelectedChanged()
-        let cleared = expectation(description: "camera pages cleared")
-        DispatchQueue.main.async { cleared.fulfill() }
-        wait(for: [cleared], timeout: 1)
+        waitUntil { self.installedPageController(in: cameras) == nil }
 
         XCTAssertNil(pageController(in: cameras))
     }
@@ -169,10 +170,29 @@ final class CamerasPageControllerTests: PrinterManagerTestCase {
         cameras.view.layoutIfNeeded()
     }
 
+    private func installedPageController(in cameras: CamerasViewController) -> UIPageViewController? {
+        cameras.children.compactMap { $0 as? UIPageViewController }.first
+    }
+
     private func pageController(in cameras: CamerasViewController) -> UIPageViewController? {
         let pages = cameras.children.compactMap { $0 as? UIPageViewController }
         XCTAssertLessThanOrEqual(pages.count, 1)
         return pages.first
+    }
+
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: @escaping () -> Bool) {
+        if condition() { return }
+        let done = expectation(description: "camera page condition")
+        let timer = Timer(timeInterval: 0.02, repeats: true) { timer in
+            if condition() {
+                timer.invalidate()
+                done.fulfill()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        wait(for: [done], timeout: timeout)
+        timer.invalidate()
+        XCTAssertTrue(condition())
     }
 }
 

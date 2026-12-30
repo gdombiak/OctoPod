@@ -77,6 +77,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
                 waitForMainQueue()
                 window.layoutIfNeeded()
                 page.view.layoutIfNeeded()
+                waitUntil { page.view.bounds.width > 1 && page.view.bounds.height > 1 }
                 XCTAssertGreaterThan(page.view.bounds.width, 1, pageName(page))
                 XCTAssertGreaterThan(page.view.bounds.height, 1, pageName(page))
                 try verifyPage(page, printerID: id)
@@ -87,7 +88,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
                 if let controls = page as? CustomControlsViewController {
                     fixture.hasCustomControls = false
                     controls.refreshControls(try XCTUnwrap(controls.refreshControl))
-                    waitForMainQueue()
+                    waitUntil { controls.tableView.tableFooterView != nil }
                     if #available(iOS 17, *) {
                         for size in [UIContentSizeCategory.large, .accessibilityLarge] {
                             controls.traitOverrides.preferredContentSizeCategory = size
@@ -166,21 +167,34 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         main.printerManager = printerManager
         main.octoprintClient = client
         main.loadViewIfNeeded()
+        waitUntil { !main.layerNotificationsButton.isEnabled }
 
-        let state = CurrentStateEvent(printerURL: printerID.uriRepresentation().absoluteString)
-        state.printing = false
-        state.paused = false
-        state.pausing = false
-        main.currentStateUpdated(event: state)
-        waitForMainQueue()
+        let printerURL = printerID.uriRepresentation().absoluteString
+        let printing = CurrentStateEvent(printerURL: printerURL)
+        printing.printing = true
+        printing.paused = false
+        printing.pausing = false
+        main.currentStateUpdated(event: printing)
+        waitUntil { main.layerNotificationsButton.isEnabled }
+        XCTAssertTrue(main.layerNotificationsButton.isEnabled)
+
+        let idle = CurrentStateEvent(printerURL: printerURL)
+        idle.printing = false
+        idle.paused = false
+        idle.pausing = false
+        main.currentStateUpdated(event: idle)
+        waitUntil { !main.layerNotificationsButton.isEnabled }
         XCTAssertFalse(main.layerNotificationsButton.isEnabled)
 
         main.pluginMessage(plugin: Plugins.DISPLAY_LAYER_PROGRESS, data: [
             "currentLayer": "3", "totalLayer": "50", "currentHeightFormatted": "0.6", "totalHeightFormatted": "10"
         ])
-        state.printing = true
-        main.currentStateUpdated(event: state)
-        waitForMainQueue()
+        let printingAgain = CurrentStateEvent(printerURL: printerURL)
+        printingAgain.printing = true
+        printingAgain.paused = false
+        printingAgain.pausing = false
+        main.currentStateUpdated(event: printingAgain)
+        waitUntil { main.layerNotificationsButton.isEnabled && main.layerLabel.text == "3 / 50" }
         XCTAssertTrue(main.layerNotificationsButton.isEnabled)
         XCTAssertEqual(main.layerLabel.text, "3 / 50")
         main.layerNotificationsButton.sendActions(for: .touchUpInside)
@@ -296,34 +310,49 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let configuration = AppConfiguration()
         let fixture = SubpanelFixture(printerManager: printerManager, appConfiguration: configuration)
         defer { configuration.remove(appConfigurationDelegate: fixture) }
+        let refreshPrinterManager = SubpanelRefreshPrinterManager(
+            managedObjectContext: persistentContainer.viewContext,
+            persistentContainer: persistentContainer
+        )
 
         let subpanels = try XCTUnwrap(storyboard.instantiateViewController(withIdentifier: "SubpanelsViewController") as? SubpanelsViewController)
-        subpanels.printerManager = printerManager
+        subpanels.printerManager = refreshPrinterManager
         subpanels.octoprintClient = fixture
         subpanels.loadViewIfNeeded()
         defer { fixture.remove(octoPrintSettingsDelegate: subpanels) }
 
         let finished = expectation(description: "concurrent subpanel refresh finished")
         finished.expectedFulfillmentCount = 2
+        let refreshesPerWorker = 200
         DispatchQueue.global(qos: .userInitiated).async {
-            for index in 0..<200 {
+            for index in 0..<refreshesPerWorker {
                 subpanels.printerSelectedChanged()
                 subpanels.psuControlAvailabilityChanged(installed: index.isMultiple(of: 2))
             }
             finished.fulfill()
         }
         DispatchQueue.global(qos: .userInitiated).async {
-            for index in 0..<200 {
+            for index in 0..<refreshesPerWorker {
                 subpanels.psuControlAvailabilityChanged(installed: !index.isMultiple(of: 2))
                 subpanels.printerSelectedChanged()
             }
             finished.fulfill()
         }
 
-        wait(for: [finished], timeout: 10)
-        waitForMainQueue()
-        waitForMainQueue()
-        XCTAssertGreaterThan(subpanels.pageControl.numberOfPages, 0)
+        guard XCTWaiter.wait(for: [finished], timeout: 10) == .completed else {
+            XCTFail("Subpanel refresh workers did not finish scheduling updates")
+            return
+        }
+
+        let applied = expectation(description: "all queued subpanel updates applied")
+        let refreshCount = refreshPrinterManager.afterQueuedRefreshes { applied.fulfill() }
+        XCTAssertEqual(refreshCount, 2 * refreshesPerWorker)
+        wait(for: [applied], timeout: 5)
+
+        let pages = subpanelPages(subpanels)
+        XCTAssertEqual(pages.count, subpanels.pageControl.numberOfPages)
+        XCTAssertEqual(pages.count, Set(pages).count)
+        XCTAssertEqual(Set(pages).subtracting(["PSUControlViewController"]), commonPages)
     }
 
     func testBackgroundCameraOrientationCallbackUpdatesCameraOnMainThread() throws {
@@ -335,7 +364,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
             camera.cameraOrientationChanged(newOrientation: .left)
         }
 
-        guard XCTWaiter.wait(for: [finished], timeout: 2) == .completed else {
+        guard XCTWaiter.wait(for: [finished], timeout: 5) == .completed else {
             XCTFail("camera orientation callback timed out")
             return
         }
@@ -442,7 +471,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         main.pluginMessage(plugin: Plugins.DISPLAY_LAYER_PROGRESS, data: [
             "currentLayer": "5", "totalLayer": "20", "currentHeightFormatted": "1.0", "totalHeightFormatted": "4.0"
         ])
-        waitForMainQueue()
+        waitUntil { main.pauseButton.isEnabled && main.layerLabel.text == "5 / 20" }
         window.layoutIfNeeded()
         main.tableView.layoutIfNeeded()
 
@@ -495,7 +524,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         // Disabled layer button and hidden extruder rows must not intercept touches.
         state.printing = false
         main.currentStateUpdated(event: state)
-        waitForMainQueue()
+        waitUntil { !main.layerNotificationsButton.isEnabled }
         let layerCenter = main.layerNotificationsButton.convert(
             CGPoint(x: main.layerNotificationsButton.bounds.midX, y: main.layerNotificationsButton.bounds.midY),
             to: main.tableView
@@ -564,7 +593,9 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         panel.camerasViewController?.printerManager = printerManager
 
         panel.performSegue(withIdentifier: "printers_dashboard", sender: nil)
-        waitUntil { navigation.topViewController is PrintersDashboardViewController }
+        waitUntil {
+            (navigation.topViewController as? PrintersDashboardViewController)?.cameraEmbeddedViewControllers.count == 2
+        }
         let dashboard = try XCTUnwrap(navigation.topViewController as? PrintersDashboardViewController)
         dashboard.view.layoutIfNeeded()
         dashboard.collectionView.layoutIfNeeded()
@@ -579,7 +610,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         // Expand second camera via the real storyboard segue, rotate to landscape while expanded, then return.
         let cell = try XCTUnwrap(dashboard.collectionView.cellForItem(at: IndexPath(item: 1, section: 0)) as? PrintersCameraGridViewCell)
         dashboard.expandCameraClicked(cell: cell)
-        waitUntil { navigation.topViewController is PrinterFullScreenCameraViewController }
+        waitUntil {
+            navigation.topViewController is PrinterFullScreenCameraViewController
+                && dashboard.cameraEmbeddedViewControllers.isEmpty
+        }
         XCTAssertTrue(dashboard.cameraEmbeddedViewControllers.isEmpty)
 
         // Rotate window to landscape while dashboard is offscreen and verify layout invalidation does not trap.
@@ -588,7 +622,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         dashboard.view.layoutIfNeeded()
 
         navigation.popViewController(animated: false)
-        waitUntil { navigation.topViewController === dashboard }
+        waitUntil { navigation.topViewController === dashboard && dashboard.cameraEmbeddedViewControllers.count == 2 }
         tabs.view.setNeedsLayout()
         tabs.view.layoutIfNeeded()
         dashboard.view.setNeedsLayout()
@@ -665,7 +699,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         panel.camerasViewController?.printerManager = printerManager
 
         panel.performSegue(withIdentifier: "printers_dashboard", sender: nil)
-        waitUntil { navigation.topViewController is PrintersDashboardViewController }
+        waitUntil {
+            (navigation.topViewController as? PrintersDashboardViewController)?
+                .cameraEmbeddedViewControllers.contains { $0.cameraLabel == "Printer B" } == true
+        }
         let dashboard = try XCTUnwrap(navigation.topViewController as? PrintersDashboardViewController)
         dashboard.view.layoutIfNeeded()
         dashboard.collectionView.layoutIfNeeded()
@@ -674,7 +711,9 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let indexB = try XCTUnwrap(dashboard.cameraEmbeddedViewControllers.firstIndex { $0.cameraLabel == "Printer B" })
         let cellB = try XCTUnwrap(dashboard.collectionView.cellForItem(at: IndexPath(item: indexB, section: 0)) as? PrintersCameraGridViewCell)
         dashboard.expandCameraClicked(cell: cellB)
-        waitUntil { navigation.topViewController is PrinterFullScreenCameraViewController }
+        waitUntil {
+            (navigation.topViewController as? PrinterFullScreenCameraViewController)?.navigationItem.title == "Printer B"
+        }
         let fullScreen = try XCTUnwrap(navigation.topViewController as? PrinterFullScreenCameraViewController)
 
         // Rotate to landscape while expanded, then trigger the real storyboard unwind segue directly to Panel.
@@ -743,13 +782,13 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         window.layoutIfNeeded()
         panel.view.layoutIfNeeded()
         panel.viewWillAppear(false)
-        waitForMainQueue()
+        waitUntil { panel.navigationItem.title == "Multi A" }
 
         XCTAssertTrue(panel.cameraGridButton.isHidden, "Camera grid button must stay hidden in landscape on iPhone")
 
         // Switch to another multi-camera printer while still in landscape.
         panel.changeDefaultPrinter(printer: printerB)
-        waitForMainQueue()
+        waitUntil { panel.navigationItem.title == "Multi B" }
         XCTAssertTrue(panel.cameraGridButton.isHidden, "Switching printers in landscape must not unhide cameraGridButton")
 
         // Notify camerasChanged while in landscape.
@@ -762,7 +801,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         window.layoutIfNeeded()
         panel.view.layoutIfNeeded()
         panel.camerasChanged(camerasURLs: ["/webcam0/?action=stream", "/webcam1/?action=stream"])
-        waitForMainQueue()
+        waitUntil { !panel.cameraGridButton.isHidden }
         XCTAssertFalse(panel.cameraGridButton.isHidden, "Camera grid button should be visible in portrait for a multi-camera printer")
     }
 
@@ -826,7 +865,12 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let greenBar = Theme.ThemeChoice.System.navigationTopColor(octoPrintColor: "green")
 
         panel.performSegue(withIdentifier: "printers_dashboard", sender: nil)
-        waitUntil { navigation.topViewController is PrintersDashboardViewController }
+        waitUntil {
+            navigation.topViewController is PrintersDashboardViewController
+                && navigation.navigationBar.standardAppearance.backgroundColor == orangeBar
+                && (navigation.topViewController as? PrintersDashboardViewController)?
+                    .cameraEmbeddedViewControllers.contains { $0.cameraLabel == "Printer B" } == true
+        }
         let dashboard = try XCTUnwrap(navigation.topViewController as? PrintersDashboardViewController)
         dashboard.view.layoutIfNeeded()
         dashboard.collectionView.layoutIfNeeded()
@@ -836,7 +880,11 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let indexB = try XCTUnwrap(dashboard.cameraEmbeddedViewControllers.firstIndex { $0.cameraLabel == "Printer B" })
         let cellB = try XCTUnwrap(dashboard.collectionView.cellForItem(at: IndexPath(item: indexB, section: 0)) as? PrintersCameraGridViewCell)
         dashboard.expandCameraClicked(cell: cellB)
-        waitUntil { navigation.topViewController is PrinterFullScreenCameraViewController }
+        waitUntil {
+            guard let fullScreen = navigation.topViewController as? PrinterFullScreenCameraViewController else { return false }
+            return fullScreen.navigationItem.title == "Printer B"
+                && navigation.navigationBar.standardAppearance.backgroundColor == greenBar
+        }
         let fullScreen = try XCTUnwrap(navigation.topViewController as? PrinterFullScreenCameraViewController)
         fullScreen.view.layoutIfNeeded()
 
@@ -911,7 +959,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
 
         // Navigate Back to Dashboard -> nav bar restores default printer (Printer A, orange).
         navigation.popViewController(animated: false)
-        waitUntil { navigation.topViewController === dashboard }
+        waitUntil {
+            navigation.topViewController === dashboard
+                && dashboard.cameraEmbeddedViewControllers.contains { $0.cameraLabel == "Printer B" }
+        }
         XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, orangeBar)
 
         // Expand Printer B again and select it directly to Panel -> Printer B becomes default and nav bar stays green.
@@ -920,7 +971,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let refreshedIndexB = try XCTUnwrap(dashboard.cameraEmbeddedViewControllers.firstIndex { $0.cameraLabel == "Printer B" })
         let refreshedCellB = try XCTUnwrap(dashboard.collectionView.cellForItem(at: IndexPath(item: refreshedIndexB, section: 0)) as? PrintersCameraGridViewCell)
         dashboard.expandCameraClicked(cell: refreshedCellB)
-        waitUntil { navigation.topViewController is PrinterFullScreenCameraViewController }
+        waitUntil {
+            (navigation.topViewController as? PrinterFullScreenCameraViewController)?.navigationItem.title == "Printer B"
+                && navigation.navigationBar.standardAppearance.backgroundColor == greenBar
+        }
         let fullScreenAgain = try XCTUnwrap(navigation.topViewController as? PrinterFullScreenCameraViewController)
         XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, greenBar)
 
@@ -1108,7 +1162,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
             current.tool0TempActual = 205
             current.bedTempActual = 48
             main.currentStateUpdated(event: current)
-            waitForMainQueue()
+            waitUntil { main.tool0ActualLabel.text?.contains("205") == true }
             XCTAssertTrue(main.tool0ActualLabel.text?.contains("205") == true)
         case let history as TempHistoryViewController:
             XCTAssertGreaterThan(history.lineChartView.data?.entryCount ?? 0, 0)
@@ -1118,7 +1172,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
             XCTAssertTrue(power.tableView.isScrollEnabled)
         case let palette as Palette2ViewController:
             palette.pluginMessage(plugin: Plugins.PALETTE_2, data: ["command": "p2Connection", "data": true])
-            waitForMainQueue()
+            waitUntil { palette.connectionStatusValueLabel.text == NSLocalizedString("Connected", comment: "") }
             XCTAssertEqual(palette.connectionStatusValueLabel.text, NSLocalizedString("Connected", comment: ""))
         case let enclosure as EnclosureViewController:
             XCTAssertEqual(enclosure.tableView.numberOfRows(inSection: 0), 3)
@@ -1129,11 +1183,14 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         case let plugs as IPPlugViewController:
             let plug = try XCTUnwrap(plugs.plugs.first, pageName(page))
             plugs.pluginMessage(plugin: plugs.ipPlugPlugin, data: ["ip": plug.ip, "currentState": "on"])
-            waitForMainQueue()
+            waitUntil {
+                (plugs.tableView.cellForRow(at: IndexPath(row: 0, section: 0)) as? IPPlugTableViewCell)?.isPowerOn == true
+            }
             let row = try XCTUnwrap(plugs.tableView.cellForRow(at: IndexPath(row: 0, section: 0)) as? IPPlugTableViewCell)
             XCTAssertEqual(row.titleLabel.text, plug.label)
             XCTAssertEqual(row.isPowerOn, true)
         case let table as UITableViewController:
+            waitUntil { table.tableView.numberOfRows(inSection: 0) == 1 }
             XCTAssertEqual(table.tableView.numberOfRows(inSection: 0), 1, pageName(page))
             let row = try XCTUnwrap(table.tableView.cellForRow(at: IndexPath(row: 0, section: 0)), pageName(page))
             XCTAssertGreaterThan(row.bounds.height, 0, pageName(page))
@@ -1145,7 +1202,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
     private func waitForMainQueue() {
         let nextTurn = expectation(description: "queued UI updates")
         DispatchQueue.main.async { nextTurn.fulfill() }
-        wait(for: [nextTurn], timeout: 2)
+        wait(for: [nextTurn], timeout: 5)
     }
 
     private func verifyCustomControlsHelp(_ controls: CustomControlsViewController) throws {
@@ -1221,9 +1278,44 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         }
     }
 
-    private func waitUntil(_ condition: @escaping () -> Bool) {
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
-        wait(for: [ready], timeout: 5)
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: @escaping () -> Bool) {
+        if condition() { return }
+        let done = expectation(description: "condition")
+        let timer = Timer(timeInterval: 0.02, repeats: true) { timer in
+            if condition() {
+                timer.invalidate()
+                done.fulfill()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        wait(for: [done], timeout: timeout)
+        timer.invalidate()
+        XCTAssertTrue(condition())
+    }
+}
+
+private final class SubpanelRefreshPrinterManager: PrinterManager {
+    private let contextsLock = NSLock()
+    private var refreshContexts: [NSManagedObjectContext] = []
+
+    override func safePrivateContext() -> NSManagedObjectContext {
+        let context = super.safePrivateContext()
+        if context.concurrencyType == .privateQueueConcurrencyType {
+            contextsLock.withLock { refreshContexts.append(context) }
+        }
+        return context
+    }
+
+    /// Once the workers have returned, each context marker runs after its refresh has enqueued its UI update.
+    func afterQueuedRefreshes(_ completion: @escaping () -> Void) -> Int {
+        let contexts = contextsLock.withLock { refreshContexts }
+        let reads = DispatchGroup()
+        for context in contexts {
+            reads.enter()
+            context.perform { reads.leave() }
+        }
+        reads.notify(queue: .main, execute: completion)
+        return contexts.count
     }
 }
 

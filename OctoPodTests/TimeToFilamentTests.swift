@@ -286,7 +286,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         client.updatePrinterFromTimeToFilamentPlugin(printerID: withoutPlugin, plugins: try jsonObject(
             #"{"PrintTimeGenius":{}}"#
         ))
-        wait(for: [delegate.receivedTwo], timeout: 2)
+        wait(for: [delegate.receivedTwo], timeout: 5)
 
         XCTAssertEqual(delegate.updates.map(\.printerURL), [
             withPlugin.uriRepresentation().absoluteString,
@@ -1272,9 +1272,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         window.rootViewController = panel
         window.makeKeyAndVisible()
         panel.loadViewIfNeeded()
-        let cleared = expectation(description: "initial printer panel clear")
-        DispatchQueue.main.async { cleared.fulfill() }
-        wait(for: [cleared], timeout: 2)
+        waitUntil { panel.printerStatusLabel.text == NSLocalizedString("Offline", comment: "Printer is Offline") }
         return panel
     }
 

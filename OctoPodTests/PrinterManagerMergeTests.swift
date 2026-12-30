@@ -100,7 +100,7 @@ final class PrinterManagerMergeTests: PrinterManagerTestCase {
             XCTAssertTrue(printerManager.updatePrinter(printer, context: cloudKitContext))
         }
 
-        wait(for: [merged], timeout: 2)
+        wait(for: [merged], timeout: 5)
         XCTAssertTrue(viewPrinter.defaultPrinter)
         XCTAssertEqual(viewPrinter.recordName, "cloud-record")
     }

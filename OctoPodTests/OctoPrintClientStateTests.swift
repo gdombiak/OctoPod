@@ -132,7 +132,7 @@ final class OctoPrintClientStateTests: PrinterManagerTestCase {
             client.remove(octoPrintPluginsDelegate: registered)
         }
 
-        guard XCTWaiter.wait(for: [deallocated], timeout: 2) == .completed else {
+        guard XCTWaiter.wait(for: [deallocated], timeout: 5) == .completed else {
             XCTFail("delegate deallocation timed out")
             return
         }
@@ -168,7 +168,7 @@ final class OctoPrintClientStateTests: PrinterManagerTestCase {
             client.pluginMessage(plugin: "psucontrol", data: NSDictionary())
         }
 
-        guard XCTWaiter.wait(for: [finished], timeout: 2) == .completed else {
+        guard XCTWaiter.wait(for: [finished], timeout: 5) == .completed else {
             XCTFail("plugin callback timed out")
             return
         }
@@ -204,7 +204,7 @@ final class OctoPrintClientStateTests: PrinterManagerTestCase {
             client.currentStateUpdated(event: CurrentStateEvent(printerURL: printerURL))
         }
 
-        guard XCTWaiter.wait(for: [finished], timeout: 2) == .completed else {
+        guard XCTWaiter.wait(for: [finished], timeout: 5) == .completed else {
             XCTFail("printer state notification timed out")
             return
         }

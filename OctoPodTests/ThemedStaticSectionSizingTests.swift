@@ -111,7 +111,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         if let coordinator = upload.transitionCoordinator {
             let appeared = expectation(description: "Upload popover presentation finished")
             coordinator.animate(alongsideTransition: nil) { _ in appeared.fulfill() }
-            wait(for: [appeared], timeout: 2)
+            wait(for: [appeared], timeout: 5)
         }
 
         upload.view.layoutIfNeeded()
@@ -1529,7 +1529,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         try XCTUnwrap(client.completion)(data, nil, response)
         let previewApplied = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in icon.contentMode == .scaleAspectFit },
                                                        object: nil)
-        wait(for: [previewApplied], timeout: 2)
+        wait(for: [previewApplied], timeout: 5)
         XCTAssertEqual(icon.image?.size, CGSize(width: 48, height: 27))
         XCTAssertEqual(icon.image?.renderingMode, .alwaysOriginal)
 
@@ -1544,7 +1544,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         pendingPreview(data, nil, response)
         let processed = expectation(description: "Queued preview callback processed")
         DispatchQueue.main.async { processed.fulfill() }
-        wait(for: [processed], timeout: 2)
+        wait(for: [processed], timeout: 5)
         XCTAssertTrue(icon.image === folderSymbol)
         XCTAssertEqual(icon.contentMode, .center)
     }

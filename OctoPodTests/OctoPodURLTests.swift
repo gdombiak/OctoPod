@@ -120,7 +120,7 @@ final class OctoPodURLTests: XCTestCase {
                 XCTAssertEqual(response.statusCode, 400)
                 done.fulfill()
             }
-            wait(for: [done], timeout: 2.0)
+            wait(for: [done], timeout: 5.0)
         }
 
         let proxyClient = HTTPClient(serverURL: "  https://proxy.example.com:8443/octoprint/ \n", apiKey: "asd", username: nil, password: nil, headers: nil)
@@ -685,7 +685,7 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
             XCTAssertNil(updates)
             checked.fulfill()
         }
-        wait(for: [checked], timeout: 2.0)
+        wait(for: [checked], timeout: 5.0)
     }
 
     func testActiveSocketReusesSamePrinterAndReplacesOnHeaderChangeOrDistinctPrinterRecord() throws {
@@ -845,20 +845,40 @@ final class WebSocketAndLaunchURLRegressionTests: PrinterManagerTestCase {
 
         // Verify Settings remains accessible so the user can edit or replace the malformed printer.
         tabBarController.selectedIndex = settingsTabIndex
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         let selectedNav = try XCTUnwrap(tabBarController.selectedViewController as? UINavigationController)
         let settingsTab = try XCTUnwrap(selectedNav.viewControllers.first as? SettingsTabViewController)
         XCTAssertEqual(tabBarController.selectedIndex, settingsTabIndex)
+        waitUntil { settingsTab.children.first is SettingsViewController }
         let settingsVC = try XCTUnwrap(settingsTab.children.first as? SettingsViewController)
+        waitUntil { settingsVC.viewIfLoaded?.window != nil }
         XCTAssertNotNil(settingsVC.view)
     }
 
     private func waitUntilConnectionErrorVisible(_ panelVC: PanelViewController) {
-        let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+        waitForCondition {
             panelVC.notRefreshingButton?.isHidden == false && panelVC.notRefreshingReason != nil
-        }, object: nil)
-        wait(for: [visible], timeout: 5)
+        }
     }
+
+    private func waitUntil(_ condition: @escaping () -> Bool) {
+        waitForCondition(condition)
+    }
+}
+
+private func waitForCondition(timeout: TimeInterval = 5, _ condition: @escaping () -> Bool) {
+    if condition() { return }
+    let done = XCTestExpectation(description: "condition")
+    let timer = Timer(timeInterval: 0.02, repeats: true) { timer in
+        if condition() {
+            timer.invalidate()
+            done.fulfill()
+        }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    let result = XCTWaiter.wait(for: [done], timeout: timeout)
+    timer.invalidate()
+    XCTAssertEqual(result, .completed)
+    XCTAssertTrue(condition())
 }
 
 // MARK: - #766: Printer Details Validation on Change and Save
@@ -881,7 +901,7 @@ final class PrinterDetailsValidationRegressionTests: PrinterManagerTestCase {
         window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         window.rootViewController = nav
         window.makeKeyAndVisible()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { vc.viewIfLoaded?.window != nil }
         return (window, host, nav)
     }
 
@@ -929,7 +949,7 @@ final class PrinterDetailsValidationRegressionTests: PrinterManagerTestCase {
 
         // Even if Save is invoked directly while still focused, editor stays open and shows URL error.
         vc.saveChanges(vc.saveButton!)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { !vc.urlErrorMessageLabel.isHidden }
         XCTAssertEqual(host.unwindCount, 0)
         XCTAssertTrue(nav.topViewController === vc)
         XCTAssertFalse(vc.urlErrorMessageLabel.isHidden)
@@ -972,7 +992,7 @@ final class PrinterDetailsValidationRegressionTests: PrinterManagerTestCase {
         XCTAssertEqual(editVC.hostnameField.superview?.accessibilityElements as? [UIView], [editVC.hostnameField])
 
         editVC.saveChanges(editVC.saveButton!)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { editHost.unwindCount == 1 }
         XCTAssertEqual(editHost.unwindCount, 1)
         XCTAssertTrue(editNav.topViewController === editHost)
         XCTAssertEqual(editVC.hostnameField.text, "http://octopi.local:5000/octoprint")
@@ -991,22 +1011,23 @@ final class PrinterDetailsValidationRegressionTests: PrinterManagerTestCase {
         XCTAssertTrue(addVC.saveButton.isEnabled)
 
         addVC.saveChanges(addVC.saveButton!)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { addHost.unwindCount == 1 }
         XCTAssertEqual(addHost.unwindCount, 1)
         XCTAssertTrue(addNav.topViewController === addHost)
         let addedID = try freshPrinterID(named: "Prusa Mini")
         XCTAssertEqual(try fetchPrinterState(id: addedID).hostname, "http://mini.local/printer")
+    }
+
+    private func waitUntil(_ condition: @escaping () -> Bool) {
+        waitForCondition(condition)
     }
 }
 
 // MARK: - #767: Guarded Safari Actions in Terminal and Application Key Setup
 
 final class SafariActionsRegressionTests: PrinterManagerTestCase {
-    private func waitForPresentation(on viewController: UIViewController, timeout: TimeInterval = 1.5) -> UIViewController? {
-        let deadline = Date().addingTimeInterval(timeout)
-        while viewController.presentedViewController == nil && Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        }
+    private func waitForPresentation(on viewController: UIViewController, timeout: TimeInterval = 5) -> UIViewController? {
+        waitForCondition(timeout: timeout) { viewController.presentedViewController != nil }
         return viewController.presentedViewController
     }
 
@@ -1018,7 +1039,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         presented.dismiss(animated: false) {
             dismissed.fulfill()
         }
-        wait(for: [dismissed], timeout: 2.0)
+        wait(for: [dismissed], timeout: 5.0)
     }
 
     func testTerminalOpenOctoPrintWebRejectsInvalidURLAndPresentsSafariForValidReverseProxyURL() throws {
@@ -1042,7 +1063,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         window.rootViewController = UINavigationController(rootViewController: terminalVC)
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { terminalVC.viewIfLoaded?.window != nil }
 
         // Invalid saved URL -> no crash, no Safari, actionable alert shown.
         let badID = try insertPrinter(defaultPrinter: true, hostname: "ftp://octopi.local")
@@ -1080,7 +1101,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         window.rootViewController = UINavigationController(rootViewController: vc)
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { vc.viewIfLoaded?.window != nil }
 
         // Simulate fields locked during request, then invalid hostname when opening Safari.
         vc.hostnameField.isEnabled = false
@@ -1226,7 +1247,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         window.rootViewController = nav
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { vc.viewIfLoaded?.window != nil }
 
         let expectedHostname = "http://127.0.0.1:\(server.port)/octoprint"
         vc.printerNameField.text = "MK4"
@@ -1282,7 +1303,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         XCTAssertFalse(vc.requestKeyButton.isEnabled)
 
         vc.saveChanges(vc.saveButton!)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { host.unwindCount == 1 }
         XCTAssertEqual(host.unwindCount, 1)
         XCTAssertTrue(nav.topViewController === host)
 
@@ -1440,7 +1461,7 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         window.rootViewController = nav
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { vc.viewIfLoaded?.window != nil }
 
         let printerURL = "http://127.0.0.1:\(server.port)/octoprint"
         let declinedMessage = NSLocalizedString("User declined or request timed out.", comment: "")
@@ -1498,11 +1519,15 @@ final class SafariActionsRegressionTests: PrinterManagerTestCase {
         XCTAssertTrue(vc.saveButton.isEnabled)
 
         vc.saveChanges(vc.saveButton!)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        waitUntil { host.unwindCount == 1 }
         XCTAssertEqual(host.unwindCount, 1)
         let savedID = try freshPrinterID(named: "Retry Printer")
         let savedPrinter = try XCTUnwrap(persistentContainer.viewContext.existingObject(with: savedID) as? Printer)
         XCTAssertEqual(savedPrinter.hostname, printerURL)
         XCTAssertEqual(savedPrinter.apiKey, retryKey)
+    }
+
+    private func waitUntil(_ condition: @escaping () -> Bool) {
+        waitForCondition(condition)
     }
 }

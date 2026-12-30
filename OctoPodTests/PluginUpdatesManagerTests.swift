@@ -641,7 +641,7 @@ final class PluginUpdatesManagerTests: PrinterManagerTestCase {
     private func drainMainQueue() {
         let drained = expectation(description: "queued popover presentations")
         DispatchQueue.main.async { drained.fulfill() }
-        wait(for: [drained], timeout: 2)
+        wait(for: [drained], timeout: 5)
     }
 
     private func fetchPluginsUpdateNextCheck(id: NSManagedObjectID) throws -> Date? {

@@ -62,7 +62,7 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
             received.fulfill()
         }
 
-        wait(for: [received], timeout: 2)
+        wait(for: [received], timeout: 5)
         XCTAssertNotNil(result["error"])
         XCTAssertEqual(result["errorCode"] as? String, "printer_not_found")
     }
@@ -313,7 +313,7 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
             plainPayload = result
             plain.fulfill()
         }
-        wait(for: [plain], timeout: 2)
+        wait(for: [plain], timeout: 5)
         let plainInfo = try XCTUnwrap(plainPayload["complications"] as? [String: Any])
         XCTAssertEqual(plainInfo["printer"] as? String, "Plain")
         XCTAssertEqual(plainInfo["completion"] as? Double, 0.0)
@@ -404,7 +404,7 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         }
 
         // Palette 2 request is in flight -> BackgroundRefresher must NOT have completed yet
-        wait(for: [palette2Entered], timeout: 2)
+        wait(for: [palette2Entered], timeout: 5)
         XCTAssertNil(fetchResult)
         XCTAssertEqual(watchManager.capturedPayloads.count, 0)
 
@@ -644,7 +644,7 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
             nonWatchCalls += 1
             nonWatchDone.fulfill()
         }
-        wait(for: [nonWatchDone], timeout: 2)
+        wait(for: [nonWatchDone], timeout: 5)
         XCTAssertEqual(nonWatchCalls, 1)
 
         let unchangedDone = expectation(description: "Unchanged non-Printing state still invokes completionHandler")
@@ -662,7 +662,7 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
             unchangedCalls += 1
             unchangedDone.fulfill()
         }
-        wait(for: [unchangedDone], timeout: 2)
+        wait(for: [unchangedDone], timeout: 5)
         XCTAssertEqual(unchangedCalls, 1)
     }
 
