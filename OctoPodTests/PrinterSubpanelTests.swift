@@ -68,7 +68,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
             let window = UIWindow(frame: CGRect(origin: .zero, size: geometry))
             window.rootViewController = subpanels
             window.makeKeyAndVisible()
-            defer { window.isHidden = true }
+            defer { dismissTestWindow(window) }
             for (index, page) in pages.enumerated() {
                 subpanels.pageControl.currentPage = index
                 subpanels.pageControl.sendActions(for: .valueChanged)
@@ -139,8 +139,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         window.rootViewController = tabs
         window.makeKeyAndVisible()
         defer {
-            tabs.dismiss(animated: false)
-            window.isHidden = true
+            dismissTestWindow(window)
             previousWindow?.makeKey()
         }
         panel.loadViewIfNeeded()
@@ -460,7 +459,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
         window.rootViewController = subpanels
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        defer { dismissTestWindow(window) }
 
         let state = CurrentStateEvent(printerURL: printerID.uriRepresentation().absoluteString)
         state.closedOrError = false
@@ -591,9 +590,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
         window.rootViewController = tabs
         window.makeKeyAndVisible()
+        var dashboardForCleanup: PrintersDashboardViewController?
         defer {
-            window.isHidden = true
-            window.rootViewController = nil
+            dismissTestWindow(window)
+            Self.stopCameras(in: dashboardForCleanup)
             previousWindow?.makeKey()
         }
         panel.loadViewIfNeeded()
@@ -604,6 +604,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
             (navigation.topViewController as? PrintersDashboardViewController)?.cameraEmbeddedViewControllers.count == 2
         }
         let dashboard = try XCTUnwrap(navigation.topViewController as? PrintersDashboardViewController)
+        dashboardForCleanup = dashboard
         dashboard.view.layoutIfNeeded()
         dashboard.collectionView.layoutIfNeeded()
         XCTAssertTrue(dashboard.panelViewController === panel)
@@ -701,9 +702,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
         window.rootViewController = tabs
         window.makeKeyAndVisible()
+        var dashboardForCleanup: PrintersDashboardViewController?
         defer {
-            window.isHidden = true
-            window.rootViewController = nil
+            dismissTestWindow(window)
+            Self.stopCameras(in: dashboardForCleanup)
             previousWindow?.makeKey()
         }
         panel.loadViewIfNeeded()
@@ -715,6 +717,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
                 .cameraEmbeddedViewControllers.contains { $0.cameraLabel == "Printer B" } == true
         }
         let dashboard = try XCTUnwrap(navigation.topViewController as? PrintersDashboardViewController)
+        dashboardForCleanup = dashboard
         dashboard.view.layoutIfNeeded()
         dashboard.collectionView.layoutIfNeeded()
 
@@ -789,7 +792,9 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 852, height: 393))
         window.rootViewController = tabs
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        defer {
+            dismissTestWindow(window)
+        }
 
         panel.loadViewIfNeeded()
         panel.camerasViewController?.printerManager = printerManager
@@ -871,9 +876,10 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
         window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
         window.rootViewController = tabs
         window.makeKeyAndVisible()
+        var dashboardForCleanup: PrintersDashboardViewController?
         defer {
-            window.isHidden = true
-            window.rootViewController = nil
+            dismissTestWindow(window)
+            Self.stopCameras(in: dashboardForCleanup)
             previousWindow?.makeKey()
         }
         panel.loadViewIfNeeded()
@@ -890,6 +896,7 @@ final class PrinterSubpanelTests: PrinterManagerTestCase {
                     .cameraEmbeddedViewControllers.contains { $0.cameraLabel == "Printer B" } == true
         }
         let dashboard = try XCTUnwrap(navigation.topViewController as? PrintersDashboardViewController)
+        dashboardForCleanup = dashboard
         dashboard.view.layoutIfNeeded()
         dashboard.collectionView.layoutIfNeeded()
         XCTAssertEqual(navigation.navigationBar.standardAppearance.backgroundColor, orangeBar)

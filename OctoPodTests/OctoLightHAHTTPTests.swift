@@ -296,20 +296,32 @@ final class LoopbackHTTPServer {
             if shouldStop { break }
             let client = accept(listenFD, nil, nil)
             if client < 0 { break }
-            var yes: Int32 = 1
-            setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout.size(ofValue: yes)))
-            var timeout = timeval(tv_sec: 2, tv_usec: 0)
-            setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout)))
-            if let request = readRequest(client) {
-                record(request)
-                lock.lock()
-                let handler = replyHandler
-                lock.unlock()
-                if let response = handler(request.method, request.target, request.body) {
-                    write(response, to: client)
+            Thread.detachNewThread { [weak self] in
+                guard let self else {
+                    close(client)
+                    return
                 }
+                self.serve(client)
             }
-            close(client)
+        }
+    }
+
+    /// One thread per connection so a stalled reply cannot block later requests
+    /// on the same fixture, matching OctoPrint's concurrent HTTP handling.
+    private func serve(_ client: Int32) {
+        defer { close(client) }
+        var yes: Int32 = 1
+        setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout.size(ofValue: yes)))
+        var timeout = timeval(tv_sec: 2, tv_usec: 0)
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout)))
+        if let request = readRequest(client) {
+            record(request)
+            lock.lock()
+            let handler = replyHandler
+            lock.unlock()
+            if let response = handler(request.method, request.target, request.body) {
+                write(response, to: client)
+            }
         }
     }
 

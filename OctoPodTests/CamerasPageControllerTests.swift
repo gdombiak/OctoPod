@@ -10,8 +10,9 @@ final class CamerasPageControllerTests: PrinterManagerTestCase {
     private var cameras: CamerasViewControllerUnderTest?
 
     override func tearDownWithError() throws {
-        window?.rootViewController = nil
-        window?.isHidden = true
+        if let window {
+            dismissTestWindow(window)
+        }
         window = nil
         cameras = nil
         try super.tearDownWithError()

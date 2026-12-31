@@ -745,8 +745,7 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
     }
 
     private func makeSQLiteContainer() throws -> (NSPersistentContainer, URL) {
-        let modelURL = try XCTUnwrap(Bundle(for: Printer.self).url(forResource: "OctoPod", withExtension: "momd"))
-        let model = try XCTUnwrap(NSManagedObjectModel(contentsOf: modelURL))
+        let model = try PrinterManagerTestCase.sharedManagedObjectModel()
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("OctoPodPluginSQLite-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
@@ -955,7 +954,11 @@ private final class DelayedHandshakeSettingsServer {
             let client = accept(listenFD, nil, nil)
             if client < 0 { break }
             Thread.detachNewThread { [weak self] in
-                self?.serve(client)
+                guard let self else {
+                    close(client)
+                    return
+                }
+                self.serve(client)
             }
         }
     }

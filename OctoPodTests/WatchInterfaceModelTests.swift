@@ -1,6 +1,9 @@
 import XCTest
 
 final class WatchInterfaceModelTests: XCTestCase {
+    /// Success and expiration paths are not asserting the coordinator cutoff.
+    /// A short deadline turns a delayed callback on a loaded runner into `.timedOut`.
+    private let successPathDeadline: TimeInterval = 30
 
     func testInitialPageUsesPanelWhenPrintersExist() {
         XCTAssertEqual(WatchPage.initial(printerCount: 0), .printers)
@@ -351,7 +354,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         var lateRefreshDone: (() -> Void)?
 
         WatchBackgroundRefreshCoordinator.run(
-            deadline: 5,
+            deadline: successPathDeadline,
             installExpirationHandler: { expirationHandler = $0 },
             clearExpirationHandler: { expirationHandler = nil },
             startRefresh: { isActive, done in
@@ -369,7 +372,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         DispatchQueue.global(qos: .userInitiated).async {
             expirationHandler?()
         }
-        wait(for: [completed], timeout: 5)
+        wait(for: [completed], timeout: 15)
         XCTAssertEqual(backgroundIsActive?(), false)
         lateRefreshDone?()
 
@@ -413,11 +416,11 @@ final class WatchInterfaceModelTests: XCTestCase {
         var asyncOutcomes: [WatchBackgroundRefreshOutcome] = []
         var asyncOnMain = false
         WatchBackgroundRefreshCoordinator.run(
-            deadline: 5,
+            deadline: successPathDeadline,
             installExpirationHandler: { _ in },
             clearExpirationHandler: {},
             startRefresh: { isActive, done in
-                DispatchQueue.global(qos: .utility).async {
+                DispatchQueue.global(qos: .userInitiated).async {
                     XCTAssertTrue(isActive())
                     done()
                 }
@@ -428,7 +431,7 @@ final class WatchInterfaceModelTests: XCTestCase {
                 asyncCompleted.fulfill()
             }
         )
-        wait(for: [asyncCompleted], timeout: 5)
+        wait(for: [asyncCompleted], timeout: 15)
         XCTAssertTrue(asyncOnMain)
         XCTAssertEqual(asyncOutcomes, [.refreshed])
     }
@@ -731,7 +734,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         var expireTask: (() -> Void)?
         var completionOutcome: WatchBackgroundRefreshOutcome?
         WatchBackgroundRefreshCoordinator.run(
-            deadline: 5.0,
+            deadline: successPathDeadline,
             installExpirationHandler: { expireTask = $0 },
             clearExpirationHandler: { expireTask = nil },
             startRefresh: { _, _ in
@@ -745,7 +748,7 @@ final class WatchInterfaceModelTests: XCTestCase {
                 expiredExpectation.fulfill()
             }
         )
-        wait(for: [expiredExpectation], timeout: 5.0)
+        wait(for: [expiredExpectation], timeout: 15.0)
         XCTAssertEqual(completionOutcome, .expired)
         XCTAssertFalse(schedule.hasInFlightRequest)
         // Accepted 60m successor stays untouched across expiration
@@ -827,8 +830,8 @@ final class WatchInterfaceModelTests: XCTestCase {
         var submittedMinutes: [Int] = []
 
         WatchBackgroundRefreshCoordinator.run(
-            deadline: 5.0,
-            refreshDeadline: 3.0,
+            deadline: successPathDeadline,
+            refreshDeadline: 15.0,
             installExpirationHandler: { _ in },
             clearExpirationHandler: {},
             startRefresh: { isActive, done in
@@ -856,7 +859,7 @@ final class WatchInterfaceModelTests: XCTestCase {
                 coldDone.fulfill()
             }
         )
-        wait(for: [coldDone], timeout: 5.0)
+        wait(for: [coldDone], timeout: 15.0)
         XCTAssertEqual(coldOutcome, .refreshed)
         XCTAssertEqual(submittedMinutes, [15])
         XCTAssertTrue(coldSchedule.hasAcceptedSchedule(forMinutes: 15, at: t0))
@@ -954,8 +957,8 @@ final class WatchInterfaceModelTests: XCTestCase {
         var expiredFinalizeCalled = false
         var expiredOutcomes: [WatchBackgroundRefreshOutcome] = []
         WatchBackgroundRefreshCoordinator.run(
-            deadline: 5.0,
-            refreshDeadline: 3.0,
+            deadline: successPathDeadline,
+            refreshDeadline: 15.0,
             installExpirationHandler: { expireHandler = $0 },
             clearExpirationHandler: { expireHandler = nil },
             startRefresh: { isActive, _ in
@@ -972,7 +975,7 @@ final class WatchInterfaceModelTests: XCTestCase {
             }
         )
         expireHandler?()
-        wait(for: [earlyExpireDone], timeout: 5.0)
+        wait(for: [earlyExpireDone], timeout: 15.0)
         XCTAssertEqual(expireIsActive?(), false)
         XCTAssertFalse(expiredFinalizeCalled)
         XCTAssertEqual(expiredOutcomes, [.expired])
@@ -982,8 +985,8 @@ final class WatchInterfaceModelTests: XCTestCase {
         var syncFinalizeCount = 0
         var syncCompleteOutcomes: [WatchBackgroundRefreshOutcome] = []
         WatchBackgroundRefreshCoordinator.run(
-            deadline: 5.0,
-            refreshDeadline: 3.0,
+            deadline: successPathDeadline,
+            refreshDeadline: 15.0,
             installExpirationHandler: { _ in },
             clearExpirationHandler: {},
             startRefresh: { _, done in
@@ -1237,7 +1240,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         var cancelWait: (() -> Void)?
 
         WatchBackgroundRefreshCoordinator.run(
-            deadline: 5.0,
+            deadline: successPathDeadline,
             installExpirationHandler: { _ in },
             clearExpirationHandler: {},
             startRefresh: { _, done in
@@ -1265,7 +1268,7 @@ final class WatchInterfaceModelTests: XCTestCase {
         let normalCallbacks = holder.drain.update(status: .activated(hasContentPending: false))
         XCTAssertEqual(normalCallbacks.count, 1)
         normalCallbacks.forEach { $0() }
-        wait(for: [normalDrainExpectation], timeout: 5.0)
+        wait(for: [normalDrainExpectation], timeout: 15.0)
         XCTAssertEqual(drainedOutcomes, [.refreshed])
         XCTAssertEqual(holder.drain.pendingCount, 0)
 

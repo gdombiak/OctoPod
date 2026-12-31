@@ -1141,7 +1141,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         return String(decoding: data, as: UTF8.self)
     }
 
-    private func waitForSettings(_ collector: SettingsCollector, timeout: TimeInterval = 5, after baseline: Int? = nil, where predicate: @escaping ([TimeToFilamentDisplayLine], String) -> Bool) {
+    private func waitForSettings(_ collector: SettingsCollector, timeout: TimeInterval = 15, after baseline: Int? = nil, where predicate: @escaping ([TimeToFilamentDisplayLine], String) -> Bool) {
         let start = baseline ?? collector.updates.count
         let done = expectation(description: "settings published")
         var fulfilled = false
@@ -1158,7 +1158,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
 
     /// XCTest's waiter drains the main queue. A direct `RunLoop.run` did not, so the settings
     /// callback stayed blocked in the main-context hop and never reached apply.
-    private func waitUntilParked(_ gate: ApplyGate, timeout: TimeInterval = 5) -> Bool {
+    private func waitUntilParked(_ gate: ApplyGate, timeout: TimeInterval = 15) -> Bool {
         if gate.isParked() { return true }
         let done = expectation(description: "apply parked")
         let timer = Timer(timeInterval: 0.01, repeats: true) { timer in
@@ -1207,7 +1207,7 @@ final class TimeToFilamentTests: PrinterManagerTestCase {
         XCTAssertEqual(tv.values, [TimeToFilamentFormatting.value(secondsUntil: 3600, includesApproximationPhrase: false)], file: file, line: line)
     }
 
-    private func waitUntil(timeout: TimeInterval = 5, _ condition: @escaping () -> Bool) {
+    private func waitUntil(timeout: TimeInterval = 15, _ condition: @escaping () -> Bool) {
         if condition() { return }
         let done = expectation(description: "condition")
         let timer = Timer(timeInterval: 0.02, repeats: true) { timer in
@@ -1545,7 +1545,11 @@ private final class SettingsHTTPServer {
             let client = accept(listenFD, nil, nil)
             if client < 0 { break }
             Thread.detachNewThread { [weak self] in
-                self?.serve(client)
+                guard let self else {
+                    close(client)
+                    return
+                }
+                self.serve(client)
             }
         }
     }

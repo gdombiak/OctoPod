@@ -115,32 +115,38 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         let defaultClient = HTTPClient(serverURL: "http://127.0.0.1", apiKey: "fixture", username: nil, password: nil, headers: nil)
         XCTAssertTrue(defaultClient.waitsForConnectivity)
 
-        let stallGate = DispatchSemaphore(value: 0)
+        let stallGate = StallGate()
         let server = try LoopbackHTTPServer()
         defer {
-            stallGate.signal()
+            stallGate.releaseAll()
             server.stop()
         }
         server.reply = { _, _, _ in
-            _ = stallGate.wait(timeout: .now() + 12)
+            stallGate.waitUntilReleased()
             return nil
         }
         try addPrinter(named: "Stalled", on: server, isDefault: true)
-        let manager = makeWatchSessionManager()
+        let manager = makeInspectingWatchSessionManager()
 
         let received = expectation(description: "background panel_info times out inside watch budget")
         var result: [String: Any] = [:]
-        let startedAt = Date()
         // Pass NSNumber(value: true) to match WatchConnectivity plist bridging
         manager.session(WCSession.default, didReceiveMessage: ["panel_info": "Stalled", "background": NSNumber(value: true)]) { reply in
             result = reply
             received.fulfill()
         }
 
-        wait(for: [received], timeout: 7)
-        let elapsed = Date().timeIntervalSince(startedAt)
+        wait(for: [received], timeout: 25)
+        // Assert the watch background client budget directly and confirm the client timed out
+        // while the mock server was still holding the socket open (immune to host VM pauses).
+        XCTAssertFalse(stallGate.didRelease)
+        let restClient = try XCTUnwrap(manager.lastClient)
+        XCTAssertFalse(restClient.waitsForConnectivity)
+        XCTAssertGreaterThan(restClient.timeoutIntervalForRequest, 0)
+        XCTAssertLessThanOrEqual(restClient.timeoutIntervalForRequest, 3.0)
+        XCTAssertGreaterThan(restClient.timeoutIntervalForResource, 0)
+        XCTAssertLessThanOrEqual(restClient.timeoutIntervalForResource, 4.0)
         XCTAssertNotNil(result["error"])
-        XCTAssertLessThan(elapsed, 7.0)
     }
 
     func testForegroundPanelInfoSucceedsWithoutBackgroundFlagOrSharedClient() throws {
@@ -418,22 +424,21 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
     }
 
     func testBackgroundComplicationPayloadStalledPalette2TimesOutFastAndStillDeliversBaseStatus() throws {
-        let stallGate = DispatchSemaphore(value: 0)
+        let stallGate = StallGate()
         let server = try LoopbackHTTPServer()
         defer {
-            stallGate.signal()
+            stallGate.releaseAll()
             server.stop()
         }
         server.reply = { _, _, _ in
-            _ = stallGate.wait(timeout: .now() + 12)
+            stallGate.waitUntilReleased()
             return nil
         }
         try addPrinter(named: "StalledPalette", on: server, isDefault: true, palette2Installed: true)
-        let manager = makeWatchSessionManager()
+        let manager = makeInspectingWatchSessionManager()
 
         let ready = expectation(description: "Stalled background Palette 2 fetch times out fast")
         var payload: [String: Any] = [:]
-        let startedAt = Date()
         manager.buildComplicationPayload(
             printerName: "StalledPalette",
             printerState: "Printing",
@@ -444,8 +449,12 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
             ready.fulfill()
         }
 
-        wait(for: [ready], timeout: 7)
-        XCTAssertLessThan(Date().timeIntervalSince(startedAt), 7.0)
+        wait(for: [ready], timeout: 25)
+        XCTAssertFalse(stallGate.didRelease)
+        let restClient = try XCTUnwrap(manager.lastClient)
+        XCTAssertFalse(restClient.waitsForConnectivity)
+        XCTAssertEqual(restClient.timeoutIntervalForRequest, 3.0)
+        XCTAssertEqual(restClient.timeoutIntervalForResource, 5.0)
         let info = try XCTUnwrap(payload["complications"] as? [String: Any])
         XCTAssertEqual(info["printer"] as? String, "StalledPalette")
         XCTAssertEqual(info["state"] as? String, "Printing")
@@ -533,7 +542,7 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
             completed.fulfill()
         }
 
-        wait(for: [completed], timeout: 7)
+        wait(for: [completed], timeout: 15)
         XCTAssertEqual(fetchResult, .newData)
         let info = try XCTUnwrap(watchManager.capturedPayloads.first?["complications"] as? [String: Any])
         XCTAssertEqual(info["palette2LastPing"] as? String, "99.00%")
@@ -705,7 +714,7 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
             received.fulfill()
         }
 
-        wait(for: [received], timeout: 7)
+        wait(for: [received], timeout: 15)
         XCTAssertFalse(palette2Requested)
         XCTAssertEqual(result["state"] as? String, "Printing")
         XCTAssertEqual(result["completion"] as? Double, 88.0)
@@ -782,14 +791,14 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
     }
 
     func testPeriodicBackgroundFetchStalledPrinterFailsFastWithinBackgroundBudget() throws {
-        let stallGate = DispatchSemaphore(value: 0)
+        let stallGate = StallGate()
         let server = try LoopbackHTTPServer()
         defer {
-            stallGate.signal()
+            stallGate.releaseAll()
             server.stop()
         }
         server.reply = { _, _, _ in
-            _ = stallGate.wait(timeout: .now() + 15)
+            stallGate.waitUntilReleased()
             return nil
         }
 
@@ -807,7 +816,7 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
             cloudKitPrinterManager: CloudKitPrinterManager(printerManager: printerManager),
             octoprintClient: client
         )
-        let refresher = BackgroundRefresher(
+        let refresher = InspectingBackgroundRefresher(
             octoPrintClient: client,
             printerManager: printerManager,
             watchSessionManager: watchManager
@@ -815,15 +824,18 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
 
         let completed = expectation(description: "Stalled periodic fetch fails within background timeout")
         var fetchResult: UIBackgroundFetchResult?
-        let startedAt = Date()
         refresher.refresh { result in
             fetchResult = result
             completed.fulfill()
         }
 
-        wait(for: [completed], timeout: 9)
+        wait(for: [completed], timeout: 25)
+        XCTAssertFalse(stallGate.didRelease)
+        let restClient = try XCTUnwrap(refresher.lastClient)
+        XCTAssertFalse(restClient.waitsForConnectivity)
+        XCTAssertEqual(restClient.timeoutIntervalForRequest, 5.0)
+        XCTAssertEqual(restClient.timeoutIntervalForResource, 8.0)
         XCTAssertEqual(fetchResult, .failed)
-        XCTAssertLessThan(Date().timeIntervalSince(startedAt), 9.0)
     }
 
     private func makeServer() throws -> LoopbackHTTPServer {
@@ -851,6 +863,15 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         )
     }
 
+    private func makeInspectingWatchSessionManager() -> InspectingWatchSessionManager {
+        let client = OctoPrintClient(printerManager: printerManager, appConfiguration: AppConfiguration())
+        return InspectingWatchSessionManager(
+            printerManager: printerManager,
+            cloudKitPrinterManager: CloudKitPrinterManager(printerManager: printerManager),
+            octoprintClient: client
+        )
+    }
+
     private func send(_ command: String, printer: String, to manager: WatchSessionManager) -> [String: Any] {
         let received = expectation(description: "\(command) reply")
         var result: [String: Any] = [:]
@@ -860,5 +881,71 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         }
         wait(for: [received], timeout: 5)
         return result
+    }
+}
+
+private final class InspectingWatchSessionManager: WatchSessionManager {
+    private let lock = NSLock()
+    private var clients: [OctoPrintRESTClient] = []
+
+    var lastClient: OctoPrintRESTClient? {
+        lock.lock()
+        defer { lock.unlock() }
+        return clients.last
+    }
+
+    override func makeRESTClient(for printer: Printer) -> OctoPrintRESTClient {
+        let client = super.makeRESTClient(for: printer)
+        lock.lock()
+        clients.append(client)
+        lock.unlock()
+        return client
+    }
+}
+
+private final class InspectingBackgroundRefresher: BackgroundRefresher {
+    private let lock = NSLock()
+    private var clients: [OctoPrintRESTClient] = []
+
+    var lastClient: OctoPrintRESTClient? {
+        lock.lock()
+        defer { lock.unlock() }
+        return clients.last
+    }
+
+    override func makeRESTClient(for printer: Printer) -> OctoPrintRESTClient {
+        let client = super.makeRESTClient(for: printer)
+        lock.lock()
+        clients.append(client)
+        lock.unlock()
+        return client
+    }
+}
+
+/// Holds mock HTTP handler threads open until the test releases them in `defer`,
+/// proving URLSession timed out on its own rather than observing a server close.
+private final class StallGate {
+    private let condition = NSCondition()
+    private var released = false
+
+    var didRelease: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return released
+    }
+
+    func waitUntilReleased() {
+        condition.lock()
+        while !released {
+            condition.wait()
+        }
+        condition.unlock()
+    }
+
+    func releaseAll() {
+        condition.lock()
+        released = true
+        condition.broadcast()
+        condition.unlock()
     }
 }

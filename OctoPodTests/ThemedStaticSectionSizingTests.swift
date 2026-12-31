@@ -14,6 +14,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
 
     override func tearDown() {
         for window in hostedWindows {
+            PrinterManagerTestCase.stopCameras(in: window)
             window.rootViewController?.dismiss(animated: false)
             window.rootViewController = nil
             window.isHidden = true

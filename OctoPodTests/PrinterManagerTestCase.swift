@@ -1,5 +1,6 @@
 import XCTest
 import CoreData
+import UIKit
 @testable import OctoPod
 
 class PrinterManagerTestCase: XCTestCase {
@@ -15,12 +16,28 @@ class PrinterManagerTestCase: XCTestCase {
         override func save() throws { throw TestSaveError.forced }
     }
 
+    private static var cachedManagedObjectModel: NSManagedObjectModel?
+
+    /// Reuse the host app's managed object model so Core Data does not register
+    /// a fresh duplicate `OctoPod.momd` per test case and spam entity collisions.
+    static func sharedManagedObjectModel() throws -> NSManagedObjectModel {
+        if let appModel = (UIApplication.shared.delegate as? AppDelegate)?.persistentContainer.managedObjectModel {
+            return appModel
+        }
+        if let cachedManagedObjectModel {
+            return cachedManagedObjectModel
+        }
+        let modelURL = try XCTUnwrap(Bundle(for: Printer.self).url(forResource: "OctoPod", withExtension: "momd"))
+        let model = try XCTUnwrap(NSManagedObjectModel(contentsOf: modelURL))
+        cachedManagedObjectModel = model
+        return model
+    }
+
     var persistentContainer: NSPersistentContainer!
     var printerManager: PrinterManager!
 
     override func setUpWithError() throws {
-        let modelURL = try XCTUnwrap(Bundle(for: Printer.self).url(forResource: "OctoPod", withExtension: "momd"))
-        let model = try XCTUnwrap(NSManagedObjectModel(contentsOf: modelURL))
+        let model = try Self.sharedManagedObjectModel()
         persistentContainer = NSPersistentContainer(name: "OctoPod", managedObjectModel: model)
         let description = NSPersistentStoreDescription()
         description.type = NSInMemoryStoreType
@@ -37,8 +54,120 @@ class PrinterManagerTestCase: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        dismissLeakedTestWindows()
         persistentContainer = nil
         printerManager = nil
+    }
+
+    /// Hidden test windows do not always deliver `viewWillDisappear`, so camera
+    /// retries can keep hitting leftover printer hostnames after the test ends.
+    /// Stop those streams, then drop the test windows.
+    private func dismissLeakedTestWindows() {
+        drainMainQueue()
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+        for window in windows {
+            dismissTestWindow(window)
+        }
+        (UIApplication.shared.delegate as? AppDelegate)?.octoprintClient.disconnectFromServer()
+    }
+
+    /// Stop cameras while the test window still owns them. Clearing the root
+    /// controller first leaves the MJPEG callbacks alive and retrying.
+    func dismissTestWindow(_ window: UIWindow) {
+        // SceneDelegate owns the host window. AppDelegate.window stays nil.
+        let hostWindows = UIApplication.shared.connectedScenes.compactMap { scene in
+            (scene.delegate as? SceneDelegate)?.window
+        }
+        guard !hostWindows.contains(where: { $0 === window }) else { return }
+        drainMainQueue()
+        Self.stopCameras(in: window)
+        window.rootViewController?.dismiss(animated: false)
+        window.rootViewController = nil
+        window.isHidden = true
+    }
+
+    @nonobjc static func stopCameras(in window: UIWindow) {
+        var stopped: Set<ObjectIdentifier> = []
+        stopCameras(in: window.rootViewController, stopped: &stopped)
+        stopCameras(in: window, stopped: &stopped)
+    }
+
+    @nonobjc static func stopCameras(in root: UIViewController?) {
+        var stopped: Set<ObjectIdentifier> = []
+        stopCameras(in: root, stopped: &stopped)
+    }
+
+    /// Camera pages are installed on the next main-queue turn, and a popped
+    /// dashboard can keep streaming after it leaves the navigation stack.
+    private func drainMainQueue() {
+        let drained = expectation(description: "main queue drained")
+        DispatchQueue.main.async { drained.fulfill() }
+        wait(for: [drained], timeout: 5)
+    }
+
+    private static func stopCameras(in root: UIViewController?, stopped: inout Set<ObjectIdentifier>) {
+        guard let root else { return }
+        if let camera = root as? CameraEmbeddedViewController {
+            stopCamera(camera, stopped: &stopped)
+        }
+        if let dashboard = root as? PrintersDashboardViewController {
+            for camera in dashboard.cameraEmbeddedViewControllers {
+                stopCamera(camera, stopped: &stopped)
+            }
+        }
+        if let cameras = root as? CamerasViewController {
+            stopCamera(cameras.currentEmbeddedCamera(), stopped: &stopped)
+        }
+        if let panel = root as? PanelViewController {
+            stopCamera(panel.camerasViewController?.currentEmbeddedCamera(), stopped: &stopped)
+        }
+        if let fullScreen = root as? PrinterFullScreenCameraViewController {
+            stopCamera(fullScreen.camerasViewController?.currentEmbeddedCamera(), stopped: &stopped)
+        }
+        if let tabs = root as? UITabBarController {
+            for controller in tabs.viewControllers ?? [] {
+                stopCameras(in: controller, stopped: &stopped)
+            }
+        }
+        if let navigation = root as? UINavigationController {
+            for controller in navigation.viewControllers {
+                stopCameras(in: controller, stopped: &stopped)
+            }
+        }
+        stopCameras(in: root.presentedViewController, stopped: &stopped)
+        for child in root.children {
+            stopCameras(in: child, stopped: &stopped)
+        }
+    }
+
+    private static func stopCameras(in view: UIView, stopped: inout Set<ObjectIdentifier>) {
+        var responder: UIResponder? = view
+        while let current = responder {
+            if let camera = current as? CameraEmbeddedViewController {
+                stopCamera(camera, stopped: &stopped)
+                break
+            }
+            if let dashboard = current as? PrintersDashboardViewController {
+                for camera in dashboard.cameraEmbeddedViewControllers {
+                    stopCamera(camera, stopped: &stopped)
+                }
+            }
+            responder = current.next
+        }
+        for subview in view.subviews {
+            stopCameras(in: subview, stopped: &stopped)
+        }
+    }
+
+    private static func stopCamera(_ camera: CameraEmbeddedViewController?, stopped: inout Set<ObjectIdentifier>) {
+        guard let camera else { return }
+        let identifier = ObjectIdentifier(camera)
+        guard stopped.insert(identifier).inserted else { return }
+        camera.maxRetries = 0
+        camera.stopRenderingPrinter()
+        camera.destroy()
     }
 
     func insertPrinter(defaultPrinter: Bool, hostname: String) throws -> NSManagedObjectID {

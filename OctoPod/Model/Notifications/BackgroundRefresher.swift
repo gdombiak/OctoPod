@@ -80,8 +80,7 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
             let octopodPluginInstalled = printer.octopodPluginInstalled
             // Always use a dedicated REST client so background disconnects on the shared iPhone
             // client cannot drop the callback, and bound timeouts for iOS background execution.
-            let restClient = OctoPrintRESTClient()
-            restClient.connectToServer(serverURL: printer.hostname, apiKey: printer.apiKey, username: printer.username, password: printer.password, headers: printer.headers, preemptive: printer.preemptiveAuthentication())
+            let restClient = makeRESTClient(for: printer)
             restClient.timeoutIntervalForRequest = 5
             restClient.timeoutIntervalForResource = 8
             restClient.waitsForConnectivity = false
@@ -133,6 +132,12 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
     }
     
     // MARK: - Private functions
+
+    internal func makeRESTClient(for printer: Printer) -> OctoPrintRESTClient {
+        let client = OctoPrintRESTClient()
+        client.connectToServer(serverURL: printer.hostname, apiKey: printer.apiKey, username: printer.username, password: printer.password, headers: printer.headers, preemptive: printer.preemptiveAuthentication())
+        return client
+    }
     
     /// Push Apple Watch complication update only when printer changed state. If OctoPod plugin for OctoPrint is not installed then also use this time to send a local notification
     /// Complications also get updated when they run a background refresh or when user opened the Apple Watch app and it fetched new data

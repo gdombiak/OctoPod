@@ -572,7 +572,7 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         }
     }
 
-    private func makeRESTClient(for printer: Printer) -> OctoPrintRESTClient {
+    internal func makeRESTClient(for printer: Printer) -> OctoPrintRESTClient {
         let client = OctoPrintRESTClient()
         client.connectToServer(serverURL: printer.hostname, apiKey: printer.apiKey, username: printer.username, password: printer.password, headers: printer.headers, preemptive: printer.preemptiveAuthentication())
         return client
