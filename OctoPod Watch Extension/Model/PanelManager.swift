@@ -21,47 +21,13 @@ class PanelManager: PrinterManagerDelegate {
         let palette2LastPing: String?
         let palette2LastVariation: String?
         let palette2MaxVariation: String?
-        private let jobFilePath: String?
-        private let jobFileOrigin: String?
-        private let printTime: Int?
-        private let reportedCompletion: Double?
-
-        fileprivate init(printerName: String, state: String, info: [String: Any], previous: Self?) {
+        fileprivate init(printerName: String, state: String, info: [String: Any]) {
             self.printerName = printerName
             self.state = state
             completion = info["completion"] as? Double ?? 0
             palette2LastPing = info["palette2LastPing"] as? String
             palette2LastVariation = info["palette2LastVariation"] as? String
             palette2MaxVariation = info["palette2MaxVariation"] as? String
-
-            // Some replies, including phone pushes, omit job metadata. Keep the last observed
-            // values only while the available data is consistent with the same active print.
-            let continuing = previous?.printerName == printerName && previous?.isContinuingPrint(state: state, info: info) == true
-            jobFilePath = info["jobFilePath"] as? String ?? (continuing ? previous?.jobFilePath : nil)
-            jobFileOrigin = info["jobFileOrigin"] as? String ?? (continuing ? previous?.jobFileOrigin : nil)
-            printTime = info["printTime"] as? Int ?? (continuing ? previous?.printTime : nil)
-            reportedCompletion = info["completion"] as? Double ?? (continuing ? previous?.reportedCompletion : nil)
-        }
-
-        fileprivate func isContinuingPrint(state: String?, info: [String: Any]) -> Bool {
-            guard self.state == "Printing" || self.state == "Paused",
-                  state == "Printing" || state == "Paused" else {
-                return false
-            }
-            if let jobFilePath, let path = info["jobFilePath"] as? String, jobFilePath != path {
-                return false
-            }
-            if let jobFileOrigin, let origin = info["jobFileOrigin"] as? String, jobFileOrigin != origin {
-                return false
-            }
-            if let printTime, let elapsed = info["printTime"] as? Int {
-                return elapsed >= printTime
-            }
-            // Older phone replies omit elapsed time, so use a progress reset when available.
-            if let reportedCompletion, let current = info["completion"] as? Double {
-                return current >= reportedCompletion
-            }
-            return true
         }
     }
 
@@ -116,23 +82,17 @@ class PanelManager: PrinterManagerDelegate {
                             done?(false)
                             return
                         }
-                        let effectiveReply = self.mergingPreservedPalette2IfNeeded(
-                            reply: reply,
-                            printerName: currentPrinterName,
-                            state: normalizedState,
-                            preserveMissingPalette2: isBackground || isPartial
-                        )
                         if action == .updatePanel {
                             self.printerName = currentPrinterName
-                            self.panelInfo = effectiveReply
                             self.lastRefresh = Date()
-                            for delegate in self.delegates {
-                                delegate.panelInfoUpdate(printerName: currentPrinterName, panelInfo: effectiveReply)
-                            }
+                            self.publishPanel(reply, printerName: currentPrinterName)
+                        } else if isPartial, self.refreshGate.canUpdatePanel(generation: generation) {
+                            // Drop stale readings while keeping the complete panel cache and its refresh date.
+                            self.clearCachedPanelPings(printerName: currentPrinterName)
                         }
                         if self.refreshGate.didApplyComplications(generation: generation),
                            let state = normalizedState {
-                            self.publishComplication(printerName: currentPrinterName, state: state, info: effectiveReply, remember: true)
+                            self.publishComplication(printerName: currentPrinterName, state: state, info: reply, remember: true)
                         }
                         done?(true)
                     }
@@ -227,7 +187,7 @@ class PanelManager: PrinterManagerDelegate {
     }
 
     private func publishComplication(printerName: String, state: String, info: [String: Any], remember: Bool) {
-        let snapshot = ComplicationSnapshot(printerName: printerName, state: state, info: info, previous: latestComplication)
+        let snapshot = ComplicationSnapshot(printerName: printerName, state: state, info: info)
         if remember {
             latestComplication = snapshot
         }
@@ -243,34 +203,22 @@ class PanelManager: PrinterManagerDelegate {
         }
     }
 
-    private func mergingPreservedPalette2IfNeeded(
-        reply: [String: Any],
-        printerName: String,
-        state: String?,
-        preserveMissingPalette2: Bool
-    ) -> [String: Any] {
-        guard preserveMissingPalette2,
-              reply["error"] == nil,
-              reply["palette2Cleared"] as? Bool != true,
-              reply["palette2LastPing"] == nil,
-              reply["palette2LastVariation"] == nil,
-              reply["palette2MaxVariation"] == nil,
-              let previous = latestComplication,
-              previous.printerName == printerName,
-              previous.isContinuingPrint(state: state, info: reply) else {
-            return reply
+    private func clearCachedPanelPings(printerName: String) {
+        guard var info = panelInfo else { return }
+        let cachedPingKeys = ["palette2LastPing", "palette2LastVariation", "palette2MaxVariation"]
+            .filter { info[$0] != nil }
+        guard !cachedPingKeys.isEmpty else { return }
+        for key in cachedPingKeys {
+            info.removeValue(forKey: key)
         }
-        var merged = reply
-        if let ping = previous.palette2LastPing {
-            merged["palette2LastPing"] = ping
+        publishPanel(info, printerName: printerName)
+    }
+
+    private func publishPanel(_ info: [String: Any], printerName: String) {
+        panelInfo = info
+        for delegate in delegates {
+            delegate.panelInfoUpdate(printerName: printerName, panelInfo: info)
         }
-        if let variation = previous.palette2LastVariation {
-            merged["palette2LastVariation"] = variation
-        }
-        if let maxVariation = previous.palette2MaxVariation {
-            merged["palette2MaxVariation"] = maxVariation
-        }
-        return merged
     }
 
     private func runOnMain(_ work: @escaping () -> Void) {

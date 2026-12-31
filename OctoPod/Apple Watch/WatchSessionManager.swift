@@ -334,9 +334,6 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
                 }
 
                 guard applyRemainingBudget() else {
-                    if !palette2PluginInstalled {
-                        reply["palette2Cleared"] = true
-                    }
                     replyHandler(reply)
                     return
                 }
@@ -385,22 +382,17 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
                     
                     // Gather now Palette 2 pings stats
                     if palette2PluginInstalled && applyRemainingBudget() {
-                        restClient.palette2PingHistory(plugin: Plugins.PALETTE_2) { (lastPing: (number: String, percent: String, variance: String)?, pingStats: (max: String, average: String, min: String)?, error: Error?, response: HTTPURLResponse) in
+                        restClient.palette2PingHistory(plugin: Plugins.PALETTE_2) { lastPing, pingStats, _, _ in
                             if let lastPing = lastPing, let pingStats = pingStats {
                                 reply["palette2LastPing"] = lastPing.percent
                                 reply["palette2LastVariation"] = lastPing.variance
                                 reply["palette2MaxVariation"] = pingStats.max
-                            } else if error == nil && response.statusCode == 200 {
-                                reply["palette2Cleared"] = true
                             }
                             // Send reply back to Apple Watch with results
                             replyHandler(reply)
                         }
                         
                     } else {
-                        if !palette2PluginInstalled {
-                            reply["palette2Cleared"] = true
-                        }
                         // Send reply back to Apple Watch with results
                         replyHandler(reply)
                     }

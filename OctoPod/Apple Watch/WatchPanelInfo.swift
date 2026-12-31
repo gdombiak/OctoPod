@@ -27,10 +27,6 @@ enum WatchPanelInfo {
             info["printTime"] = progress["printTime"] as? Int
             info["printTimeLeft"] = progress["printTimeLeft"] as? Int
         }
-        if let job = result["job"] as? [String: Any], let file = job["file"] as? [String: Any] {
-            info["jobFilePath"] = file["path"] as? String ?? file["name"] as? String
-            info["jobFileOrigin"] = file["origin"] as? String
-        }
         return info
     }
 }

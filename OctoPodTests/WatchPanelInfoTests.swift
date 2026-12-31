@@ -17,7 +17,7 @@ final class WatchPanelInfoTests: XCTestCase {
         XCTAssertFalse(WatchPanelInfo.isPrinterNotFound(["state": "Operational"]))
     }
 
-    func testJobFieldsUseTheFilePathAndProgressFromOctoPrint() throws {
+    func testJobFieldsUseStateAndProgressFromOctoPrint() throws {
         let json = """
         {
             "state": "Printing",
@@ -30,15 +30,13 @@ final class WatchPanelInfoTests: XCTestCase {
 
         XCTAssertEqual(fields as NSDictionary, [
             "state": "Printing",
-            "jobFilePath": "models/part.gcode",
-            "jobFileOrigin": "local",
             "completion": 42.5,
             "printTime": 600,
             "printTimeLeft": 90
         ] as NSDictionary)
     }
 
-    func testJobFieldsUseLegacyFileNameAndOmitMissingOrNullFields() throws {
+    func testJobFieldsOmitMissingOrNullFields() throws {
         let json = """
         {
             "state": "Paused",
@@ -51,8 +49,6 @@ final class WatchPanelInfoTests: XCTestCase {
 
         XCTAssertEqual(fields as NSDictionary, [
             "state": "Paused",
-            "jobFilePath": "part.gcode",
-            "jobFileOrigin": "sdcard",
             "printTimeLeft": 0
         ] as NSDictionary)
         XCTAssertTrue(WatchPanelInfo.jobFields(fromOctoPrint: [:]).isEmpty)

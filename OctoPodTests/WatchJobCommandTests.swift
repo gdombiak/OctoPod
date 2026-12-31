@@ -184,6 +184,37 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         XCTAssertEqual(result["bedTemp"] as? Double, 25.0)
     }
 
+    func testBackgroundPanelInfoIncludesPalette2WithoutSharedConnection() throws {
+        let server = try LoopbackHTTPServer()
+        defer { server.stop() }
+        server.reply = { _, target, _ in
+            switch target {
+            case "/api/job":
+                return LoopbackHTTPResponse(status: 200, body: #"{"state":"Printing","progress":{"completion":55}}"#)
+            case "/api/printer":
+                return LoopbackHTTPResponse(status: 200, body: #"{"state":{"flags":{"printing":true}}}"#)
+            case "/api/plugin/palette2":
+                return LoopbackHTTPResponse(status: 200, body: #"{"data":[{"number":1,"percent":99.5},{"number":2,"percent":99.8}]}"#)
+            default:
+                return LoopbackHTTPResponse(status: 404, body: "")
+            }
+        }
+        try addPrinter(named: "Desk", on: server, isDefault: true, palette2Installed: true)
+        let manager = makeWatchSessionManager()
+        XCTAssertFalse(manager.octoprintClient.octoPrintRESTClient.isConfigured())
+
+        let received = expectation(description: "Background panel reply includes current Palette 2 stats")
+        manager.session(WCSession.default, didReceiveMessage: ["panel_info": "Desk", "background": true]) { reply in
+            XCTAssertEqual(reply["printer"] as? String, "printing")
+            XCTAssertEqual(reply["palette2LastPing"] as? String, "99.80%")
+            XCTAssertEqual(reply["palette2LastVariation"] as? String, "0.30%")
+            XCTAssertEqual(reply["palette2MaxVariation"] as? String, "0.30%")
+            received.fulfill()
+        }
+        wait(for: [received], timeout: 3)
+        XCTAssertEqual(server.requests.map(\.target), ["/api/job", "/api/printer", "/api/plugin/palette2"])
+    }
+
     func testPanelInfoPrefersDefaultPrinterWhenNamesCollide() throws {
         let nonDefaultServer = try LoopbackHTTPServer()
         let defaultServer = try LoopbackHTTPServer()
@@ -718,8 +749,6 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         XCTAssertFalse(palette2Requested)
         XCTAssertEqual(result["state"] as? String, "Printing")
         XCTAssertEqual(result["completion"] as? Double, 88.0)
-        XCTAssertEqual(result["jobFilePath"] as? String, "models/part.gcode")
-        XCTAssertEqual(result["jobFileOrigin"] as? String, "local")
         XCTAssertEqual(result["printTime"] as? Int, 600)
         XCTAssertEqual(result["printTimeLeft"] as? Int, 90)
         XCTAssertEqual(result["printer"] as? String, "printing")

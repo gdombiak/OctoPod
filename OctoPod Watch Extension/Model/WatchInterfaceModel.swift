@@ -469,6 +469,11 @@ struct WatchPanelRefreshGate {
         generation == latestAppliedComplicationGeneration
     }
 
+    /// Returns whether a reply is recent enough to modify the panel cache.
+    func canUpdatePanel(generation: UInt64) -> Bool {
+        generation >= latestAppliedPanelGeneration
+    }
+
     mutating func action(
         generation: UInt64,
         isBackground: Bool,
@@ -480,7 +485,7 @@ struct WatchPanelRefreshGate {
         guard isActive else {
             return .ignore
         }
-        let canUpdatePanel = generation >= latestAppliedPanelGeneration
+        let canUpdatePanel = self.canUpdatePanel(generation: generation)
         let canUpdateComplication = !isError && hasComplicationState && generation >= latestAppliedComplicationGeneration
         if isBackground {
             guard !isError else {
