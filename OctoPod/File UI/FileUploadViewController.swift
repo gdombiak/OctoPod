@@ -2,6 +2,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 protocol FileUploadHosting: AnyObject {
+    func uploadBelongsToSelectedPrinter(_ controller: FileUploadViewController) -> Bool
     func handleFinishedFileUpload(_ controller: FileUploadViewController)
     func showFileUploadFailure(_ controller: FileUploadViewController, message: String)
 }
@@ -131,6 +132,15 @@ final class FileUploadViewController: PanelGuidanceViewController {
     
     func uploadFile(at url: URL, to location: CloudFilesManager.Location) {
         guard !isUploading else { return }
+        guard let printerID = uploadPrinterIdentity?.printerID,
+              (uploadHost ?? fallbackUploadHost)?.uploadBelongsToSelectedPrinter(self) == true else {
+            finishUploadPresentation {}
+            return
+        }
+        if location == .OctoPrint, currentFolder != nil, currentFolder?.path == nil {
+            finishFailedUpload(message: NSLocalizedString("Location no longer valid. Refresh files", comment: ""))
+            return
+        }
         let isSecured = url.startAccessingSecurityScopedResource() == true
         let fileData = try? Data(contentsOf: url)
         if isSecured {
@@ -169,11 +179,11 @@ final class FileUploadViewController: PanelGuidanceViewController {
 
         switch location {
         case .OctoPrint:
-            octoprintClient.uploadFileToOctoPrint(folder: currentFolder, filename: url.lastPathComponent,
-                                                 fileContent: fileData, callback: callback)
+            octoprintClient.uploadFileToOctoPrint(path: currentFolder?.path, filename: url.lastPathComponent,
+                                                 fileContent: fileData, toPrinter: printerID, callback: callback)
         case .SDCard:
             octoprintClient.uploadFileToSDCard(filename: url.lastPathComponent,
-                                               fileContent: fileData, callback: callback)
+                                               fileContent: fileData, toPrinter: printerID, callback: callback)
         }
     }
 

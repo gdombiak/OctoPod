@@ -648,7 +648,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
         var filesRequested = false
         var filesJSON: NSDictionary?
 
-        override func uploadFileToOctoPrint(folder: PrintFile?, filename: String, fileContent: Data,
+        override func uploadFileToOctoPrint(path: String?, filename: String, fileContent: Data, toPrinter printerID: NSManagedObjectID,
                                            callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
             completion = callback
             if let immediateFailure {
@@ -656,7 +656,7 @@ final class ThemedStaticSectionSizingTests: XCTestCase {
             }
         }
 
-        override func uploadFileToSDCard(filename: String, fileContent: Data,
+        override func uploadFileToSDCard(filename: String, fileContent: Data, toPrinter printerID: NSManagedObjectID,
                                         callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
             completion = callback
             if let immediateFailure {

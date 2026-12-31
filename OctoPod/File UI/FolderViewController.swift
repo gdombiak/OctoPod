@@ -67,7 +67,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         // Update window title to folder we are browsing
         navigationItem.title = folder.display
         
-        files = folder.children!
+        files = folder.children ?? []
         
         // Refresh searched files
         self.updatedSearchedFiles(self.searchBar.text ?? "")
@@ -215,7 +215,7 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         filesTreeVC?.presentUploadAlert(for: controller, preferredPresenter: self, title: NSLocalizedString("Upload failed", comment: ""), message: message, done: nil)
     }
 
-    private func uploadBelongsToSelectedPrinter(_ controller: FileUploadViewController) -> Bool {
+    func uploadBelongsToSelectedPrinter(_ controller: FileUploadViewController) -> Bool {
         folderBelongsToSelectedPrinter
             && filesTreeVC?.isCurrentPrinterIdentity(controller.uploadPrinterIdentity) == true
     }
@@ -232,8 +232,9 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
             }
         } else if segue.identifier == "gotoFolder" {
             if let controller = segue.destination as? FolderViewController, let filesTreeVC,
-               folderBelongsToSelectedPrinter {
-                controller.configure(folder: files[(tableView.indexPathForSelectedRow?.row)!], in: filesTreeVC, printerIdentity: folderPrinterIdentity)
+               folderBelongsToSelectedPrinter, let row = tableView.indexPathForSelectedRow?.row,
+               files.indices.contains(row), files[row].isFolder() {
+                controller.configure(folder: files[row], in: filesTreeVC, printerIdentity: folderPrinterIdentity)
             }
         } else if segue.identifier == "gotoUploadLocation" {
             if let controller = segue.destination as? FileUploadViewController {
@@ -355,17 +356,18 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         guard folderBelongsToSelectedPrinter, let filesTreeVC, let editedFolder = folder,
               let index = files.firstIndex(where: { target.matches($0) && $0.canBeDeleted() }) else { return false }
         let file = files[index]
-        let started = filesTreeVC.requestDeletion(of: target) { [weak self] message in
-            self?.showAlert(NSLocalizedString("Warning", comment: ""), message: message, done: { [weak self] in
-                // A refresh may already have replaced the folder and its contents.
-                guard let self, self.filesTreeVC?.isCurrentFileTarget(target) == true, self.folder === editedFolder,
-                      var children = editedFolder.children, !children.contains(where: target.matches) else { return }
+        let started = filesTreeVC.requestDeletion(of: target) { [weak self, weak filesTreeVC] message in
+            // Undo the optimistic change even if the folder has left the navigation stack.
+            if var children = editedFolder.children, !children.contains(where: target.matches) {
                 children.insert(file, at: min(index, children.count))
                 editedFolder.children = children
-                self.files = children
-                self.updatedSearchedFiles(self.searchBar.text ?? "")
-                self.tableView.reloadData()
-            })
+                if let self, self.folder === editedFolder {
+                    self.files = children
+                    self.updatedSearchedFiles(self.searchBar.text ?? "")
+                    self.tableView.reloadData()
+                }
+            }
+            filesTreeVC?.showFilesWarning(message)
         }
         guard started else { return false }
         files.remove(at: index)
@@ -386,11 +388,13 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
             switch result {
             case .updated(let updated):
                 self.folder = updated
-                self.files = updated.children!
+                self.files = updated.children ?? []
                 self.updatedSearchedFiles(self.searchBar.text ?? "")
                 self.tableView.reloadData()
             case .missing:
                 self.returnToRootFolderIfNeeded()
+            case .failed(let message):
+                self.filesTreeVC.showFilesWarning(message, from: self)
             case .cancelled:
                 break
             }

@@ -572,26 +572,31 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
     
     /// Uploads file to the specified location in OctoPrint's local file system
     /// If no folder is specified then file will be uploaded to root folder in OctoPrint
-    func uploadFileToOctoPrint(folder: PrintFile? = nil, filename: String, fileContent: Data , callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        let path: String? = folder == nil ? nil : folder!.path!
-        octoPrintRESTClient.uploadFileToOctoPrint(path: path, filename: filename, fileContent: fileContent, callback: callback)
+    func uploadFileToOctoPrint(path: String?, filename: String, fileContent: Data, toPrinter printerID: NSManagedObjectID,
+                              callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        octoPrintRESTClient.uploadFileToOctoPrint(path: path, filename: filename, fileContent: fileContent,
+                                                 client: httpClient(forPrinter: printerID), callback: callback)
     }
     
     /// Uploads file to the SD Card (OctoPrint will first upload to OctoPrint and then copy to SD Card so we will end up with a copy in OctoPrint as well)
-    func uploadFileToSDCard(filename: String, fileContent: Data , callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        octoPrintRESTClient.uploadFileToSDCard(filename: filename, fileContent: fileContent, callback: callback)
+    func uploadFileToSDCard(filename: String, fileContent: Data, toPrinter printerID: NSManagedObjectID,
+                           callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        octoPrintRESTClient.uploadFileToSDCard(filename: filename, fileContent: fileContent,
+                                              client: httpClient(forPrinter: printerID), callback: callback)
     }
 
     // MARK: - SD Card operations
 
     /// Initialize the SD Card. Files will be read from the SD card during this operation
-    func initSD(callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        octoPrintRESTClient.initSD(callback: callback)
+    func initSD(onPrinter printerID: NSManagedObjectID, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        guard let client = httpClient(forPrinter: printerID) else { return }
+        OctoPrintRESTClient.initSD(client: client, callback: callback)
     }
 
     /// Read files from the SD card during this operation. You will need to call #files() when this operation was run successfully
-    func refreshSD(callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        octoPrintRESTClient.refreshSD(callback: callback)
+    func refreshSD(onPrinter printerID: NSManagedObjectID, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        guard let client = httpClient(forPrinter: printerID) else { return }
+        OctoPrintRESTClient.refreshSD(client: client, callback: callback)
     }
     
     /// Release the SD card from the printer. The reverse operation to initSD()

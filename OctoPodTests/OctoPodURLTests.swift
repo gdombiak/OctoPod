@@ -236,8 +236,8 @@ final class OctoPodURLTests: XCTestCase {
             }
         }
 
-        client.uploadFileToOctoPrint(path: "Folder", filename: "test.gcode", fileContent: Data(), callback: callback)
-        client.uploadFileToSDCard(filename: "test.gcode", fileContent: Data(), callback: callback)
+        client.uploadFileToOctoPrint(path: "Folder", filename: "test.gcode", fileContent: Data(), client: nil, callback: callback)
+        client.uploadFileToSDCard(filename: "test.gcode", fileContent: Data(), client: nil, callback: callback)
         XCTAssertEqual(responses, ["/api/files/local", "/api/files/sdcard"])
     }
 

@@ -483,19 +483,22 @@ class OctoPrintRESTClient {
     
     /// Uploads file to the specified location in OctoPrint's local file system
     /// If no folder is specified then file will be uploaded to root folder in OctoPrint
-    func uploadFileToOctoPrint(path: String?, filename: String, fileContent: Data , callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+    func uploadFileToOctoPrint(path: String?, filename: String, fileContent: Data, client: HTTPClient?,
+                              callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
         uploadFile(to: "/api/files/local", parameters: path.map { ["path": $0] }, filename: filename,
-                   fileContent: fileContent, callback: callback)
+                   fileContent: fileContent, client: client, callback: callback)
     }
     
     /// Uploads file to the SD Card (OctoPrint will first upload to OctoPrint and then copy to SD Card so we will end up with a copy in OctoPrint as well)
-    func uploadFileToSDCard(filename: String, fileContent: Data , callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        uploadFile(to: "/api/files/sdcard", parameters: nil, filename: filename, fileContent: fileContent, callback: callback)
+    func uploadFileToSDCard(filename: String, fileContent: Data, client: HTTPClient?,
+                           callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        uploadFile(to: "/api/files/sdcard", parameters: nil, filename: filename, fileContent: fileContent,
+                   client: client, callback: callback)
     }
 
-    private func uploadFile(to service: String, parameters: [String: String]?, filename: String, fileContent: Data,
+    private func uploadFile(to service: String, parameters: [String: String]?, filename: String, fileContent: Data, client: HTTPClient?,
                             callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        guard let client = httpClient else {
+        guard let client else {
             let (error, response) = unavailableClientFailure(for: service)
             callback(false, error, response)
             return
@@ -506,21 +509,13 @@ class OctoPrintRESTClient {
     // MARK: - SD Card operations
     
     /// Initialize the SD Card. Files will be read from the SD card during this operation
-    func initSD(callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            let json : NSMutableDictionary = NSMutableDictionary()
-            json["command"] = "init"
-            sdPost(httpClient: client, json: json, callback: callback)
-        }
+    static func initSD(client: HTTPClient, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        sdPost(httpClient: client, json: ["command": "init"], callback: callback)
     }
     
     /// Read files from the SD card during this operation. You will need to call #files() when this operation was run successfully
-    func refreshSD(callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
-        if let client = httpClient {
-            let json : NSMutableDictionary = NSMutableDictionary()
-            json["command"] = "refresh"
-            sdPost(httpClient: client, json: json, callback: callback)
-        }
+    static func refreshSD(client: HTTPClient, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+        sdPost(httpClient: client, json: ["command": "refresh"], callback: callback)
     }
     
     /// Release the SD card from the printer. The reverse operation to initSD()
@@ -528,7 +523,7 @@ class OctoPrintRESTClient {
         if let client = httpClient {
             let json : NSMutableDictionary = NSMutableDictionary()
             json["command"] = "release"
-            sdPost(httpClient: client, json: json, callback: callback)
+            Self.sdPost(httpClient: client, json: json, callback: callback)
         }
     }
 
@@ -1476,7 +1471,7 @@ class OctoPrintRESTClient {
         }
     }
     
-    fileprivate func sdPost(httpClient: HTTPClient, json: NSDictionary, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
+    private static func sdPost(httpClient: HTTPClient, json: NSDictionary, callback: @escaping (Bool, Error?, HTTPURLResponse) -> Void) {
         httpClient.post("/api/printer/sd", json: json, expected: 204) { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
             callback(response.statusCode == 204, error, response)
         }
