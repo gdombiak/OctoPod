@@ -274,6 +274,7 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         selection.changeToDefaultPrinter(printer: nextPrinter, updateWatch: false, connect: false)
         folder.beginAppearanceTransition(true, animated: false)
         XCTAssertEqual(folder.navigationItem.rightBarButtonItem?.isEnabled, false)
+        XCTAssertEqual(folder.tableView.numberOfRows(inSection: 0), 0)
         folder.beginAppearanceTransition(false, animated: false)
         folder.endAppearanceTransition()
 
@@ -289,6 +290,8 @@ final class FilesPrinterSwitchTests: PrinterManagerTestCase {
         XCTAssertTrue(filesNavigation.topViewController === folder)
         XCTAssertEqual(folder.navigationItem.rightBarButtonItem?.isEnabled, true)
         XCTAssertEqual(folder.files.first?.path, "parts/first.gcode")
+        folder.tableView.layoutIfNeeded()
+        XCTAssertEqual(folder.tableView.numberOfRows(inSection: 0), 1, "The restored folder must display its file again")
     }
 
     func testRapidRoundTripPrinterSwitchDiscardsOlderSamePrinterResponse() throws {

@@ -62,7 +62,6 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
             navigationItem.rightBarButtonItem?.isEnabled = false
             return
         }
-        returnToRootOnAppearance = false
         navigationItem.rightBarButtonItem?.isEnabled = true
         // Update window title to folder we are browsing
         navigationItem.title = folder.display
@@ -71,6 +70,11 @@ class FolderViewController: ThemedDynamicUITableViewController, UIPopoverPresent
         
         // Refresh searched files
         self.updatedSearchedFiles(self.searchBar.text ?? "")
+
+        if returnToRootOnAppearance {
+            returnToRootOnAppearance = false
+            tableView.reloadData()
+        }
 
         // Clear selected row when going back to this VC
         if let selectionIndexPath = self.tableView.indexPathForSelectedRow {
