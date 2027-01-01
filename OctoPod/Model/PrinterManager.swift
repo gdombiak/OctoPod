@@ -394,7 +394,7 @@ class PrinterManager {
                     }
                 case .incomplete:
                     // Preserve one existing row for a present-but-incomplete profile so
-                    // missing fields (e.g., streamRatio) or unreadable entries do not drop a saved camera.
+                    // missing/empty URLs or unreadable entries do not drop a saved camera.
                     if let existingCamera = matchingCameras.first {
                         keptCameraIDs.insert(existingCamera.objectID)
                         reconciledCameras.append((index: index, camera: existingCamera))

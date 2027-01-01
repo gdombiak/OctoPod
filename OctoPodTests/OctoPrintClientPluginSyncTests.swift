@@ -643,20 +643,21 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
             XCTAssertTrue(seedMultiCamera(in: seedContext, printerID: printerID, index: 3, name: "Cam 3", cameraURL: "/cam3", cameraOrientation: Int16(UIImage.Orientation.up.rawValue), streamRatio: "16:9"))
         }
 
-        // Profile 2 omits streamRatio (incomplete); profile 4 also omits streamRatio with no saved row.
+        // Profile 2 omits URL (incomplete); profile 4 has a null URL with no saved row.
         let incompleteProfile2: NSDictionary = [
-            "URL": "/cam2-new",
             "flipH": false,
             "flipV": false,
             "rotate90": false,
-            "name": "Cam 2 New"
+            "name": "Cam 2 New",
+            "streamRatio": "16:9"
         ]
         let incompleteProfile4: NSDictionary = [
-            "URL": "/cam4-incomplete",
+            "URL": NSNull(),
             "flipH": false,
             "flipV": false,
             "rotate90": false,
-            "name": "Cam 4 Incomplete"
+            "name": "Cam 4 Incomplete",
+            "streamRatio": "16:9"
         ]
         let plugins = multiCamPlugins(profiles: [
             multiCamProfile(name: "Cam 1 Updated", url: "/cam1"),
@@ -709,6 +710,101 @@ final class OctoPrintClientPluginSyncTests: PrinterManagerTestCase {
         XCTAssertEqual(try freshInt16s(entityName: "MultiCamera", key: "index_id"), [1])
         XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), ["Updated 1"])
         XCTAssertEqual(try freshInt16s(entityName: "MultiCamera", key: "cameraOrientation"), [Int16(UIImage.Orientation.down.rawValue)])
+    }
+
+    func testMultiCamFirstProfileWithNullDefaultFieldsIsNotDropped() throws {
+        // Reproduces #818: on OctoPrint 1.9+ (new webcam stack), MultiCam seeds profile 0
+        // from legacy webcam.* keys that return null in /api/settings, while added profiles
+        // have explicit booleans and streamRatio (possibly "").
+        let printerID = try insertPrinter(defaultPrinter: true, hostname: "http://octopi-os.local")
+        let firstProfile: NSDictionary = [
+            "name": "Cam_focus_A",
+            "URL": "http://octopi-os.local/webcam/api/stream.mjpeg?src=a",
+            "flipH": NSNull(),
+            "flipV": NSNull(),
+            "rotate90": NSNull(),
+            "streamRatio": NSNull()
+        ]
+        let secondProfile: NSDictionary = [
+            "name": "Cam_focus_B",
+            "URL": "http://octopi-os.local/webcam/api/stream.mjpeg?src=b",
+            "flipH": false,
+            "flipV": false,
+            "rotate90": false,
+            "streamRatio": "16:9"
+        ]
+        let thirdProfile: NSDictionary = [
+            "name": "Camera_c270",
+            "URL": "http://octopi-os.local/webcam/api/stream.mjpeg?src=c",
+            "flipH": false,
+            "flipV": false,
+            "rotate90": false,
+            "streamRatio": ""
+        ]
+
+        let plugins = multiCamPlugins(profiles: [firstProfile, secondProfile, thirdProfile])
+        client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: plugins)
+
+        XCTAssertEqual(try freshInt16s(entityName: "MultiCamera", key: "index_id"), [1, 2, 3])
+        XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), ["Cam_focus_A", "Cam_focus_B", "Camera_c270"])
+        XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "cameraURL"), [
+            "http://octopi-os.local/webcam/api/stream.mjpeg?src=a",
+            "http://octopi-os.local/webcam/api/stream.mjpeg?src=b",
+            "http://octopi-os.local/webcam/api/stream.mjpeg?src=c"
+        ])
+        XCTAssertEqual(try freshInt16s(entityName: "MultiCamera", key: "cameraOrientation"), [
+            Int16(UIImage.Orientation.up.rawValue),
+            Int16(UIImage.Orientation.up.rawValue),
+            Int16(UIImage.Orientation.up.rawValue)
+        ])
+        XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "streamRatio"), ["4:3", "16:9", "4:3"])
+        XCTAssertEqual(settingsDelegate.cameraURLs, [[
+            "http://octopi-os.local/webcam/api/stream.mjpeg?src=a",
+            "http://octopi-os.local/webcam/api/stream.mjpeg?src=b",
+            "http://octopi-os.local/webcam/api/stream.mjpeg?src=c"
+        ]])
+
+        // Re-syncing the identical payload should be a no-op.
+        client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: plugins)
+        XCTAssertEqual(settingsDelegate.cameraURLs.count, 1)
+    }
+
+    func testMultiCamOmittedOptionalFieldsAndBlankURLHandling() throws {
+        let printerID = try insertPrinter(defaultPrinter: true, hostname: "http://octopi-optional.local")
+        let blankProfile: NSDictionary = [
+            "name": "",
+            "URL": "   ",
+            "flipH": false,
+            "flipV": false,
+            "rotate90": false,
+            "streamRatio": ""
+        ]
+        let minimalProfile: NSDictionary = [
+            "URL": " /webcam1/?action=stream "
+        ]
+        let partialOrientationProfile: NSDictionary = [
+            "name": "Flipped Cam",
+            "URL": "/webcam2/?action=stream",
+            "flipH": true,
+            "flipV": NSNull(),
+            "rotate90": NSNull(),
+            "streamRatio": "16:9"
+        ]
+
+        let plugins = multiCamPlugins(profiles: [blankProfile, minimalProfile, partialOrientationProfile])
+        client.updatePrinterFromMultiCamPlugin(printerID: printerID, plugins: plugins)
+
+        XCTAssertEqual(try freshInt16s(entityName: "MultiCamera", key: "index_id"), [2, 3])
+        XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "name"), ["Default", "Flipped Cam"])
+        XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "cameraURL"), [
+            "/webcam1/?action=stream",
+            "/webcam2/?action=stream"
+        ])
+        XCTAssertEqual(try freshInt16s(entityName: "MultiCamera", key: "cameraOrientation"), [
+            Int16(UIImage.Orientation.up.rawValue),
+            Int16(UIImage.Orientation.upMirrored.rawValue)
+        ])
+        XCTAssertEqual(try freshStrings(entityName: "MultiCamera", key: "streamRatio"), ["4:3", "16:9"])
     }
 
     private func multiCamPlugins(profiles: [NSDictionary]) -> NSDictionary {

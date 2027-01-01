@@ -1233,13 +1233,19 @@ class OctoPrintClient: WebSocketClientDelegate, AppConfigurationDelegate {
         var slots: [MultiCameraProfileSlot] = []
         for entry in profiles {
             if let profile = entry as? NSDictionary,
-               let url = profile["URL"] as? String,
-               let flipH = profile["flipH"] as? Bool,
-               let flipV = profile["flipV"] as? Bool,
-               let rotate90 = profile["rotate90"] as? Bool,
-               let name = profile["name"] as? String,
-               let streamRatio = profile["streamRatio"] as? String {
+               let url = profile["URL"] as? String {
                 let newURL = url.trimmingCharacters(in: .whitespaces)
+                guard !newURL.isEmpty else {
+                    slots.append(.incomplete)
+                    continue
+                }
+                let flipH = profile["flipH"] as? Bool ?? false
+                let flipV = profile["flipV"] as? Bool ?? false
+                let rotate90 = profile["rotate90"] as? Bool ?? false
+                let rawName = profile["name"] as? String
+                let name = (rawName?.trimmingCharacters(in: .whitespaces).isEmpty == false) ? rawName! : "Default"
+                let rawStreamRatio = (profile["streamRatio"] as? String)?.trimmingCharacters(in: .whitespaces)
+                let streamRatio = (rawStreamRatio?.isEmpty == false) ? rawStreamRatio! : "4:3"
                 let newOrientation = Int16(calculateImageOrientation(flipH: flipH, flipV: flipV, rotate90: rotate90).rawValue)
                 slots.append(.complete(MultiCameraProfile(name: name, cameraURL: newURL, cameraOrientation: newOrientation, streamRatio: streamRatio)))
             } else {
