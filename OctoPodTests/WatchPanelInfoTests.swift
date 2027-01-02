@@ -53,4 +53,58 @@ final class WatchPanelInfoTests: XCTestCase {
         ] as NSDictionary)
         XCTAssertTrue(WatchPanelInfo.jobFields(fromOctoPrint: [:]).isEmpty)
     }
+
+    func testJobFieldsOverrideCompletionWhenPrintTimeGeniusIsInstalled() throws {
+        let json = """
+        {
+            "state": "Printing",
+            "progress": {"completion": 17.0, "printTime": 210, "printTimeLeft": 790, "printTimeLeftOrigin": "mixed-analysis"}
+        }
+        """
+        let result = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let fields = WatchPanelInfo.jobFields(fromOctoPrint: result, printTimeGeniusInstalled: true)
+
+        XCTAssertEqual(fields["completion"] as? Double ?? -1, 21.0, accuracy: 0.0001)
+        XCTAssertEqual(fields["printTime"] as? Int, 210)
+        XCTAssertEqual(fields["printTimeLeft"] as? Int, 790)
+    }
+
+    func testJobFieldsOverrideCompletionWhenPrintTimeLeftOriginIsGenius() throws {
+        let json = """
+        {
+            "state": "Printing",
+            "progress": {"completion": 17.0, "printTime": 210, "printTimeLeft": 790, "printTimeLeftOrigin": "genius"}
+        }
+        """
+        let result = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let fields = WatchPanelInfo.jobFields(fromOctoPrint: result, printTimeGeniusInstalled: false)
+
+        XCTAssertEqual(fields["completion"] as? Double ?? -1, 21.0, accuracy: 0.0001)
+    }
+
+    func testJobFieldsKeepRawCompletionWhenPrintTimeGeniusCannotComputeProgress() throws {
+        let finishedJSON = """
+        {
+            "state": "Operational",
+            "progress": {"completion": 100.0, "printTime": 1000, "printTimeLeft": 0, "printTimeLeftOrigin": "genius"}
+        }
+        """
+        let finished = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(finishedJSON.utf8)) as? [String: Any])
+        XCTAssertEqual(
+            WatchPanelInfo.jobFields(fromOctoPrint: finished, printTimeGeniusInstalled: true)["completion"] as? Double,
+            100.0
+        )
+
+        let stabilizingJSON = """
+        {
+            "state": "Printing",
+            "progress": {"completion": 3.5, "printTime": 45, "printTimeLeft": null, "printTimeLeftOrigin": "genius"}
+        }
+        """
+        let stabilizing = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(stabilizingJSON.utf8)) as? [String: Any])
+        XCTAssertEqual(
+            WatchPanelInfo.jobFields(fromOctoPrint: stabilizing, printTimeGeniusInstalled: true)["completion"] as? Double,
+            3.5
+        )
+    }
 }

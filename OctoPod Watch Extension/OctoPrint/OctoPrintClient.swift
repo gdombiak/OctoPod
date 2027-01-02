@@ -34,24 +34,28 @@ class OctoPrintClient {
     /// like printer state and Palette 2 ping statistics. Making many HTTP requests seems to be very slow so we only fetch job
     /// information in this case
     func currentJobInfo(isBackground: Bool = false, shouldContinue: @escaping () -> Bool = { true }, callback: @escaping ([String : Any]) -> Void) {
-        let restCallback = { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
-            guard shouldContinue() else {
-                return
-            }
-            if let error = error {
-                callback(["error": error.localizedDescription])
-            } else if let result = result as? Dictionary<String, Any> {
-                // Temperature and paused/printing/operation state info is not being fetched
-                // It takes a second or more to make each request and the UI would be too slow
-                // If app is not available and iOS app is using Wifi or LTE then buttons to pause,
-                // resume or cancel and temp information is not avaiable. Might reconsider
-                // this stratgy
-                callback(WatchPanelInfo.jobFields(fromOctoPrint: result))
-            } else {
-                callback(["error": "Unexpected job response data"])
-            }
-        }
         if let printer = PrinterManager.instance.defaultPrinter() {
+            let printTimeGeniusInstalled = PrinterManager.instance.printTimeGeniusInstalled(printer: printer)
+            let restCallback = { (result: NSObject?, error: Error?, response: HTTPURLResponse) in
+                guard shouldContinue() else {
+                    return
+                }
+                if let error = error {
+                    callback(["error": error.localizedDescription])
+                } else if let result = result as? Dictionary<String, Any> {
+                    // Temperature and paused/printing/operation state info is not being fetched
+                    // It takes a second or more to make each request and the UI would be too slow
+                    // If app is not available and iOS app is using Wifi or LTE then buttons to pause,
+                    // resume or cancel and temp information is not avaiable. Might reconsider
+                    // this stratgy
+                    callback(WatchPanelInfo.jobFields(
+                        fromOctoPrint: result,
+                        printTimeGeniusInstalled: printTimeGeniusInstalled
+                    ))
+                } else {
+                    callback(["error": "Unexpected job response data"])
+                }
+            }
             let runDirectHTTPFallback = {
                 guard shouldContinue() else {
                     return

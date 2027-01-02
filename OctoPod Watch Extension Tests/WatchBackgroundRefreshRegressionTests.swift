@@ -390,6 +390,48 @@ final class WatchBackgroundRefreshRegressionTests: XCTestCase {
         XCTAssertEqual(PanelManager.instance.panelInfo?["completion"] as? Double, 10)
     }
 
+    func testDirectHTTPFallbackUsesPrintTimeGeniusFlagAndUpdatesWhenFlagChanges() throws {
+        let server = try WatchLoopbackHTTPServer()
+        servers.append(server)
+        server.reply = { _, target, _ in
+            guard target == "/api/job" else { return WatchLoopbackHTTPResponse(status: 404, body: "") }
+            return WatchLoopbackHTTPResponse(
+                status: 200,
+                body: #"{"state":"Printing","progress":{"completion":17.0,"printTime":210,"printTimeLeft":790}}"#
+            )
+        }
+
+        // First install without printTimeGeniusInstalled (raw OctoPrint completion is preserved).
+        installPrinters([printer(named: "Watch PTG", server: server)])
+        XCTAssertEqual(PanelManager.instance.panelInfo?["completion"] as? Double ?? -1, 17.0, accuracy: 0.0001)
+
+        // Updating the same printer with printTimeGeniusInstalled = true must not be ignored by samePrinters().
+        var updatedPrinter = printer(named: "Watch PTG", server: server)
+        updatedPrinter["printTimeGeniusInstalled"] = true
+        PrinterManager.instance.updatePrinters(printers: [updatedPrinter])
+        waitUntil(timeout: 8) {
+            guard let completion = PanelManager.instance.panelInfo?["completion"] as? Double else { return false }
+            return abs(completion - 21.0) < 0.0001
+        }
+        XCTAssertEqual(PanelManager.instance.latestCompletion ?? -1, 21.0, accuracy: 0.0001)
+    }
+
+    func testDirectHTTPFallbackUsesGeniusOriginBeforeFlagSync() throws {
+        let server = try WatchLoopbackHTTPServer()
+        servers.append(server)
+        server.reply = { _, target, _ in
+            guard target == "/api/job" else { return WatchLoopbackHTTPResponse(status: 404, body: "") }
+            return WatchLoopbackHTTPResponse(
+                status: 200,
+                body: #"{"state":"Printing","progress":{"completion":17.0,"printTime":210,"printTimeLeft":790,"printTimeLeftOrigin":"genius"}}"#
+            )
+        }
+
+        // Legacy Watch printer record without printTimeGeniusInstalled key still uses genius origin.
+        installPrinters([printer(named: "Watch Genius Origin", server: server)])
+        XCTAssertEqual(PanelManager.instance.panelInfo?["completion"] as? Double ?? -1, 21.0, accuracy: 0.0001)
+    }
+
     private func refreshPanel(isBackground: Bool) {
         let refreshed = expectation(description: "Watch Panel receives the phone reply")
         PanelManager.instance.refresh(forceRefresh: true, isBackground: isBackground) { applied in

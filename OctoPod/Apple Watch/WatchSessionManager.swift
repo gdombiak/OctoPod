@@ -263,6 +263,10 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         pushPrinters()
     }
 
+    func printTimeGeniusAvailabilityChanged(installed: Bool) {
+        pushPrinters()
+    }
+
     // MARK: - Commands private functions
     
     fileprivate func changeDefaultPrinter(printerName: String) {
@@ -303,6 +307,7 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         let restClient = lookup.restClient
         let sharedNozzle = lookup.sharedNozzle
         let palette2PluginInstalled = lookup.palette2PluginInstalled
+        let printTimeGeniusInstalled = lookup.printTimeGeniusInstalled
 
         let applyRemainingBudget: () -> Bool = {
             guard let startedAt else {
@@ -328,7 +333,10 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
             if let error = error {
                 replyHandler(["error": error.localizedDescription])
             } else if let result = result as? Dictionary<String, Any> {
-                var reply = WatchPanelInfo.jobFields(fromOctoPrint: result)
+                var reply = WatchPanelInfo.jobFields(
+                    fromOctoPrint: result,
+                    printTimeGeniusInstalled: printTimeGeniusInstalled
+                )
                 if reply["printTimeLeft"] == nil && reply["printTime"] != nil {
                     reply["printTimeLeft"] = NSLocalizedString("Still stabilizing", comment: "Print time is being calculated")
                 }
@@ -537,7 +545,7 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
     private func makeDedicatedRESTClient(
         printerName: String,
         isBackground: Bool = false
-    ) -> (printerURL: String, restClient: OctoPrintRESTClient, sharedNozzle: Bool, palette2PluginInstalled: Bool)? {
+    ) -> (printerURL: String, restClient: OctoPrintRESTClient, sharedNozzle: Bool, palette2PluginInstalled: Bool, printTimeGeniusInstalled: Bool)? {
         let context = printerManager.safePrivateContext()
         return context.performAndWait {
             // Prefer the iPhone's selected printer when names collide, while always building a
@@ -559,7 +567,8 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
                 printerURL: printer.objectID.uriRepresentation().absoluteString,
                 restClient: client,
                 sharedNozzle: printer.sharedNozzle,
-                palette2PluginInstalled: printer.palette2Installed
+                palette2PluginInstalled: printer.palette2Installed,
+                printTimeGeniusInstalled: printer.printTimeGeniusInstalled
             )
         }
     }
@@ -575,7 +584,15 @@ class WatchSessionManager: NSObject, WCSessionDelegate, CloudKitPrinterDelegate,
         let newObjectContext = printerManager.safePrivateContext()
         newObjectContext.performAndWait {
             for printer in printerManager.getPrinters(context: newObjectContext) {
-                var printerDic = ["position": printer.position, "name": printer.name, "hostname": printer.hostname, "apiKey": printer.apiKey, "isDefault": printer.defaultPrinter, "preemptive": printer.preemptiveAuthentication()] as [String : Any]
+                var printerDic = [
+                    "position": printer.position,
+                    "name": printer.name,
+                    "hostname": printer.hostname,
+                    "apiKey": printer.apiKey,
+                    "isDefault": printer.defaultPrinter,
+                    "preemptive": printer.preemptiveAuthentication(),
+                    "printTimeGeniusInstalled": printer.printTimeGeniusInstalled
+                ] as [String : Any]
                 if let username = printer.username {
                     printerDic["username"] = username
                 }

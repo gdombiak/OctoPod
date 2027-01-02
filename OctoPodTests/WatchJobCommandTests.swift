@@ -867,19 +867,117 @@ final class WatchJobCommandTests: PrinterManagerTestCase {
         XCTAssertEqual(fetchResult, .failed)
     }
 
+    func testPanelInfoUsesPrintTimeGeniusProgressAndEncodesFlagForWatch() throws {
+        let server = try LoopbackHTTPServer()
+        defer { server.stop() }
+        server.reply = { _, target, _ in
+            switch target {
+            case "/api/job":
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: #"{"state":"Printing","progress":{"completion":17.0,"printTime":210,"printTimeLeft":790}}"#
+                )
+            case "/api/printer":
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: #"{"state":{"flags":{"printing":true}}}"#
+                )
+            default:
+                return LoopbackHTTPResponse(status: 404, body: "")
+            }
+        }
+
+        try addPrinter(named: "MK3", on: server, isDefault: true, printTimeGeniusInstalled: true)
+        let manager = makeWatchSessionManager()
+
+        for payload: [String: Any] in [["panel_info": "MK3"], ["panel_info": "MK3", "background": true]] {
+            let received = expectation(description: "panel_info uses PrintTimeGenius completion")
+            var result: [String: Any] = [:]
+            manager.session(WCSession.default, didReceiveMessage: payload) { reply in
+                result = reply
+                received.fulfill()
+            }
+            wait(for: [received], timeout: 5)
+            XCTAssertEqual(result["completion"] as? Double ?? -1, 21.0, accuracy: 0.0001)
+            XCTAssertEqual(result["printer"] as? String, "printing")
+        }
+
+        let printersReply = expectation(description: "printers reply includes printTimeGeniusInstalled")
+        var encoded: [[String: Any]] = []
+        manager.session(WCSession.default, didReceiveMessage: ["printers": ""]) { reply in
+            encoded = reply["printers"] as? [[String: Any]] ?? []
+            printersReply.fulfill()
+        }
+        wait(for: [printersReply], timeout: 5)
+        XCTAssertEqual(encoded.first?["printTimeGeniusInstalled"] as? Bool, true)
+    }
+
+    func testPeriodicBackgroundFetchUsesPrintTimeGeniusCompletion() throws {
+        final class CapturingWatchSessionManager: WatchSessionManager {
+            var capturedCompletions: [Double?] = []
+
+            override func updateComplications(
+                printerName: String,
+                printerState: String,
+                completion: Double?,
+                useBudget: Bool,
+                isBackground: Bool = false,
+                done: (() -> Void)? = nil
+            ) {
+                capturedCompletions.append(completion)
+                done?()
+            }
+        }
+
+        let server = try LoopbackHTTPServer()
+        defer { server.stop() }
+        server.reply = { _, target, _ in
+            if target == "/api/job" {
+                return LoopbackHTTPResponse(
+                    status: 200,
+                    body: #"{"state":"Printing","progress":{"completion":17.0,"printTime":210,"printTimeLeft":790}}"#
+                )
+            }
+            return LoopbackHTTPResponse(status: 404, body: "")
+        }
+
+        try addPrinter(named: "MK3", on: server, isDefault: true, printTimeGeniusInstalled: true)
+        let client = OctoPrintClient(printerManager: printerManager, appConfiguration: AppConfiguration())
+        let watchManager = CapturingWatchSessionManager(
+            printerManager: printerManager,
+            cloudKitPrinterManager: CloudKitPrinterManager(printerManager: printerManager),
+            octoprintClient: client
+        )
+        let refresher = BackgroundRefresher(
+            octoPrintClient: client,
+            printerManager: printerManager,
+            watchSessionManager: watchManager
+        )
+
+        let completed = expectation(description: "Periodic fetch applies PrintTimeGenius completion")
+        refresher.refresh { result in
+            XCTAssertEqual(result, .newData)
+            completed.fulfill()
+        }
+        wait(for: [completed], timeout: 5)
+        XCTAssertEqual(watchManager.capturedCompletions.count, 1)
+        XCTAssertEqual(watchManager.capturedCompletions.first.flatMap { $0 } ?? -1, 21.0, accuracy: 0.0001)
+    }
+
     private func makeServer() throws -> LoopbackHTTPServer {
         let server = try LoopbackHTTPServer()
         server.reply = { _, _, _ in LoopbackHTTPResponse(status: 204, body: "") }
         return server
     }
 
-    private func addPrinter(named name: String, on server: LoopbackHTTPServer, isDefault: Bool = false, palette2Installed: Bool = false) throws {
+    private func addPrinter(named name: String, on server: LoopbackHTTPServer, isDefault: Bool = false, palette2Installed: Bool = false, printTimeGeniusInstalled: Bool = false) throws {
         let id = try insertPrinter(defaultPrinter: isDefault, hostname: "http://127.0.0.1:\(server.port)")
         let context = persistentContainer.viewContext
         let printer = try XCTUnwrap(context.existingObject(with: id) as? Printer)
         printer.name = name
         printer.apiKey = "fixture"
         printer.palette2Installed = palette2Installed
+        printer.printTimeGeniusInstalled = printTimeGeniusInstalled
         try context.save()
     }
 

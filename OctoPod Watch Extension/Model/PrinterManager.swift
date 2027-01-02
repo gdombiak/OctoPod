@@ -163,6 +163,10 @@ class PrinterManager {
         return printer["preemptive"] as? Bool ?? false // File saved locally may not have this new field so assume false when this happens
     }
 
+    func printTimeGeniusInstalled(printer: [String: Any]) -> Bool {
+        return printer["printTimeGeniusInstalled"] as? Bool ?? false // File saved locally may not have this new field so assume false when this happens
+    }
+
     func cameras(printer: [String: Any]) -> [(url: String, orientation: Int)]? {
         if let cameras = printer["cameras"] as? Array<Dictionary<String, Any>> {
             var result: [(url: String, orientation: Int)] = Array()
@@ -222,7 +226,7 @@ class PrinterManager {
         if self.printers.count == printers.count {
             for (index, printer) in self.printers.enumerated() {
                 let otherPrinter = printers[index]
-                if name(printer: printer) != name(printer: otherPrinter) || hostname(printer: printer) != hostname(printer: otherPrinter) || apiKey(printer: printer) != apiKey(printer: otherPrinter) || isDefault(printer: printer) != isDefault(printer: otherPrinter) || username(printer: printer) != username(printer: otherPrinter) || password(printer: printer) != password(printer: otherPrinter) || headers(printer: printer) != headers(printer: otherPrinter)  || !sameCameras(cameras: cameras(printer: printer), otherCameras: cameras(printer: otherPrinter)) {
+                if name(printer: printer) != name(printer: otherPrinter) || hostname(printer: printer) != hostname(printer: otherPrinter) || apiKey(printer: printer) != apiKey(printer: otherPrinter) || isDefault(printer: printer) != isDefault(printer: otherPrinter) || username(printer: printer) != username(printer: otherPrinter) || password(printer: printer) != password(printer: otherPrinter) || headers(printer: printer) != headers(printer: otherPrinter) || printTimeGeniusInstalled(printer: printer) != printTimeGeniusInstalled(printer: otherPrinter) || !sameCameras(cameras: cameras(printer: printer), otherCameras: cameras(printer: otherPrinter)) {
                     return false
                 }
             }

@@ -78,6 +78,7 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
             
             let printerName = printer.name
             let octopodPluginInstalled = printer.octopodPluginInstalled
+            let printTimeGeniusInstalled = printer.printTimeGeniusInstalled
             // Always use a dedicated REST client so background disconnects on the shared iPhone
             // client cannot drop the callback, and bound timeouts for iOS background execution.
             let restClient = makeRESTClient(for: printer)
@@ -92,8 +93,11 @@ class BackgroundRefresher: OctoPrintClientDelegate, AbstractNotificationsHandler
                 } else if let result = result as? Dictionary<String, Any> {
                     var progressCompletion: Double?
                     if let state = result["state"] as? String {
-                        if let progress = result["progress"] as? NSDictionary {
-                            progressCompletion = progress["completion"] as? Double
+                        if let progress = result["progress"] as? [String: Any] {
+                            progressCompletion = WatchPanelInfo.completion(
+                                fromProgress: progress,
+                                printTimeGeniusInstalled: printTimeGeniusInstalled
+                            )
                         }
                         self.pushComplicationUpdate(printerName: printerName, octopodPluginInstalled: octopodPluginInstalled, state: state, mediaURL: nil, completion: progressCompletion, forceUpdate: false, isBackground: true) {
                             completionHandler(.newData)
